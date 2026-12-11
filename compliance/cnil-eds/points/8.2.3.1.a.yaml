@@ -9,7 +9,8 @@ allows_na: true
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : les patients admis avant la constitution de l'entrepôt et qui ne
   sont plus suivis sont informés individuellement, sauf exception justifiée.
 evidence:

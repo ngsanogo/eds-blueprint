@@ -9,9 +9,11 @@ allows_na: false
 type: mixed
 component: intake
 phase: 2
-response: >-
-  Les seules données de professionnels acceptées sont celles que le référentiel énumère ; elles sont
-  pseudonymisées à l'alimentation.
+state: planned
+planned: >-
+  Les seules données de professionnels acceptées seront celles que le référentiel énumère ; elles
+  seront pseudonymisées à l'alimentation.
+establishment: Le comité de pilotage de l'établissement valide le dictionnaire de données.
 proofs:
 - id: provider-fields-closed
   scope: product

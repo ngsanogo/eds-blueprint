@@ -10,9 +10,15 @@ allows_na: false
 type: mixed
 component: entitlements
 phase: 5
+state: partial
 response: >-
-  Les personnels internes hors recherche reçoivent un profil limité aux données pseudonymisées ou
-  agrégées nécessaires à leur mission.
+  Le modèle d'habilitation de la plateforme définit, pour les personnels internes hors recherche,
+  des profils qui n'ouvrent ni la zone nominative ni l'espace de travail d'un projet.
+planned: >-
+  Sur le site déployé, les droits accordés au titre de ces profils se limiteront aux données
+  pseudonymisées ou agrégées nécessaires à la mission : la preuve viendra avec les services qui
+  ouvrent des données.
+establishment: Le responsable hiérarchique valide les habilitations internes.
 proofs:
 - id: internal-profile-scope
   scope: product
@@ -20,6 +26,12 @@ proofs:
     Un profil interne hors recherche n'ouvre aucun accès à la zone nominative ni à l'espace de travail
     d'un projet.
   test: tests/entitlements/test_profiles.py::test_a_profile_outside_research_opens_neither_identities_nor_a_project_space
+- id: deployed-rights-follow-profiles
+  scope: deployment
+  claim: >-
+    Sur le site déployé, les droits accordés au titre d'un profil sont ceux que le modèle déclare
+    pour lui, et aucun autre.
+  test: null
 evidence:
 - kind: generated-report
   description: Registre des habilitations par profil

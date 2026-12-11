@@ -9,9 +9,12 @@ allows_na: false
 type: mixed
 component: projects
 phase: 5
-response: >-
-  La demande de projet exige une justification pour chaque catégorie de données demandée ; l'extraction
-  vers l'espace de travail est limitée aux catégories approuvées.
+state: planned
+planned: >-
+  La demande de projet exigera une justification pour chaque catégorie de données demandée ;
+  l'extraction vers l'espace de travail sera limitée aux catégories approuvées.
+establishment: >-
+  Le comité scientifique et éthique de l'établissement rend son avis sur chaque demande.
 proofs:
 - id: category-justification-required
   scope: product

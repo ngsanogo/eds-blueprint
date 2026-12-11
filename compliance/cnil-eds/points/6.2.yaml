@@ -9,8 +9,10 @@ allows_na: true
 type: technical
 component: nominative
 phase: 2
-response: >-
-  Seuls les comptes du profil restreint de ré-identification peuvent se connecter à la zone nominative.
+state: planned
+planned: >-
+  Seuls les comptes du profil restreint de ré-identification pourront se connecter à la zone
+  nominative.
 proofs:
 - id: nominative-login-restricted
   scope: deployment

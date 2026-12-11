@@ -55,7 +55,7 @@ def test_no_token_is_exchanged_for_a_password() -> None:
     assert steps(NO_PASSWORD_GRANT) == [(DENY, "REQUIRED")]
 
 
-def test_passwords_follow_the_recommendation_in_force() -> None:
+def test_passwords_follow_the_policy() -> None:
     rules = CREATED["passwordPolicy"].split(" and ")
     # Eighty bits by the deliberation's example: fourteen characters of three kinds.
     assert policy.PASSWORD_LENGTH >= 14

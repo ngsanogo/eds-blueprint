@@ -1,6 +1,6 @@
 # 11. People are let in through a closed list of entitlement profiles
 
-Status: accepted
+Status: accepted; extended by [ADR 13](0013-people-accounts.md) (a seventh profile)
 
 ## Context
 
@@ -32,7 +32,7 @@ The platform had zones and flows, and no statement of who a person may be in it.
 
 ## Consequences
 
-- Every component that lets a person in takes its rights from this list: the identity provider's groups, the bastion's accounts, the databases' roles, the portal. Nothing enforces a profile yet; each of them brings the deployment proof that it does, beginning with an authenticated account that has no profile and reaches nothing.
+- Every component that lets a person in takes its rights from this list: the identity provider's groups, the bastion's accounts, the databases' roles, the portal. Nothing enforces a profile yet; each of them brings the deployment proof that it does, beginning with an authenticated account that has no profile and reaches nothing. Note, 2026-12-11: the list has seven profiles since [ADR 13](0013-people-accounts.md) added `identity-manager`. Two profiles open something today: the authority signs an administrator's SSH certificate only for a holder of `administrator` ([ADR 15](0015-administrators-access.md)), and the provider gives its account-management roles to the `identity-manager` group ([ADR 13](0013-people-accounts.md)). No door to patient data exists yet, so nothing enforces the five profiles that open some.
 - A site cannot make a profile of its own. What an auditor reads in one dossier holds for every installation of the same release; a hospital whose organisation does not fit asks for a change to the product.
 - The administrator's profile opens no patient data. That says what an administrator is entitled to, not what the root account of a host can technically read: the bastion, its recorded sessions and the restricted team answer for that gap.
 - The list names profiles, not people. An entitlement (a person, a profile, a project where the profile wants one, a validation, an end date) belongs to the entitlement register, which comes with the portal.

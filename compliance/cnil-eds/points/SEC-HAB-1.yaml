@@ -8,10 +8,14 @@ allows_na: false
 type: technical
 component: identity
 phase: 1
+state: partial
 response: >-
-  Les accès reposent sur une liste fermée de profils d'habilitation ; un compte n'a d'autres droits
-  que ceux de ses profils. Les profils sont attribués sur la plateforme : l'annuaire de
-  l'établissement, d'où viennent les comptes des personnes, n'en donne aucun.
+  La plateforme définit une liste fermée de profils d'habilitation, chacun avec son périmètre. Les
+  profils sont attribués sur la plateforme : l'annuaire de l'établissement, d'où viennent les
+  comptes des personnes, n'en donne aucun.
+planned: >-
+  Un compte n'aura d'autres droits que ceux de ses profils, et un compte authentifié sans profil
+  n'accédera à aucune donnée : la preuve viendra avec les services qui ouvrent des données.
 proofs:
 - id: closed-profile-list
   scope: product

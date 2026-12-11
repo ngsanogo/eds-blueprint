@@ -8,6 +8,7 @@ allows_na: false
 type: technical
 component: network
 phase: 1
+state: delivered
 response: >-
   Les serveurs de la plateforme sont placés dans des zones réseau dédiées ; chaque hôte applique un
   pare-feu en refus par défaut, en entrée comme en sortie.

@@ -1,77 +1,112 @@
-# Open-source and legal-safety policy
+# Licence policy
 
-**Goal:** use, ship, and recommend **100% open-source** building blocks —
-[OSI-approved](https://opensource.org/licenses) licenses — so contributors and
-operators do **not** take on avoidable copyright or license litigation risk.
+EDS Blueprint is open source and takes in only open-source software: a
+component is accepted when its licence is one the
+[Open Source Initiative approves](https://opensource.org/licenses).
 
-This is a **hard product rule**, not a slogan. The same bar lives in the
-workspace rule `open-source-only` for agents.
+This file says what the project does and what it checks before taking a
+component in. It is not legal advice, and it does not replace reading a
+component's own licence before using or redistributing it.
 
-## Rules (MUST)
+## Rules
 
-1. **Product license** — EDS Blueprint itself is **MIT** only.
-2. **Default stack** — every component in the official `deploy/` path MUST be
-   OSI-approved and redistributable under terms compatible with MIT.
-3. **Dependencies** — libraries we vendor, bundle, or require at build or
-   runtime MUST be under an OSI-approved license compatible with MIT
-   redistribution of this project.
-4. **No source-available traps** — do **not** add code or recommended servers
-   under non-OSI “open” licenses, including (non-exhaustive): **SSPL**, **BSL**,
-   **SUL**, **Fair Source**, **Commons Clause**, **Elastic License**,
-   proprietary SDKs, commercial “Pro” editions, or “free for non-commercial /
-   evaluation only” terms.
-5. **No paid feature locks** in our code — capabilities are open or on the
-   public roadmap once one exists.
-6. **Refuse to guess** — if a license is unclear, treat it as **blocked** until
-   verified against https://opensource.org/licenses.
+1. **Product licence** — EDS Blueprint itself is under [MIT](LICENSE), and
+   nothing else.
+2. **What the roles install** — a component joins the roles under `deploy/`
+   only under an OSI-approved licence.
+3. **Dependencies** — a library joins what the package requires, at build or
+   at run time, only under an OSI-approved licence.
+4. **No source-available licence** — no code and no recommended server under
+   a licence the OSI has not approved, including (non-exhaustive): **SSPL**,
+   **BSL**, **SUL**, **Fair Source**, **Commons Clause**, **Elastic
+   License**, proprietary SDKs, commercial “Pro” editions, or “free for
+   non-commercial / evaluation only” terms.
+5. **No paid feature** — what the project writes is in this repository, under
+   its licence.
+6. **No guess** — a component whose licence is unclear stays out until it has
+   been read and found on https://opensource.org/licenses.
 
-Software hosts install outside Debian comes from one lock
-(`deploy/roles/software/vars/main.yml`): each entry names its licence
-([ADR 7](docs/adr/0007-software-supply.md)).
+The repository contains none of the third-party software below and does not
+redistribute it. A host takes Debian's packages from the site's mirror; the
+software Debian does not package is fetched from its publisher by the
+deploying machine and checked against one lock,
+`deploy/roles/software/vars/main.yml`, where each entry names its version and
+its licence ([ADR 7](docs/adr/0007-software-supply.md)).
 
-## Allowed exception — interoperability
+## Interoperability
 
-Connecting **to** a proprietary system the hospital already runs (for example a
-directory, a DPI export, or a package mirror) is allowed **only** via an
-**OSI-licensed client** we ship or configure. We do **not** redistribute
-proprietary servers, drivers with non-OSI EULAs, or commercial “Pro” editions.
+Connecting **to** a proprietary system the hospital already runs (its
+directory, for example) is allowed **only** through an OSI-licensed client the
+platform installs or configures. The project ships no proprietary server, no
+driver under a non-OSI licence and no commercial “Pro” edition.
 
-## Official default stack (OSI)
+## What a host runs
 
-| Piece | Choice | License |
-| --- | --- | --- |
-| Platform | EDS Blueprint | MIT |
-| Host OS | Debian 13 | DFSG / various OSI |
-| Database | PostgreSQL | PostgreSQL License |
-| Identity | Keycloak | Apache-2.0 |
-| Secrets | OpenBao | MPL-2.0 |
-| Internal PKI | step-ca / step | Apache-2.0 |
-| Containers | Podman (rootless) or Docker Engine / containerd | Apache-2.0 / MPL / etc. |
-| Toolchain | mise, uv | MIT / Apache-2.0 |
+The roles under `deploy/` install these and nothing else. Versions are those
+of the lock and of Debian 13, and are not repeated here.
 
-The deploying machine also runs Ansible, ansible-lint and yamllint (GPL-3.0).
-The platform calls them as programs and never ships them; its roles and
-playbooks are files they read.
+| Piece | Component | Source | Licence |
+| --- | --- | --- | --- |
+| Operating system | Debian 13 | the site's mirror | each package's, as recorded by Debian |
+| Filtering | nftables | Debian | as recorded by Debian for the package |
+| Traces | rsyslog, rsyslog-relp | Debian | as recorded by Debian for the packages |
+| Recorded sessions | sudo | Debian | as recorded by Debian for the package |
+| Certificates | OpenSSL | Debian | Apache-2.0 |
+| Internal PKI | step-ca, step-cli | the lock | Apache-2.0 |
+| Secrets | OpenBao | the lock | MPL-2.0 |
+| Identity | Keycloak | the lock | Apache-2.0 |
+| Identity's runtime | OpenJDK 21 (`openjdk-21-jre-headless`) | Debian | GPL-2.0-only WITH Classpath-exception-2.0 |
+| Identity's database | PostgreSQL | Debian | PostgreSQL |
+| Backups | Kopia | the lock | Apache-2.0 |
+| Backups' transport | OpenSSH client | Debian | as recorded by Debian for the package |
 
-**Prefer** Docker Engine CE, Podman, or rootless containerd — not a proprietary
-desktop product as a **requirement**. Documented alternatives are fine.
+"As recorded by Debian" means the package's `copyright` file, which is the
+reference where this table gives no identifier.
 
-## Explicitly out of the default path
+No container engine is in this list: the roles run no container on a host.
 
-| Product / pattern | Why |
+## What the package requires
+
+| Dependency | Licence |
 | --- | --- |
-| Non-OSI object stores or “community” editions with SSPL/BSL traps | Legal surface |
-| Proprietary desktop-only runtimes as the only install path | Lock-in + EULA risk |
-| Commercial spreadsheet or analytics “Pro” libraries | Proprietary |
-| License servers, phone-home entitlement checks | Paid-lock pattern |
-| Telemetry on by default | Privacy; any SDK must be OSI, opt-in, and only when the operator points it somewhere |
+| cryptography | Apache-2.0 OR BSD-3-Clause |
+| Jinja2 | BSD-3-Clause |
+| pydantic | MIT |
+| PyYAML | MIT |
 
-Mind AGPL when choosing a BI front end later (for example Metabase): AGPL can be
-compatible with how we *run* a tool, but redistribution and linking rules must
-be checked before it joins the lock.
+`uv.lock` holds the complete list, with what those four require in turn.
+
+## On the deploying machine and in development
+
+- **Ansible** (`ansible-core`, GPL-3.0-or-later) runs on the machine that
+  deploys. The platform calls it as a program and never ships it; its roles
+  and playbooks are files Ansible reads.
+- **The development tools** pinned in `mise.toml` and `uv.lock` (among them
+  uv, ruff, mypy, pytest, ansible-lint, actionlint, zizmor, shellcheck and
+  Gitleaks) are open-source programs the project runs and never ships.
+- **The lab** needs a container engine with Compose, and it is the only part
+  of the repository that does. `make lab` calls `docker compose`: Docker
+  Engine with its Compose plugin (both Apache-2.0) is enough, and no
+  proprietary desktop product is required. The lab's images are built from
+  Debian 13 and are not published.
+
+## Out of the default path
+
+| Product or pattern | Why |
+| --- | --- |
+| Object stores or “community” editions under SSPL, BSL or a similar licence | Not an OSI-approved licence |
+| A proprietary desktop runtime as the only way to install | No open-source path |
+| Commercial spreadsheet or analytics “Pro” libraries | Proprietary |
+| Licence servers, phone-home entitlement checks | Paid-feature pattern |
+| Telemetry on by default | Privacy; any SDK must be OSI-licensed, opt-in, and only when the operator points it somewhere |
+
+A component under a strong copyleft licence (the AGPL of some reporting front
+ends, for instance) is not ruled out by this policy. Its terms for running,
+linking and redistributing are read before it joins the lock, and the choice
+is recorded in a decision under [`docs/adr/`](docs/adr/).
 
 ## Reporting a licence concern
 
-Open a private security advisory or mail the maintainer listed in
-[`SECURITY.md`](SECURITY.md) if you believe a dependency or recommended
-component fails this policy.
+If you believe a dependency or a component fails this policy, open an issue,
+or use the private form named in [`SECURITY.md`](SECURITY.md) when the matter
+should not be public yet.

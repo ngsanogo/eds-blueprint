@@ -8,9 +8,10 @@ allows_na: false
 type: technical
 component: workspaces
 phase: 3
-response: >-
-  L'extraction livrée à un espace de travail se limite aux tables, colonnes et patients du périmètre
-  approuvé pour le projet.
+state: planned
+planned: >-
+  L'extraction livrée à un espace de travail se limitera aux tables, colonnes et patients du
+  périmètre approuvé pour le projet.
 proofs:
 - id: extraction-limited-to-approved-scope
   scope: product

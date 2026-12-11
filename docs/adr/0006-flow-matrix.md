@@ -20,7 +20,7 @@ Loading a default-deny ruleset from an SSH session has one trap, handled by the 
 ## Proofs
 
 - Product: every `accept` of every generated ruleset is traced back to a declared flow.
-- Deployment, on the site itself: each host's loaded table is, rule for rule, the generated one and comes back at boot; every declared TCP flow that starts on a host gets through; every undeclared port between two hosts is silent; a machine outside the platform reaches no host; no host reaches the Internet where a machine beside it does.
+- Deployment, on the site itself: each host's loaded table is, rule for rule, the generated one and comes back at boot; every declared TCP flow that starts on a host gets through; every undeclared port between two hosts is silent; a machine outside the platform reaches no host; no host reaches the Internet where a machine beside it does. Note, 2026-12-11: that last proof tries the Internet addresses the run is given (`--internet-target`): it shows that no host reaches those, while a machine beside the platform does, and it is skipped when the run is given no address or no such machine. It does not try every address.
 
 ## Consequences
 

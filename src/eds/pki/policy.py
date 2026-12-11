@@ -1,15 +1,31 @@
 """What the platform accepts of a TLS endpoint, and of the keys behind it.
 
-The rules are those of annex B1 of the RGS (v2.03, 2014) as ANSSI has carried
-them on in its guide to cryptographic mechanisms (v2.04, 2020; v3.00, 2026),
-read with ANSSI's TLS guide (v1.2, 2020), which names the suites and groups.
-Where the rule and the recommendation differ, the stricter one is kept when it
+This policy is the project's reading of three texts, and no authority has
+reviewed it:
+
+- annex B1 of the RGS v2.0, "Règles et recommandations concernant le choix et
+  le dimensionnement des mécanismes cryptographiques", version 2.03 of
+  21 February 2014;
+- ANSSI's guide of the same title, which carries those rules on
+  (ANSSI-PG-083: version 2.04 of 1 January 2020, version 3.00 of 20 March 2026);
+- ANSSI's "Recommandations de sécurité relatives à TLS", version 1.2 of
+  26 March 2020, from which the suites and groups are taken.
+
+Where a rule and a recommendation differ, the stricter one is kept when it
 costs nothing: RSA keys of 3072 bits, no finite-field key exchange, no CCM.
 
-One point depends on the version read. A key exchange on Curve25519 works in a
-group of 253 bits: above the 250 bits the rule has asked for since 2020, below
-the 256 bits it asked for in 2014. ANSSI's TLS guide accepts x25519 and x448;
-so does this policy.
+Two choices rest on the TLS guide alone, as the project reads it, and the
+guide to mechanisms does not name them:
+
+- a key exchange on Curve25519 (and Curve448). Curve25519 works in a group of
+  253 bits: above the 250 bits version 3.00 asks of an elliptic curve
+  (§2.2.1.2, whose examples are FRP256v1, the NIST P curves and the brainpool
+  curves), and below what the project read in the 2014 text;
+- ChaCha20-Poly1305. Version 3.00 names ChaCha20 as a stream cipher to be
+  completed by an integrity mechanism, and does not name Poly1305.
+
+A site held to one version of these texts checks the policy against that
+version; the registry's answers carry the same reserve (SEC-RES-3).
 """
 
 from __future__ import annotations
@@ -55,7 +71,8 @@ CURVES = (
     ec.BrainpoolP384R1,
     ec.BrainpoolP512R1,
 )
-# The rule allows 2048 bits until 2030; an authority's certificate outlives that date.
+# As the project reads the rule, 2048 bits are allowed until 2030; an authority's
+# certificate outlives that date.
 RSA_BITS = 3072
 DIGESTS = (hashes.SHA256, hashes.SHA384, hashes.SHA512)
 

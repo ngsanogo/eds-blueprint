@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 from datetime import timedelta
 from pathlib import Path
@@ -11,7 +12,9 @@ from eds.compliance.evidence import (
     EvidenceError,
     EvidenceRun,
     Outcome,
+    Target,
     fold,
+    installation,
     merge_outcomes,
     read_run,
     source_revision,
@@ -50,6 +53,32 @@ def test_a_file_that_is_not_a_run_is_an_evidence_error(tmp_path: Path) -> None:
     path.write_text('{"tests": 3}', encoding="utf-8")
     with pytest.raises(EvidenceError, match="not an evidence run"):
         read_run(path)
+
+
+def test_a_run_written_before_targets_were_typed_is_refused(tmp_path: Path) -> None:
+    # Its target was a free name: nothing in it tells the lab from a site.
+    data = evidence_run({}).model_dump(mode="json") | {"schema_version": 1, "target": "lab"}
+    path = tmp_path / "old.json"
+    path.write_text(json.dumps(data | {"scope": "deployment"}), encoding="utf-8")
+    with pytest.raises(EvidenceError, match="schema 1, where this version reads schema 2"):
+        read_run(path)
+
+
+def test_a_target_outside_the_three_is_refused() -> None:
+    data = evidence_run({}).model_dump(mode="json") | {"target": "centre-hospitalier"}
+    with pytest.raises(ValidationError, match="'code', 'lab' or 'site'"):
+        EvidenceRun.model_validate(data)
+
+
+def test_runs_say_which_installation_they_observed() -> None:
+    code = evidence_run({})
+    lab = evidence_run({}, target=Target.LAB)
+    site = evidence_run({}, target=Target.SITE)
+    assert installation([]) is installation([code]) is None
+    assert installation([code, lab]) is Target.LAB
+    assert installation([site, code]) is Target.SITE
+    with pytest.raises(EvidenceError, match="the lab's results never stand in for a site's"):
+        installation([code, lab, site])
 
 
 def test_the_most_recent_run_wins() -> None:

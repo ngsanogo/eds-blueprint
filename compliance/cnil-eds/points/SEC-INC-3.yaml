@@ -9,9 +9,10 @@ allows_na: false
 type: organisational
 component: incidents
 phase: 5
-response: >-
-  À établir par l'établissement : une violation présentant un risque est notifiée à la CNIL. La plateforme
-  prépare le dossier de notification.
+state: site
+planned: La plateforme aidera à préparer le dossier de notification.
+establishment: >-
+  À établir par l'établissement : une violation présentant un risque est notifiée à la CNIL.
 evidence:
 - kind: generated-report
   description: Dossier de notification préparé pour chaque violation

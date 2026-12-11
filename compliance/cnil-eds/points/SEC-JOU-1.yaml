@@ -9,9 +9,10 @@ allows_na: false
 type: technical
 component: logging
 phase: 3
-response: >-
-  Les connexions, requêtes et opérations des utilisateurs des espaces de travail sont tracées et centralisées
-  dans une zone qu'ils ne peuvent pas modifier.
+state: planned
+planned: >-
+  Les connexions, requêtes et opérations des utilisateurs des espaces de travail seront tracées et
+  centralisées dans une zone qu'ils ne pourront pas modifier.
 proofs:
 - id: workspace-logins-traced
   scope: deployment

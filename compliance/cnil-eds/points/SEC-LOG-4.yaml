@@ -9,9 +9,11 @@ allows_na: true
 type: technical
 component: nominative
 phase: 2
-response: >-
-  La zone nominative a son serveur, son volume chiffré et ses clés ; les identifiants de la table
-  de correspondance sont en outre chiffrés par une clé applicative distincte de toutes celles de l'entrepôt.
+state: planned
+planned: >-
+  La zone nominative aura son serveur, son volume chiffré et ses clés ; les identifiants de la table
+  de correspondance seront en outre chiffrés par une clé applicative distincte de toutes celles de
+  l'entrepôt.
 proofs:
 - id: nominative-keys-distinct
   scope: deployment

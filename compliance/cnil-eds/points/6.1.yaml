@@ -9,9 +9,11 @@ allows_na: false
 type: mixed
 component: entitlements
 phase: 5
-response: >-
-  Chaque droit d'accès est une habilitation nominative, rattachée à un profil, validée et datée ;
-  le registre des habilitations en garde la trace et déclenche les revues.
+state: planned
+planned: >-
+  Chaque droit d'accès sera une habilitation nominative, rattachée à un profil, validée et datée ;
+  le registre des habilitations en gardera la trace et déclenchera les revues.
+establishment: La gouvernance de l'établissement valide la politique d'habilitation.
 proofs:
 - id: no-access-without-entitlement
   scope: product

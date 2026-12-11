@@ -2,8 +2,18 @@
 will not read the code.
 
 It is written in French, in the check-list's own vocabulary. It reports what
-the proofs and the site's declarations establish; it is not a validation by a
-data-protection officer, and it says so on its first page.
+the proofs and the site's declarations establish, and pronounces no
+conformity: only the data controller declares one. It is not a validation by
+a data-protection officer, and the project is independent of the regulator.
+Every file of the dossier says so, because any of them can be read alone.
+
+What a point says the platform does is kept apart from what it is meant to
+do: the second is written under a heading that says it is neither delivered
+nor proven.
+
+A dossier built from the lab's evidence is a demonstration. Every file says
+that it describes the container lab and no establishment, and an answer the
+lab gave is written "Vrai (lab)", never as a site's "Vrai".
 """
 
 from __future__ import annotations
@@ -15,21 +25,29 @@ import json
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
 from jinja2 import Environment, PackageLoader, StrictUndefined
 
-from eds.compliance.assessment import Answer, PointAssessment, ProofStatus, assess
-from eds.compliance.evidence import EvidenceRun
+from eds.compliance.assessment import (
+    Answer,
+    PointAssessment,
+    ProofStatus,
+    assess,
+    labelled,
+)
+from eds.compliance.evidence import EvidenceRun, Target
 from eds.compliance.model import (
     Evidence,
     EvidenceKind,
     Export,
     Origin,
+    Point,
     PointType,
     ProofScope,
+    State,
 )
 from eds.compliance.registry import Registry
 from eds.compliance.site import Site
@@ -61,11 +79,71 @@ NOT_ATTACHED = {
     ),
     Origin.PROOFS: "non jointe : elle vient des preuves de déploiement du site (`--evidence`)",
 }
-DISCLAIMER = (
+STATE_LABELS = {
+    State.DELIVERED: "Livré",
+    State.PARTIAL: "Livré en partie",
+    State.PLANNED: "Prévu, non livré",
+    State.SITE: "Établissement seul",
+}
+TARGET_LABELS = {
+    Target.CODE: "le code du produit",
+    Target.LAB: "le laboratoire de conteneurs",
+    Target.SITE: "l'installation de l'établissement",
+}
+
+# What every file of the dossier tells its reader, whichever file is read alone.
+RESERVE = (
     "Ce dossier est produit automatiquement à partir des preuves exécutées et des "
-    "déclarations de l'établissement. Il ne vaut ni validation par le délégué à la "
-    "protection des données, ni avis juridique, ni déclaration de conformité : seul le "
-    "responsable de traitement peut déclarer sa conformité à la CNIL."
+    "déclarations de l'établissement. Il rapporte ce qu'elles établissent. Il ne vaut ni "
+    "validation par le délégué à la protection des données, ni avis juridique, ni "
+    "déclaration de conformité : seul le responsable de traitement peut déclarer sa "
+    "conformité à la CNIL."
+)
+INDEPENDENCE = (
+    "EDS Blueprint est un projet indépendant. Ni ce logiciel ni ce dossier ne sont émis, "
+    "relus ou approuvés par la CNIL, par l'ANSSI ou par un autre organisme public. Les "
+    "critères repris ici sont des reformulations du projet : le texte du référentiel et de "
+    "sa check-list est celui de la CNIL, et lui seul fait foi."
+)
+# Added in front of the two others when a proof was observed on the lab.
+DEMONSTRATION = (
+    "Dossier de démonstration. Ses preuves de déploiement ont été exécutées sur le "
+    "laboratoire de conteneurs du projet, et non sur l'installation d'un établissement. "
+    "Les réponses suivies de « (lab) » décrivent ce laboratoire : elles ne disent rien "
+    "d'aucun établissement et ne se reportent dans aucune check-list."
+)
+DEMONSTRATION_BANNER = (
+    "Démonstration sur le laboratoire de conteneurs : ce dossier ne dit rien d'aucun établissement."
+)
+
+# The headings a point's texts are written under: what is done, what is meant, what is left.
+DELIVERED_HEADING = "Ce que fait la plateforme"
+PLANNED_HEADING = "Réponse prévue — non livrée, non prouvée"
+ESTABLISHMENT_HEADING = "Ce qui revient à l'établissement"
+
+READING = (
+    "« Vrai » et « N/A » rapportent ce que les preuves exécutées et les déclarations de "
+    "l'établissement établissent ; « À établir » signale un point que ni les unes ni les "
+    "autres n'établissent encore. Aucune de ces réponses n'est une déclaration de conformité."
+)
+READING_LAB = (
+    "« (lab) » suit une réponse tirée d'une preuve exécutée sur le laboratoire de "
+    "conteneurs : elle décrit ce laboratoire, jamais un établissement."
+)
+DELIVERY_READING = (
+    "La livraison dit ce que le produit contient aujourd'hui. « Livré » : chaque preuve du "
+    "point a son test. « Livré en partie » : certaines preuves attendent encore le leur. "
+    "« Prévu, non livré » : aucune preuve n'a de test, et ce que le dossier en dit est une "
+    "intention du projet, pas un fait. « Établissement seul » : le point ne dépend que de "
+    "l'établissement. Un point prévu ou livré en partie n'est jamais « Vrai »."
+)
+MANIFEST_NOTE = (
+    "l'empreinte SHA-256 de chaque fichier. Elle révèle une altération accidentelle, rien "
+    "de plus : le manifeste n'est pas signé et se recalcule avec le dossier"
+)
+RUNS_NOTE = (
+    "Un relevé de preuves n'est pas signé : il rapporte ce qu'a obtenu la personne qui a "
+    "exécuté les preuves."
 )
 
 
@@ -113,6 +191,26 @@ class Dossier:
     # What the platform exported for this site: file name and content, by export.
     exports: Mapping[Export, Mapping[str, str]]
 
+    @property
+    def demonstration(self) -> bool:
+        """Whether the lab was observed: the dossier then describes no establishment."""
+        return any(run.target is Target.LAB for run in self.runs)
+
+    @property
+    def title(self) -> str:
+        return "Dossier de démonstration" if self.demonstration else "Dossier de preuves"
+
+    @property
+    def notices(self) -> tuple[str, ...]:
+        """What every file says before anything else."""
+        return ((DEMONSTRATION,) if self.demonstration else ()) + (RESERVE, INDEPENDENCE)
+
+    @property
+    def establishment(self) -> str:
+        if self.demonstration:
+            return "aucun (laboratoire de conteneurs)"
+        return self.site.name if self.site is not None else "non renseigné"
+
     def attached(self, evidence: Evidence) -> list[str]:
         """The dossier's files that are this piece; none when it was not exported."""
         if evidence.export is None:
@@ -130,16 +228,21 @@ def build_dossier(
     product_version: str,
     exports: Mapping[Export, Mapping[str, str]] | None = None,
 ) -> Dossier:
+    """Answer the registry from these runs and declarations.
+
+    Raises `EvidenceError` when they would let the lab answer for a site.
+    """
+    assessments = assess(registry, runs, site)
     attached = {export: dict(files) for export, files in (exports or {}).items()}
     for run in runs:
         for export, report in run.reports.items():
-            attached.setdefault(export, {})[f"{run.target}.md"] = report
+            attached.setdefault(export, {})[f"{run.target.value}.md"] = report
     return Dossier(
         exports=attached,
         registry=registry,
         site=site,
         runs=tuple(sorted(runs, key=lambda run: run.finished_at)),
-        assessments=assess(registry, runs, site),
+        assessments=assessments,
         generated_at=generated_at,
         product_version=product_version,
     )
@@ -158,55 +261,118 @@ def _stamp(moment: datetime) -> str:
     return moment.isoformat(timespec="seconds")
 
 
+def _date(day: date) -> str:
+    first = "1er" if day.day == 1 else str(day.day)
+    return f"{first} {MONTHS[day.month - 1]} {day.year}"
+
+
+def _heading(dossier: Dossier, title: str) -> list[str]:
+    """The top of a Markdown file: its title, then what every file says."""
+    lines = [f"# {title}", ""]
+    for notice in dossier.notices:
+        lines += [f"> {notice}", ">"]
+    return [*lines[:-1], ""]
+
+
+def _columns(dossier: Dossier) -> list[tuple[Answer, bool]]:
+    """The answers a summary counts: the lab's are counted apart, never with a site's."""
+    given = {(item.answer, item.on_lab) for item in dossier.assessments}
+    columns = []
+    for answer in Answer:
+        settled = answer is not Answer.PENDING
+        if not (dossier.demonstration and settled) or (answer, False) in given:
+            columns.append((answer, False))
+        if dossier.demonstration and settled:
+            columns.append((answer, True))
+    return columns
+
+
+def _adoption(dossier: Dossier) -> str:
+    framework = dossier.registry.framework
+    return f"{framework.publisher}, {framework.adopted_by} du {_date(framework.adopted_on)}"
+
+
+def _delivery(point: Point) -> str:
+    """What is delivered of a point, with the count that shows it."""
+    label = STATE_LABELS[point.state]
+    if point.state is State.SITE:
+        return label
+    written = sum(proof.test is not None for proof in point.proofs)
+    return f"{label} (preuves ayant un test : {written} sur {len(point.proofs)})"
+
+
+def _texts(point: Point) -> list[tuple[str, str]]:
+    """A point's texts, each under the heading that says what it is worth."""
+    texts = [
+        (DELIVERED_HEADING, point.response),
+        (PLANNED_HEADING, point.planned),
+        (ESTABLISHMENT_HEADING, point.establishment),
+    ]
+    return [(heading, text) for heading, text in texts if text is not None]
+
+
 def render_index(dossier: Dossier) -> str:
     framework = dossier.registry.framework
-    site_name = dossier.site.name if dossier.site is not None else "non renseigné"
-    counts = Counter((item.point.type, item.answer) for item in dossier.assessments)
+    columns = _columns(dossier)
+    counts = Counter((item.point.type, item.answer, item.on_lab) for item in dossier.assessments)
+    states = Counter(item.point.state for item in dossier.assessments)
     lines = [
-        "# Dossier de conformité",
-        "",
-        f"> {DISCLAIMER}",
-        "",
-        f"- Référentiel : {framework.title} ({framework.publisher}, {framework.version})",
-        f"- Check-list : <{framework.checklist_url}>",
-        f"- Établissement : {site_name}",
+        *_heading(dossier, dossier.title),
+        f"- Référentiel : {framework.title} ({_adoption(dossier)})",
+        f"- Texte du référentiel : <{framework.reference_url}>",
+        f"- Check-list : <{framework.checklist_url}>, publiée le "
+        f"{_date(framework.checklist_published_on)}, lue le "
+        f"{_date(framework.checklist_consulted_on)} pour en reformuler les critères",
+        f"- Établissement : {dossier.establishment}",
         f"- Version d'EDS Blueprint : {dossier.product_version}",
         f"- Généré le : {_stamp(dossier.generated_at)}",
         "",
         "## Synthèse",
         "",
-        "| Type de point | " + " | ".join(answer.value for answer in Answer) + " | Total |",
-        "| --- | " + " | ".join("---:" for _ in Answer) + " | ---: |",
+        "| Type de point | "
+        + " | ".join(labelled(answer, on_lab=on_lab) for answer, on_lab in columns)
+        + " | Total |",
+        "| --- | " + " | ".join("---:" for _ in columns) + " | ---: |",
     ]
     for point_type in PointType:
-        row = [counts[(point_type, answer)] for answer in Answer]
+        row = [counts[(point_type, answer, on_lab)] for answer, on_lab in columns]
         cells = " | ".join(str(value) for value in row)
         lines.append(f"| {TYPE_LABELS[point_type]} | {cells} | {sum(row)} |")
-    totals = [sum(counts[(point_type, answer)] for point_type in PointType) for answer in Answer]
+    totals = [
+        sum(counts[(point_type, answer, on_lab)] for point_type in PointType)
+        for answer, on_lab in columns
+    ]
     lines.append(
         "| **Total** | "
         + " | ".join(f"**{value}**" for value in totals)
         + f" | **{sum(totals)}** |"
     )
+    lines += ["", READING + (f" {READING_LAB}" if dossier.demonstration else "")]
     lines += [
         "",
-        "Un point n'est conforme que s'il est « Vrai » ou « N/A ». « À établir » signale un "
-        "point que ni les preuves ni les déclarations fournies n'établissent encore.",
+        "## Ce que le produit livre",
+        "",
+        "| Livraison | Points |",
+        "| --- | ---: |",
+        *(f"| {STATE_LABELS[state]} | {states[state]} |" for state in State),
+        "",
+        DELIVERY_READING,
         "",
         "## Relevés de preuves pris en compte",
         "",
     ]
     if dossier.runs:
         lines += [
-            "| Fichier | Portée | Cible | Version | Révision | Fin d'exécution | Tests |",
-            "| --- | --- | --- | --- | --- | --- | ---: |",
+            "| Fichier | Ce qui a été observé | Version | Révision | Fin d'exécution | Tests |",
+            "| --- | --- | --- | --- | --- | ---: |",
         ]
         for name, run in _run_files(dossier):
             lines.append(
-                f"| `{name}` | {SCOPE_LABELS[run.scope]} | {_cell(run.target)} "
+                f"| `{name}` | {TARGET_LABELS[run.target]} "
                 f"| {run.product_version} | `{run.revision or 'inconnue'}` "
                 f"| {_stamp(run.finished_at)} | {len(run.outcomes)} |"
             )
+        lines += ["", RUNS_NOTE]
     else:
         lines.append("Aucun relevé de preuves n'a été fourni.")
     lines += [
@@ -220,7 +386,7 @@ def render_index(dossier: Dossier) -> str:
         "- [`fiches.md`](fiches.md) : le détail de chaque point (preuves, pièces attendues)",
         "- [`dossier.json`](dossier.json) : l'ensemble, lisible par un programme",
         "- `preuves/` : les relevés de preuves, tels que fournis",
-        "- `MANIFEST.sha256` : l'empreinte de chaque fichier du dossier",
+        f"- `MANIFEST.sha256` : {MANIFEST_NOTE}",
         "",
     ]
     return "\n".join(lines)
@@ -231,27 +397,34 @@ def render_matrix(dossier: Dossier) -> str:
     by_section: dict[str, list[PointAssessment]] = {}
     for item in dossier.assessments:
         by_section.setdefault(item.point.section, []).append(item)
-    lines = ["# Matrice de conformité", ""]
+    lines = _heading(dossier, "Matrice de la check-list")
     for section in registry.framework.sections:
         lines += [
             f"## {section.title}",
             "",
-            "| Point | Critère | Réponse | Raison ou justification | Type | Composant |",
-            "| --- | --- | --- | --- | --- | --- |",
+            "| Point | Critère | Réponse | Raison ou justification | Type | Livraison "
+            "| Composant |",
+            "| --- | --- | --- | --- | --- | --- | --- |",
         ]
         for item in by_section.get(section.id, []):
             point = item.point
             component = registry.components[point.component].label
             lines.append(
                 f"| [{point.id}](fiches.md#{_anchor(point.id)}) | {_cell(point.criterion)} "
-                f"| **{item.answer.value}** | {_cell(' ; '.join(item.reasons))} "
-                f"| {TYPE_LABELS[point.type]} | {_cell(component)} |"
+                f"| **{item.label}** | {_cell(' ; '.join(item.reasons))} "
+                f"| {TYPE_LABELS[point.type]} | {STATE_LABELS[point.state]} "
+                f"| {_cell(component)} |"
             )
         lines.append("")
     return "\n".join(lines)
 
 
 def render_csv(dossier: Dossier) -> str:
+    """The matrix for a spreadsheet.
+
+    The notices travel in a column: a comment line would break every reader of
+    the format, and a line of their own would be lost at the first sort.
+    """
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(
@@ -262,11 +435,14 @@ def render_csv(dossier: Dossier) -> str:
             "reponse",
             "raison_ou_justification",
             "type",
+            "livraison",
             "composant",
             "preuves_reussies",
             "preuves_total",
+            "reserve",
         ]
     )
+    reserve = " ".join(dossier.notices)
     for item in dossier.assessments:
         point = item.point
         passed = sum(result.status is ProofStatus.PASSED for result in item.proofs)
@@ -275,43 +451,53 @@ def render_csv(dossier: Dossier) -> str:
                 point.id,
                 point.section,
                 point.criterion,
-                item.answer.value,
+                item.label,
                 " ; ".join(item.reasons),
                 TYPE_LABELS[point.type],
+                STATE_LABELS[point.state],
                 dossier.registry.components[point.component].label,
                 passed,
                 len(item.proofs),
+                reserve,
             ]
         )
     return buffer.getvalue()
 
 
 def render_gaps(dossier: Dossier) -> str:
-    lines = ["# Écarts", ""]
+    lines = _heading(dossier, "Écarts")
     found = False
-    for answer, heading in (
-        (Answer.FALSE, "Points non conformes (« Faux »)"),
-        (Answer.PENDING, "Points à établir"),
-    ):
-        items = [item for item in dossier.assessments if item.answer is answer]
+    for answer, on_lab in _columns(dossier):
+        if answer.established:
+            continue
+        items = [
+            item for item in dossier.assessments if item.answer is answer and item.on_lab is on_lab
+        ]
         if not items:
             continue
         found = True
-        lines += [f"## {heading}", ""]
+        lines += [f"## Points « {labelled(answer, on_lab=on_lab)} »", ""]
         for item in items:
             point = item.point
-            lines.append(f"- **[{point.id}](fiches.md#{_anchor(point.id)})** — {point.title}")
+            lines.append(
+                f"- **[{point.id}](fiches.md#{_anchor(point.id)})** — {point.title} "
+                f"({STATE_LABELS[point.state].lower()})"
+            )
             lines += [f"  - {reason}" for reason in item.reasons]
         lines.append("")
     if not found:
-        lines += ["Aucun écart : chaque point est « Vrai » ou « N/A ».", ""]
+        lines += [
+            "Aucun écart : les preuves et les déclarations fournies établissent chaque point "
+            "(« Vrai » ou « N/A »).",
+            "",
+        ]
     return "\n".join(lines)
 
 
 def render_sheets(dossier: Dossier) -> str:
     registry = dossier.registry
     run_names = {id(run): name for name, run in _run_files(dossier)}
-    lines = ["# Fiches par point", ""]
+    lines = _heading(dossier, "Fiches par point")
     for item in dossier.assessments:
         point = item.point
         lines += [
@@ -320,14 +506,15 @@ def render_sheets(dossier: Dossier) -> str:
             f"## {point.id} — {point.title}",
             "",
             f"- Critère : {point.criterion}",
-            f"- Réponse : **{item.answer.value}**",
+            f"- Réponse : **{item.label}**",
             f"- Type : {TYPE_LABELS[point.type]}",
+            f"- Livraison : {_delivery(point)}",
             f"- Composant : {registry.components[point.component].label}",
             f"- Check-list : page {point.checklist_page}",
             "",
-            point.response,
-            "",
         ]
+        for heading, text in _texts(point):
+            lines += [f"**{heading}**", "", text, ""]
         if item.reasons:
             heading = "Motif" if item.answer is Answer.NA else "Ce qui manque"
             lines += [f"**{heading}**", ""]
@@ -387,8 +574,14 @@ def render_json(dossier: Dossier) -> str:
                 "criterion": point.criterion,
                 "type": point.type.value,
                 "component": point.component,
-                "answer": item.answer.value,
+                # The answer as it is written everywhere: the lab's carries its mark.
+                "answer": item.label,
+                "on_lab": item.on_lab,
                 "reasons": list(item.reasons),
+                "state": point.state.value,
+                "response": point.response,
+                "planned": point.planned,
+                "establishment": point.establishment,
                 "proofs": [
                     {
                         "id": result.proof.id,
@@ -413,31 +606,52 @@ def render_json(dossier: Dossier) -> str:
         )
     framework = dossier.registry.framework
     document = {
-        "schema_version": 1,
+        "schema_version": 2,
+        "title": dossier.title,
+        "notices": {
+            "demonstration": DEMONSTRATION if dossier.demonstration else None,
+            "reserve": RESERVE,
+            "independence": INDEPENDENCE,
+        },
+        "demonstration": dossier.demonstration,
         "generated_at": _stamp(dossier.generated_at),
         "product_version": dossier.product_version,
-        "framework": {"id": framework.id, "title": framework.title, "version": framework.version},
+        "framework": {
+            "id": framework.id,
+            "title": framework.title,
+            "publisher": framework.publisher,
+            "adopted_by": framework.adopted_by,
+            "adopted_on": framework.adopted_on.isoformat(),
+            "reference_url": str(framework.reference_url),
+            "checklist_url": str(framework.checklist_url),
+            "checklist_consulted_on": framework.checklist_consulted_on.isoformat(),
+        },
         "site": dossier.site.name if dossier.site is not None else None,
-        "summary": dict(Counter(item.answer.value for item in dossier.assessments)),
+        "summary": dict(Counter(item.label for item in dossier.assessments)),
+        "delivery": dict(Counter(item.point.state.value for item in dossier.assessments)),
         "points": points,
     }
     return json.dumps(document, ensure_ascii=False, indent=2) + "\n"
 
 
 def _established(answers: list[Answer]) -> int:
-    return sum(answer in (Answer.TRUE, Answer.NA) for answer in answers)
+    return sum(answer.established for answer in answers)
 
 
-def _statement(answers: list[Answer]) -> str:
-    """The dossier's first sentence: how much of the check-list is established."""
+def _statement(answers: list[Answer], *, demonstration: bool) -> str:
+    """The dossier's first sentence: how much of the check-list is established, and where."""
     established, total = _established(answers), len(answers)
     if established == 0:
-        return f"Aucun des {total} points n'est encore établi"
-    if established == total:
-        return f"Les {total} points sont établis"
-    if established == 1:
-        return f"1 point sur {total} est établi"
-    return f"{established} points sur {total} sont établis"
+        said = f"aucun des {total} points n'est encore établi"
+    elif established == total:
+        said = f"les {total} points sont établis"
+    elif established == 1:
+        said = f"1 point sur {total} est établi"
+    else:
+        said = f"{established} points sur {total} sont établis"
+    if demonstration:
+        return f"Sur le laboratoire, {said}"
+    return said[0].upper() + said[1:]
 
 
 def _short(revision: str | None) -> str:
@@ -449,13 +663,23 @@ def _short(revision: str | None) -> str:
 
 
 def _day(moment: datetime) -> str:
-    first = "1er" if moment.day == 1 else str(moment.day)
-    return f"{first} {MONTHS[moment.month - 1]} {moment.year} à {moment:%H:%M}"
+    return f"{_date(moment.date())} à {moment:%H:%M}"
+
+
+def _answer_view(answer: Answer, *, on_lab: bool) -> dict[str, str]:
+    """How an answer is named, filtered and drawn on the page."""
+    key = ANSWER_KEYS[answer]
+    return {
+        "label": labelled(answer, on_lab=on_lab),
+        "key": f"{key}-lab" if on_lab else key,
+        "style": f"{key} lab" if on_lab else key,
+    }
 
 
 def render_html(dossier: Dossier) -> str:
     """The whole dossier as one page that needs nothing but itself to be read."""
     registry = dossier.registry
+    framework = registry.framework
     run_names = {id(run): name for name, run in _run_files(dossier)}
 
     def view(item: PointAssessment) -> dict[str, Any]:
@@ -466,15 +690,21 @@ def render_html(dossier: Dossier) -> str:
             "anchor": _anchor(point.id),
             "title": point.title,
             "criterion": point.criterion,
-            "response": point.response,
+            "texts": [
+                {"heading": heading, "text": text, "planned": heading is PLANNED_HEADING}
+                for heading, text in _texts(point)
+            ],
             "type": TYPE_LABELS[point.type],
             "type_key": point.type.value,
+            "state": STATE_LABELS[point.state],
+            "state_key": point.state.value,
+            "delivery": _delivery(point),
             "component": registry.components[point.component].label,
             "page": point.checklist_page,
-            "answer": item.answer.value,
-            "answer_key": ANSWER_KEYS[item.answer],
+            "answer": _answer_view(item.answer, on_lab=item.on_lab),
             "reasons": item.reasons,
             "reasons_heading": "Motif" if item.answer is Answer.NA else "Ce qui manque",
+            "reasons_missing": item.answer is not Answer.NA,
             "proofs": [
                 {
                     "claim": result.proof.claim,
@@ -483,7 +713,7 @@ def render_html(dossier: Dossier) -> str:
                     "status": result.status.value,
                     "status_key": STATUS_KEYS[result.status],
                     "run": run_names[id(result.run)] if result.run is not None else None,
-                    "run_label": result.run.target if result.run is not None else None,
+                    "run_label": result.run.target.value if result.run is not None else None,
                 }
                 for result in item.proofs
             ],
@@ -503,7 +733,7 @@ def render_html(dossier: Dossier) -> str:
         }
 
     sections = []
-    for section in registry.framework.sections:
+    for section in framework.sections:
         items = [item for item in dossier.assessments if item.point.section == section.id]
         established = _established([item.answer for item in items])
         sections.append(
@@ -515,8 +745,9 @@ def render_html(dossier: Dossier) -> str:
             }
         )
 
-    answers = Counter(item.answer for item in dossier.assessments)
+    answers = Counter((item.answer, item.on_lab) for item in dossier.assessments)
     types = Counter(item.point.type for item in dossier.assessments)
+    states = Counter(item.point.state for item in dossier.assessments)
     environment = Environment(
         loader=PackageLoader("eds.compliance"),
         autoescape=True,
@@ -525,27 +756,41 @@ def render_html(dossier: Dossier) -> str:
         lstrip_blocks=True,
     )
     return environment.get_template("dossier.html").render(
-        framework=registry.framework,
+        title=dossier.title,
+        framework=framework,
+        adoption=_adoption(dossier),
+        checklist_dates=f"publiée le {_date(framework.checklist_published_on)}, lue le "
+        f"{_date(framework.checklist_consulted_on)}",
+        establishment=dossier.establishment,
         site=dossier.site.name if dossier.site is not None else None,
         generated={"iso": _stamp(dossier.generated_at), "text": _day(dossier.generated_at)},
         version=dossier.product_version,
-        disclaimer=DISCLAIMER,
-        statement=_statement([item.answer for item in dossier.assessments]),
+        notices=dossier.notices,
+        banner=DEMONSTRATION_BANNER if dossier.demonstration else None,
+        reading=[READING, *([READING_LAB] if dossier.demonstration else []), DELIVERY_READING],
+        manifest_note=MANIFEST_NOTE,
+        runs_note=RUNS_NOTE,
+        statement=_statement(
+            [item.answer for item in dossier.assessments], demonstration=dossier.demonstration
+        ),
         total=len(dossier.assessments),
         sections=sections,
         answers=[
-            {"key": ANSWER_KEYS[answer], "label": answer.value, "count": answers[answer]}
-            for answer in Answer
+            {**_answer_view(answer, on_lab=on_lab), "count": answers[(answer, on_lab)]}
+            for answer, on_lab in _columns(dossier)
         ],
         types=[
             {"key": kind.value, "label": TYPE_LABELS[kind], "count": types[kind]}
             for kind in PointType
         ],
+        states=[
+            {"key": state.value, "label": STATE_LABELS[state], "count": states[state]}
+            for state in State
+        ],
         runs=[
             {
                 "file": name,
-                "scope": SCOPE_LABELS[run.scope],
-                "target": run.target,
+                "observed": TARGET_LABELS[run.target],
                 "version": run.product_version,
                 "revision": run.revision or "inconnue",
                 "revision_short": _short(run.revision),
@@ -558,9 +803,9 @@ def render_html(dossier: Dossier) -> str:
 
 
 def _run_files(dossier: Dossier) -> list[tuple[str, EvidenceRun]]:
-    """The name each evidence run takes under ``preuves/``."""
+    """The name each evidence run takes under ``preuves/``: its rank, and what it observed."""
     return [
-        (f"preuves/{index:02d}-{run.scope.value}.json", run)
+        (f"preuves/{index:02d}-{run.target.value}.json", run)
         for index, run in enumerate(dossier.runs, start=1)
     ]
 

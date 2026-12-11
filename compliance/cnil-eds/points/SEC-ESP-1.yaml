@@ -10,9 +10,10 @@ allows_na: false
 type: technical
 component: workspaces
 phase: 3
-response: >-
-  Chaque projet travaille dans un espace qui lui est propre, sans accès à la base de l'entrepôt, aux
-  autres espaces ni à Internet.
+state: planned
+planned: >-
+  Chaque projet travaillera dans un espace qui lui est propre, sans accès à la base de l'entrepôt,
+  aux autres espaces ni à Internet.
 proofs:
 - id: workspace-cannot-reach-warehouse
   scope: deployment

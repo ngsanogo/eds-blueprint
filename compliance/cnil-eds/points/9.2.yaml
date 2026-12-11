@@ -10,10 +10,12 @@ allows_na: false
 type: mixed
 component: rights
 phase: 5
-response: >-
-  Chaque demande d'exercice de droit est enregistrée ; la plateforme retrouve les données de la personne
-  et exécute l'extraction, la rectification, la limitation ou l'effacement, en suivant les délais
-  de réponse.
+state: planned
+planned: >-
+  Chaque demande d'exercice de droit sera enregistrée ; la plateforme retrouvera les données de la
+  personne et exécutera l'extraction, la rectification, la limitation ou l'effacement, en suivant
+  les délais de réponse.
+establishment: La personne habilitée de l'établissement traite les demandes.
 proofs:
 - id: access-request-extracts
   scope: product

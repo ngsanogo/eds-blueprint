@@ -8,9 +8,13 @@ allows_na: true
 type: mixed
 component: intake
 phase: 2
-response: >-
-  Une source issue d'une recherche est déclarée avec la date de fin de conservation de ses données
-  ; passé cette date, ses dépôts sont rejetés.
+state: planned
+planned: >-
+  Une source issue d'une recherche sera déclarée avec la date de fin de conservation de ses données
+  ; passé cette date, ses dépôts seront rejetés.
+establishment: >-
+  Le délégué à la protection des données de l'établissement valide la durée de conservation de
+  chaque recherche source.
 proofs:
 - id: expired-research-source-rejected
   scope: product

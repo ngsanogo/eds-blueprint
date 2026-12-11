@@ -5,7 +5,15 @@ from pathlib import Path
 import pytest
 
 from eds.compliance.registry import RegistryError, check_test_references, load_registry
-from tests.support import COMPONENTS, FRAMEWORK, RegistryWriter, mixed, organisational, technical
+from tests.support import (
+    COMPONENTS,
+    FRAMEWORK,
+    RegistryWriter,
+    mixed,
+    organisational,
+    planned,
+    technical,
+)
 
 
 def problems_of(root: Path) -> list[str]:
@@ -19,6 +27,22 @@ def test_points_come_back_in_checklist_order(write_registry: RegistryWriter) -> 
     assert [point.id for point in registry.points] == ["1.1", "SEC-1", "SEC-2"]
     assert registry.point("SEC-1").component == "network"
     assert registry.framework.id == "demo"
+
+
+def test_a_point_written_as_delivered_without_its_tests_is_reported(
+    write_registry: RegistryWriter,
+) -> None:
+    overstated = planned(technical()) | {
+        "state": "delivered",
+        "response": "Une purge supprime toute donnée échue.",
+    }
+    problems = problems_of(write_registry([organisational(), overstated]))
+    assert any(
+        "SEC-1.yaml" in problem
+        and "state is `delivered` but the proofs show `planned`: 0 of 1 proofs name a test"
+        in problem
+        for problem in problems
+    )
 
 
 def test_an_unknown_point_is_a_key_error(write_registry: RegistryWriter) -> None:
@@ -155,6 +179,5 @@ class TestTestReferences:
     def test_planned_proofs_are_not_checked(
         self, write_registry: RegistryWriter, tmp_path: Path
     ) -> None:
-        proof = technical()["proofs"][0] | {"test": None}
-        root = write_registry([organisational(), technical(proofs=[proof])])
+        root = write_registry([organisational(), planned(technical())])
         assert check_test_references(load_registry(root, "demo"), tmp_path) == []

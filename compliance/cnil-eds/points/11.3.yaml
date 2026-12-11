@@ -8,7 +8,8 @@ allows_na: true
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : le sous-traitant relève exclusivement de juridictions de l'Union
   européenne ou d'un pays reconnu adéquat.
 evidence:

@@ -6,6 +6,8 @@ Status: accepted
 
 The platform makes secrets of its own: the password that opens the issuing authority's key today, the keys of the encrypted volumes and of the backups tomorrow. A secret written beside what it protects protects it from nobody who reads that disk, a backup of it included. The référentiel asks for an operational procedure of key management: where keys are, who can use them, and what is recorded of it.
 
+Note, 2026-12-11: the backups' keys did not go to the store. They stay with the administrators and, for unattended runs, in a file root alone reads on each host ([ADR 16](0016-backups.md)). Encrypted volumes are not implemented.
+
 ## Decision
 
 - **One secrets store, on the `services` host.** It is OpenBao, taken from the software lock ([ADR 7](0007-software-supply.md)). It keeps what it is given encrypted on that host's disk, each secret with its versions.
@@ -19,7 +21,7 @@ The platform makes secrets of its own: the password that opens the issuing autho
 
 - No disk of the `services` host, and no backup of it, holds what opens the authority's key: only the sealed store and the people who hold its shares do. The deployment proofs look for that password on every disk of the host and find the store's seal to be shares held by people.
 - A restart of the `services` host needs the administrators. Until they open the store, the authority issues and renews nothing; hosts' certificates live a week and are renewed daily, so the platform has days, not minutes. Traces and filtering do not wait for the store.
-- Whoever holds enough shares, or the administrators' token, reads every secret. The token is the one the store gave when it was created: it is kept with the shares and used by deployment. It gives way to named administrators when the platform has identities.
+- Whoever holds enough shares, or the administrators' token, reads every secret. The token is the one the store gave when it was created: it is kept with the shares and used by deployment. It gives way to named administrators when the platform has identities. Note, 2026-12-11: the platform has identities since [ADR 12](0012-identity-provider.md), and named administrators of the store are not implemented yet: deployment still uses the token made with the store.
 - Losing the shares, or the store's directory, loses the secrets. For the authority that means making the issuing authority again from the site's root, which is what the root is kept for. The store is saved while stopped, and so comes back sealed ([ADR 16](0016-backups.md)).
 - The store runs on one host, on storage made for one server. A second server, or a copy taken while it runs, means moving it to replicated storage, which opens a port between servers.
 - What the store recorded before its host sent traces, on the first deployment, stays in that host's journal ([ADR 9](0009-traces.md)).

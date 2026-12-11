@@ -21,7 +21,7 @@ A hospital already keeps its staff in a directory, Active Directory or another L
 
 - People of the directory need no account made for them. The identity managers of [ADR 13](0013-people-accounts.md) give profiles; making accounts by hand remains for the platform's own accounts.
 - A person who leaves the directory keeps a copy in the realm until they are next looked up. They cannot sign in, but their names, address and second factor stay until then. A regular look-up of every copy, which would remove the copies of those who left, is not part of this decision.
-- SEC-AUT-1.2 is "Vrai" only once the establishment attests its directory's password policy and lockout threshold.
+- SEC-AUT-1.2 is "Vrai" for a site only once the deployment proofs pass on that site's installation and the establishment attests its directory's password policy and lockout threshold. Note, 2026-12-11: the condition on the proofs was added to this sentence, which named the attestation alone. The proofs show what the platform's own accounts refuse; they say nothing of the passwords the directory holds.
 - The provider also trusts the authorities its Java runtime ships. Since the name is checked, a certificate they sign would have to name the directory.
 - Signing in with the workstation's Windows session (Kerberos) is off. Taking profiles from the directory's groups would be a new decision: today a profile follows an individual validation on the platform (SEC-HAB-3).
 - A site cannot be deployed without its directory.

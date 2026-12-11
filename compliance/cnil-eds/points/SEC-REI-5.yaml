@@ -10,9 +10,13 @@ allows_na: false
 type: mixed
 component: rights
 phase: 5
-response: >-
-  Une procédure de ré-identification ne s'exécute qu'en référence à une demande enregistrée et après
-  validation par une seconde personne habilitée.
+state: planned
+planned: >-
+  Une procédure de ré-identification ne s'exécutera qu'en référence à une demande enregistrée et
+  après validation par une seconde personne habilitée.
+establishment: >-
+  Le délégué à la protection des données de l'établissement contrôle périodiquement le journal de
+  ces procédures.
 proofs:
 - id: request-reference-required
   scope: product

@@ -8,7 +8,8 @@ allows_na: false
 type: organisational
 component: incidents
 phase: 5
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : en cas de risque élevé, la violation est communiquée aux personnes
   concernées.
 evidence:

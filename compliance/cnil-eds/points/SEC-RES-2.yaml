@@ -8,6 +8,7 @@ allows_na: false
 type: technical
 component: network
 phase: 1
+state: delivered
 response: >-
   Les seuls flux ouverts sont ceux de la matrice de flux déclarée (source, destination, port) ; les
   règles de filtrage en sont dérivées, sans règle manuelle.

@@ -9,6 +9,7 @@ allows_na: false
 type: technical
 component: bastion
 phase: 1
+state: delivered
 response: >-
   Les administrateurs n'atteignent les serveurs que par le bastion, avec un certificat SSH que
   l'autorité de la plateforme ne délivre qu'après une connexion à deux facteurs auprès du

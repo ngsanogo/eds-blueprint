@@ -9,9 +9,10 @@ allows_na: false
 type: technical
 component: workspaces
 phase: 3
-response: >-
-  Chaque espace de travail reçoit ses propres pseudonymes, tirés comme ceux de l'entrepôt ; ils ne
-  sont réutilisés que pour un suivi de cohorte déclaré.
+state: planned
+planned: >-
+  Chaque espace de travail recevra ses propres pseudonymes, tirés comme ceux de l'entrepôt ; ils ne
+  seront réutilisés que pour un suivi de cohorte déclaré.
 proofs:
 - id: workspace-pseudonym-distinct
   scope: product

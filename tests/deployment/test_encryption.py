@@ -118,7 +118,7 @@ def _written_up(where: str, service: dict[str, Any]) -> TlsService:
     )
 
 
-def test_tls_services_follow_the_rgs_rules(site: Site, evidence_reports: dict[Export, str]) -> None:
+def test_tls_services_follow_the_policy(site: Site, evidence_reports: dict[Export, str]) -> None:
     """Each TLS service keeps to TLS 1.2 and 1.3, and to the policy's suites, groups and keys."""
     services = [
         (f"{host.name}:{listener['port']}", listener)

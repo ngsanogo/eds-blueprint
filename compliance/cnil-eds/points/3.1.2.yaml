@@ -10,10 +10,11 @@ allows_na: false
 type: mixed
 component: projects
 phase: 5
-response: >-
-  Chaque projet enregistré porte une finalité choisie dans la liste fermée du référentiel ; une demande
-  sans finalité autorisée est refusée. L'établissement atteste que ses usages internes restent dans
-  cette liste.
+state: planned
+planned: >-
+  Chaque projet enregistré portera une finalité choisie dans la liste fermée du référentiel ; une
+  demande sans finalité autorisée sera refusée.
+establishment: L'établissement atteste que ses usages internes restent dans cette liste.
 proofs:
 - id: purpose-in-closed-list
   scope: product

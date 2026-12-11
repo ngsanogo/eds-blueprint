@@ -8,9 +8,15 @@ allows_na: false
 type: technical
 component: retention
 phase: 2
+state: partial
 response: >-
-  Passé la durée de conservation, les données sont détruites dans l'entrepôt et dans la zone nominative
-  ; la rétention des sauvegardes est bornée pour qu'elles n'y survivent pas.
+  La rétention des sauvegardes est bornée : le stockage ne garde de chaque serveur que les dépôts du
+  mois et du mois précédent, soit 63 jours au plus, et un dépôt plus ancien y est supprimé à la
+  sauvegarde suivante.
+planned: >-
+  Passé la durée de conservation, les données seront détruites dans l'entrepôt et dans la zone
+  nominative ; la rétention bornée des sauvegardes fera qu'elles n'y survivront pas au-delà de 63
+  jours.
 proofs:
 - id: nothing-past-retention
   scope: product

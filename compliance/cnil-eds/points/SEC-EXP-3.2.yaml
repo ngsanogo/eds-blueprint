@@ -9,13 +9,14 @@ allows_na: true
 type: technical
 component: airlock
 phase: 4
-response: >-
-  Un export non conforme est mis en quarantaine et signalé ; seul un vérificateur habilité peut le
-  libérer après contrôle manuel.
+state: planned
+planned: >-
+  Un export que les contrôles automatiques refusent sera mis en quarantaine et signalé ; seul un
+  vérificateur habilité pourra le libérer après contrôle manuel.
 proofs:
 - id: failed-export-quarantined
   scope: product
   claim: >-
-    Un export non conforme est mis en quarantaine, déclenche une alerte et ne peut être libéré que
-    par un vérificateur habilité.
+    Un export que les contrôles automatiques refusent est mis en quarantaine, déclenche une alerte
+    et ne peut être libéré que par un vérificateur habilité.
   test: null

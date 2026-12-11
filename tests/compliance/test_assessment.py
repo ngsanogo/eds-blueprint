@@ -3,12 +3,23 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
+import pytest
+
 from eds.compliance.assessment import Answer, PointAssessment, ProofStatus, assess, gate
-from eds.compliance.evidence import EvidenceRun, Outcome
+from eds.compliance.evidence import EvidenceError, EvidenceRun, Outcome, Target
 from eds.compliance.model import ProofScope
 from eds.compliance.registry import load_registry
 from eds.compliance.site import Declaration, DeclaredAnswer, Site
-from tests.support import RegistryWriter, evidence_run, mixed, organisational, technical
+from tests.support import (
+    PLANNED_PROOF,
+    RegistryWriter,
+    evidence_run,
+    mixed,
+    organisational,
+    partial,
+    planned,
+    technical,
+)
 
 TEST = "tests/test_network.py::test_undeclared_flow_is_dropped"
 PRODUCT = frozenset({ProofScope.PRODUCT})
@@ -62,8 +73,7 @@ class TestTechnicalPoint:
         assert result.proofs[0].status is ProofStatus.MISSING
 
     def test_pending_while_the_test_is_not_written(self, write_registry: RegistryWriter) -> None:
-        proof = technical()["proofs"][0] | {"test": None}
-        result = assess_one(write_registry, technical(proofs=[proof]), PASSED)
+        result = assess_one(write_registry, planned(technical()), PASSED)
         assert result.answer is Answer.PENDING
         assert result.proofs[0].status is ProofStatus.PLANNED
         assert "non encore implémentée" in result.reasons[0]
@@ -79,31 +89,56 @@ class TestTechnicalPoint:
     def test_a_failure_outweighs_what_is_only_unproven(
         self, write_registry: RegistryWriter
     ) -> None:
-        planned = {
-            "id": "declared-flow-open",
-            "scope": "product",
-            "claim": "Un flux déclaré est joignable.",
-        }
-        point = technical(proofs=[technical()["proofs"][0], planned])
         runs = [evidence_run({TEST: Outcome.FAILED})]
-        result = assess_one(write_registry, point, runs)
+        result = assess_one(write_registry, partial(technical()), runs)
         assert result.answer is Answer.FALSE
         assert len(result.reasons) == 2
 
 
+class TestWhatIsNotDelivered:
+    """A point with a proof still to write is never "Vrai", whatever else is green."""
+
+    @pytest.mark.parametrize("point", [planned(technical()), partial(technical())])
+    def test_a_technical_point_stays_to_be_established(
+        self, write_registry: RegistryWriter, point: dict[str, Any]
+    ) -> None:
+        result = assess_one(write_registry, point, PASSED)
+        assert result.answer is Answer.PENDING
+        assert result.label == "À établir"
+
+    @pytest.mark.parametrize("point", [planned(mixed()), partial(mixed())])
+    def test_a_declaration_does_not_make_up_for_a_missing_proof(
+        self, write_registry: RegistryWriter, point: dict[str, Any]
+    ) -> None:
+        assert assess_one(write_registry, point, PASSED, attested()).answer is Answer.PENDING
+
+
 class TestNotApplicable:
-    def test_by_design_without_proof(self, write_registry: RegistryWriter) -> None:
-        point = technical(allows_na=True, na_by_design="Aucune saisie manuelle.", proofs=[])
-        result = assess_one(write_registry, point, [])
-        assert result.answer is Answer.NA
-        assert result.reasons == ("Aucune saisie manuelle.",)
+    def test_by_design_is_only_a_promise_until_its_proof_is_written(
+        self, write_registry: RegistryWriter
+    ) -> None:
+        point = planned(technical(allows_na=True, na_by_design="Aucune saisie manuelle."))
+        for runs in ([], PASSED):
+            result = assess_one(write_registry, point, runs)
+            assert result.answer is Answer.PENDING
+            assert "non encore implémentée" in result.reasons[0]
+
+    def test_by_design_needs_every_one_of_its_proofs(self, write_registry: RegistryWriter) -> None:
+        point = partial(technical(allows_na=True, na_by_design="Données génétiques refusées."))
+        result = assess_one(write_registry, point, PASSED)
+        assert result.proofs[0].status is ProofStatus.PASSED
+        assert result.answer is Answer.PENDING
 
     def test_by_design_holds_only_while_its_proof_passes(
         self, write_registry: RegistryWriter
     ) -> None:
         point = technical(allows_na=True, na_by_design="Données génétiques refusées.")
-        assert assess_one(write_registry, point, PASSED).answer is Answer.NA
+        proven = assess_one(write_registry, point, PASSED)
+        assert proven.answer is Answer.NA
+        assert proven.reasons == ("Données génétiques refusées.",)
         assert assess_one(write_registry, point, []).answer is Answer.PENDING
+        skipped = [evidence_run({TEST: Outcome.SKIPPED})]
+        assert assess_one(write_registry, point, skipped).answer is Answer.PENDING
         failed = [evidence_run({TEST: Outcome.FAILED})]
         assert assess_one(write_registry, point, failed).answer is Answer.FALSE
 
@@ -144,6 +179,68 @@ class TestOrganisationalPoint:
         assert true.reasons == ()
 
 
+DEPLOYED = technical()["proofs"][0] | {"scope": "deployment"}
+ON_LAB = [evidence_run({TEST: Outcome.PASSED}, target=Target.LAB)]
+ON_SITE = [evidence_run({TEST: Outcome.PASSED}, target=Target.SITE)]
+
+
+class TestWhereTheProofsRan:
+    """The lab's results never stand in for a site's."""
+
+    def test_a_target_says_which_proofs_it_can_establish(self) -> None:
+        assert Target.CODE.scope is ProofScope.PRODUCT
+        assert Target.LAB.scope is Target.SITE.scope is ProofScope.DEPLOYMENT
+
+    def test_an_answer_from_the_lab_is_written_as_the_labs(
+        self, write_registry: RegistryWriter
+    ) -> None:
+        point = technical(proofs=[DEPLOYED])
+        on_lab = assess_one(write_registry, point, ON_LAB)
+        assert (on_lab.answer, on_lab.on_lab, on_lab.label) == (Answer.TRUE, True, "Vrai (lab)")
+        on_site = assess_one(write_registry, point, ON_SITE)
+        assert (on_site.answer, on_site.on_lab, on_site.label) == (Answer.TRUE, False, "Vrai")
+
+    def test_a_failure_and_an_exclusion_seen_on_the_lab_are_the_labs_too(
+        self, write_registry: RegistryWriter
+    ) -> None:
+        failed = [evidence_run({TEST: Outcome.FAILED}, target=Target.LAB)]
+        assert assess_one(write_registry, technical(proofs=[DEPLOYED]), failed).label == (
+            "Faux (lab)"
+        )
+        excluded = technical(allows_na=True, na_by_design="Aucun export.", proofs=[DEPLOYED])
+        assert assess_one(write_registry, excluded, ON_LAB).label == "N/A (lab)"
+
+    def test_what_the_lab_leaves_to_establish_carries_no_mark(
+        self, write_registry: RegistryWriter
+    ) -> None:
+        awaiting = assess_one(write_registry, mixed(proofs=[DEPLOYED]), ON_LAB)
+        assert (awaiting.answer, awaiting.on_lab, awaiting.label) == (
+            Answer.PENDING,
+            False,
+            "À établir",
+        )
+
+    def test_a_proof_of_the_code_is_not_the_labs(self, write_registry: RegistryWriter) -> None:
+        runs = [*PASSED, evidence_run({}, target=Target.LAB)]
+        assert assess_one(write_registry, technical(), runs).label == "Vrai"
+
+    def test_the_lab_is_not_read_with_a_sites_declarations(
+        self, write_registry: RegistryWriter
+    ) -> None:
+        with pytest.raises(EvidenceError, match="say nothing about an establishment"):
+            assess_one(write_registry, mixed(proofs=[DEPLOYED]), ON_LAB, attested())
+
+    def test_the_lab_is_not_read_with_a_sites_evidence(
+        self, write_registry: RegistryWriter
+    ) -> None:
+        root = write_registry([organisational(), technical(proofs=[DEPLOYED])])
+        registry = load_registry(root, "demo")
+        with pytest.raises(EvidenceError, match="never stand in for a site's"):
+            assess(registry, ON_LAB + ON_SITE, None)
+        with pytest.raises(EvidenceError, match="never stand in for a site's"):
+            gate(registry, ON_LAB + ON_SITE, scopes=frozenset(ProofScope), release=False)
+
+
 class TestGate:
     def test_passes_when_named_tests_are_green(self, write_registry: RegistryWriter) -> None:
         registry = load_registry(write_registry(), "demo")
@@ -165,17 +262,18 @@ class TestGate:
     def test_tolerates_a_planned_proof_until_the_release(
         self, write_registry: RegistryWriter
     ) -> None:
-        proof = technical()["proofs"][0] | {"test": None}
-        root = write_registry([organisational(), technical(proofs=[proof])])
+        root = write_registry([organisational(), planned(technical())])
         registry = load_registry(root, "demo")
         assert gate(registry, [], scopes=PRODUCT, release=False) == []
         assert gate(registry, [], scopes=PRODUCT, release=True) == [
-            "SEC-1/undeclared-flow-dropped: no test proves this claim yet"
+            "SEC-1/purge-after-retention: no test proves this claim yet"
         ]
 
     def test_a_release_does_not_wait_for_optional_proofs_of_organisational_points(
         self, write_registry: RegistryWriter
     ) -> None:
-        proof = technical()["proofs"][0] | {"test": None}
-        registry = load_registry(write_registry([organisational(proofs=[proof])]), "demo")
+        point = organisational(
+            state="planned", planned="Un registre gardera la décision.", proofs=[PLANNED_PROOF]
+        )
+        registry = load_registry(write_registry([point]), "demo")
         assert gate(registry, [], scopes=PRODUCT, release=True) == []

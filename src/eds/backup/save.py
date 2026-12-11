@@ -39,8 +39,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-# What every repository is made with: mechanisms ANSSI's guide (ANSSI-PG-083
-# v3.00) names as conforming, and a key sealed by PBKDF2 from the password.
+# What every repository is made with. As the project reads ANSSI's guide to
+# cryptographic mechanisms (ANSSI-PG-083 v3.00, §2.1.2.1 and §2.1.3), AES-GCM
+# and HMAC with SHA-256 are among its conforming examples; the guide does not
+# cover a key derived from a password, so PBKDF2 does not rest on it.
 ENCRYPTION = "AES256-GCM-HMAC-SHA256"
 HASH = "HMAC-SHA256"
 KEY_DERIVATION = "pbkdf2-sha256-600000"
@@ -288,8 +290,9 @@ class Host:
             f"--path={storage.path}/{month}",
             f"--host={storage.host}",
             f"--username={storage.account}",
-            # OpenSSH, not Kopia's own client, which asks for a host key of a
-            # type the server prefers rather than of the type it was given.
+            # OpenSSH, not Kopia's own client: in the project's trials with the
+            # locked version, that client asked for a host key of the type the
+            # server prefers rather than of the type it was given.
             "--external",
             f"--ssh-command={self.settings.ssh}",
             f"--ssh-args={' '.join(['-p', str(storage.port), *self._ssh_options()])}",

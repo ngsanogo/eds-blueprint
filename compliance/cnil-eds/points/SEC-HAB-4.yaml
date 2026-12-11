@@ -8,6 +8,7 @@ allows_na: false
 type: technical
 component: bastion
 phase: 1
+state: delivered
 response: >-
   Les droits d'administration des serveurs sont réservés aux administrateurs que le site déclare :
   un compte à leur nom sur chaque serveur, ouvert par un certificat seulement, par le bastion

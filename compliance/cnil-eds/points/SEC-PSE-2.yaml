@@ -9,9 +9,10 @@ allows_na: true
 type: technical
 component: pseudonymisation
 phase: 2
-response: >-
-  Tout identifiant reçu, y compris un pseudonyme attribué par la source, est remplacé par un nouveau
-  pseudonyme propre à l'entrepôt.
+state: planned
+planned: >-
+  Tout identifiant reçu, y compris un pseudonyme attribué par la source, sera remplacé par un
+  nouveau pseudonyme propre à l'entrepôt.
 proofs:
 - id: existing-pseudonym-replaced
   scope: product

@@ -9,7 +9,8 @@ allows_na: false
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : il s'engage à n'exploiter les données ni pour la promotion de produits
   de santé ni pour un usage assurantiel, et le rappelle aux personnes habilitées.
 evidence:

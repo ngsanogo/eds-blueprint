@@ -10,11 +10,14 @@ allows_na: true
 type: technical
 component: intake
 phase: 2
-response: >-
-  Sans objet dans cette version : les données génétiques et de localisation sont refusées à l'alimentation.
+state: planned
+planned: >-
+  La première version n'acceptera ni données génétiques ni données de suivi de localisation : le
+  format de dépôt ne comportera aucun champ de cette nature et rejettera tout champ non déclaré.
+  Tant que la preuve de ce refus n'est pas écrite et réussie, le point reste à établir.
 na_by_design: >-
-  Cette version d'EDS Blueprint n'intègre ni données génétiques ni données de suivi de localisation : le
-  format de dépôt ne comporte aucun champ de cette nature et rejette tout champ non déclaré.
+  Cette version d'EDS Blueprint exclut de son périmètre les données génétiques et les données de
+  suivi de localisation ; la preuve du point montre que le format de dépôt n'en accepte aucune.
 proofs:
 - id: no-genetic-or-location-field
   scope: product

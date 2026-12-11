@@ -2,7 +2,13 @@
 
     pytest tests/deployment --inventory deploy/inventories/<site> --root <file> \
         [--via host:port=address:port] [--emergency-certificate <file>] \
-        --evidence-out=<file> --evidence-scope=deployment --evidence-target=<site>
+        --evidence-out=<file> --evidence-target=site
+
+`--evidence-target` says what is observed: `site` for an establishment's own
+installation, `lab` for the container lab, whose results never stand in for a
+site's. The proofs act on what they observe (they make and remove made-up
+people, close a trial account, probe every host): run them only on an
+installation you answer for.
 
 They run on an administrator's workstation, as the administrator the
 inventory deploys with. An administrator's tries come first (`access.py`),

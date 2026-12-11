@@ -9,9 +9,11 @@ allows_na: false
 type: mixed
 component: transparency
 phase: 5
-response: >-
-  Le portail de transparence publie la liste des projets qui réutilisent les données de l'entrepôt
-  ; les notes d'information y renvoient.
+state: planned
+planned: >-
+  Le portail de transparence publiera la liste des projets qui réutilisent les données de
+  l'entrepôt.
+establishment: Les notes d'information de l'établissement renvoient au portail de transparence.
 proofs:
 - id: approved-project-published
   scope: product

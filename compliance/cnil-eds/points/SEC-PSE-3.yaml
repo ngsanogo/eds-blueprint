@@ -8,9 +8,10 @@ allows_na: true
 type: technical
 component: pseudonymisation
 phase: 2
-response: >-
-  Les identifiants des professionnels de santé sont remplacés par des pseudonymes à l'alimentation,
-  comme ceux des patients.
+state: planned
+planned: >-
+  Les identifiants des professionnels de santé seront remplacés par des pseudonymes à
+  l'alimentation, comme ceux des patients.
 proofs:
 - id: provider-pseudonymised
   scope: product

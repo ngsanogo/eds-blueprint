@@ -9,9 +9,10 @@ allows_na: false
 type: technical
 component: network
 phase: 1
-response: >-
-  La plateforme fonctionne sur des serveurs et des bases qui lui sont propres ; le seul échange avec
-  le système de soins est le dépôt de fichiers dans la zone d'alimentation.
+state: planned
+planned: >-
+  La plateforme fonctionnera sur des serveurs et des bases qui lui sont propres ; le seul échange
+  avec le système de soins sera le dépôt de fichiers dans la zone d'alimentation.
 proofs:
 - id: only-deposit-flow-from-care-system
   scope: deployment

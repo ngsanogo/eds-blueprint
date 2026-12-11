@@ -8,9 +8,10 @@ allows_na: false
 type: technical
 component: pseudonymisation
 phase: 2
-response: >-
-  Le pseudonyme est tiré d'un générateur aléatoire cryptographique et n'a de sens que dans un seul
-  entrepôt.
+state: planned
+planned: >-
+  Le pseudonyme sera tiré d'un générateur aléatoire cryptographique et n'aura de sens que dans un
+  seul entrepôt.
 proofs:
 - id: pseudonym-from-csprng
   scope: product

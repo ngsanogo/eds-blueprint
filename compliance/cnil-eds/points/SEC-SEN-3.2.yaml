@@ -8,7 +8,8 @@ allows_na: true
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : une convention encadre la sécurité des postes qui ne sont pas sous
   son contrôle.
 evidence:

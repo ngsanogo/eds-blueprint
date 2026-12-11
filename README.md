@@ -1,17 +1,57 @@
 # EDS Blueprint
 
-An open-source platform for a hospital health-data warehouse (_entrepôt de données de santé_, EDS), built to reach full technical conformance with the CNIL référentiel on health-data warehouses: from the hardened Debian server to the OMOP warehouse, the researchers' workspaces and the export airlock.
+An open-source project that builds, piece by piece, a platform for a hospital health-data warehouse (_entrepôt de données de santé_, EDS). It aims at the technical points of the CNIL's référentiel on health-data warehouses, and keeps that aim honest with a registry: one file per point of the CNIL's check-list, which says what is delivered and proven by a test, and what is only planned.
 
-A blueprint is a plan precise enough to build from and to inspect against. This one runs: it deploys the platform, then proves, point by point, that what stands is what the plan says.
+A blueprint is a plan precise enough to build from and to inspect against. This one is being built. What stands today is the base of the platform; the warehouse itself is not written yet.
 
-> **Status: early development.** Nothing here has been reviewed by a data-protection officer, a lawyer or a security auditor. Do not load real patient data. The software can prove what is technical; only the hospital, as data controller, can declare its conformity to the CNIL.
+> **Status: early development.** Version 0.1.0 is a first development snapshot. There is no warehouse, no pseudonymisation, no workspace and no export airlock yet: see [what is delivered and what is planned](#what-is-delivered-and-what-is-planned). Nothing here has been reviewed by a data-protection officer, a lawyer or a security auditor. Do not load real patient data. The software can prove what is technical; only the hospital, as data controller, can declare its conformity to the CNIL.
+
+> **Independence.** EDS Blueprint is an independent project. It is neither issued, reviewed nor endorsed by the CNIL, by ANSSI or by any other public body. The référentiel and its check-list are the CNIL's: their official wording prevails over the registry's restatements of it ([`compliance/README.md`](compliance/README.md)). The names of third-party software belong to their owners.
+
+## What is delivered and what is planned
+
+Delivered, in this repository today:
+
+- **The registry and its gate**: the 116 points of the check-list under [`compliance/`](compliance/), each with its state, its proofs and what only the hospital can supply; `eds registry check` validates it and `eds gate` refuses a change whose proofs are not green.
+- **The dossier generator**: `eds audit` answers the check-list point by point from the recorded proofs and a site's declarations.
+- **Eight Ansible roles** under [`deploy/roles/`](deploy/roles/). The deployment proofs under [`tests/deployment/`](tests/deployment/) check, on an installation, what they install:
+  - `filtering`: a default-deny firewall on every host, generated from a declared flow matrix;
+  - `software`: what does not come from Debian, installed from a lock of versions and checksums;
+  - `pki`: the site's internal authority, TLS between hosts, certificates that renew themselves;
+  - `secrets`: a secrets store that only its administrators' key shares open;
+  - `traces`: every host's journal collected in one store, kept for a bounded time;
+  - `identity`: sign-in with a password and a second factor, reading the establishment's directory;
+  - `backup`: nightly backups encrypted on the host, and a restore rehearsed apart;
+  - `administration`: a bastion, SSH certificates for named administrators, recorded root sessions.
+- **The lab**: the smallest installation on one machine, in containers, to deploy on and prove against.
+
+Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), the OMOP warehouse, the nominative zone and pseudonymisation, intake and retention, the researchers' workspaces, the export airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
+
+What the registry says of the 116 points today:
+
+<!-- registry-coverage:start -->
+| Type of point | Points | Delivered | Partly delivered | Planned | Site alone |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Technical | 42 | 7 | 7 | 28 | 0 |
+| Mixed | 33 | 2 | 2 | 29 | 0 |
+| Organisational | 41 | 0 | 0 | 0 | 41 |
+| **Total** | **116** | **9** | **9** | **57** | **41** |
+
+The registry names 162 proofs: 59 name a test, 103 wait for theirs.
+<!-- registry-coverage:end -->
+
+- **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.
+- "Delivered" says that the tests exist, not that a site passes them: a point is answered "Vrai" for a site only when its proofs have run green on that site's own installation, and, for a mixed point, when the hospital has attested its part.
+- These figures are the registry's own: `uv run eds registry stats --markdown` prints the table, and `make check` fails when this page shows anything else.
 
 ## Compliance as code
 
-The heart of the product is a registry, not the infrastructure: one file per point of the CNIL check-list, under [`compliance/`](compliance/). Each point names the component that owns it, the automated tests that prove its technical part, and the documents only the hospital can supply.
+The heart of the product is a registry, not the infrastructure: one file per point of the CNIL check-list, under [`compliance/`](compliance/). Each point names the component that owns it, the automated tests that prove its technical part, and the documents only the hospital can supply. Each point also carries its state, checked against its proofs when the registry loads: what is delivered is written in the present tense and rests on tests; what is planned is written apart, in the future tense.
 
-- Continuous integration refuses a change when a proof named by the registry is not green, and refuses a release while a technical point has no test.
-- `eds audit` generates the hospital's compliance dossier: the check-list answered point by point, the evidence, and the gaps. Its `index.html` is the whole dossier as one page that opens in any browser, offline, and prints; the same content comes as Markdown, CSV and JSON.
+- Continuous integration refuses a change when a proof the registry names, and that has a test, is not green: the product proofs on every change, the deployment proofs on the container lab. A proof that has no test yet does not stop a change; its point stays planned.
+- A stricter gate exists, `eds gate --release`, which also refuses any technical or mixed point left with a proof that has no test. No workflow calls it yet, and it would refuse today's tree: 0.1.0 is a development snapshot, not a release that passed that gate.
+- `eds audit` writes a dossier: the check-list answered point by point, the evidence, and the gaps. Its `index.html` is the whole dossier as one page that opens in any browser, offline, and prints; the same content comes as Markdown, CSV and JSON. The dossier reports what the proofs and the hospital's declarations establish. It declares no conformity, and every file of it says so.
+- Evidence says what it observed: the product's code, the container lab, or a site's own installation. A dossier built from the lab's evidence is a demonstration: every file says that it describes the lab and no establishment, and an answer that rests on a proof run on the lab reads "Vrai (lab)", never "Vrai".
 - An auditor or a data-protection officer reads that dossier without reading the code.
 
 ## Getting started
@@ -32,7 +72,7 @@ make lab              # start; install as the hosts' own account; deploy as the 
 make lab-deploy       # deploy again, as the lab's administrator, signed in (make lab-sign-in)
 make lab-soak         # wait past a lab certificate's life and prove again: renewals happen
 make lab-emergency    # sign the lab's administrator an emergency certificate, offline
-make audit            # the dossier now also answers what the lab proved
+make audit            # a demonstration dossier: what the lab proved, marked "(lab)"
 make lab-down         # destroy the lab
 ```
 
@@ -58,11 +98,24 @@ Every night each host that holds state saves it, encrypted on the host, to the s
 cd deploy && uv run ansible-playbook --inventory inventories/<site> rehearse.yml
 ```
 
-The `eds` command:
+## Proving a site
+
+The deployment proofs under [`tests/deployment/`](tests/deployment/) do not only read a site: they act on it. They create made-up people in the establishment's directory and in the identity provider, and remove them; they close a trial account by typing wrong passwords; they probe ports and TLS suites on every host; they run commands as root on each host; they run one more backup of each host and plant an outdated trial repository on the site's storage for that backup to delete. Run them only on an installation you are responsible for, with the agreement of whoever owns the directory, and never against anyone else's systems.
+
+```bash
+uv run pytest tests/deployment --inventory deploy/inventories/<site> --root <the site's root certificate> \
+  --evidence-out=build/evidence/site.json --evidence-target=site
+uv run eds audit --evidence build/evidence/product.json --evidence build/evidence/site.json \
+  --site <the site's declarations> --inventory deploy/inventories/<site> --out build/dossier
+```
+
+`--evidence-target` says what was observed: `site` for an installation of the hospital, `lab` for the container lab. `eds audit` refuses to read the lab's evidence with a site's evidence or with a site's declarations.
+
+## The `eds` command
 
 ```bash
 uv run eds registry check    # validate the registry and the tests it names
-uv run eds registry stats    # points by type, phase and proof coverage
+uv run eds registry stats    # points by type, by what is delivered, by phase and by proof
 uv run eds gate --evidence build/evidence/product.json
 uv run eds audit --evidence build/evidence/product.json --out build/dossier
 uv run eds audit --evidence … --inventory deploy/inventories/lab --out build/dossier   # with the site's flow matrix and rulesets attached
@@ -86,16 +139,18 @@ uv run eds administration access --inventory deploy/inventories/lab   # who may 
 
 ## Roadmap
 
-| Phase | Content                                                                           |
-| ----- | --------------------------------------------------------------------------------- |
-| 0     | Framing: the complete registry, architecture decisions                            |
-| 1     | Base: hardening, network, PKI, secrets, identity, bastion, logs, backups          |
-| 2     | Warehouse: OMOP CDM 5.4, nominative zone, pseudonymisation, intake, retention      |
-| 3     | Workspaces: one sealed space per project, minimised extraction, activity tracing  |
-| 4     | Export airlock: automatic anonymity checks, human validation, quarantine          |
-| 5     | Portal: project requests, committee opinions, entitlements, transparency, rights  |
-| 6     | Documentary kit: templates for the documents the hospital must produce            |
-| 7     | Pilot in a hospital, external penetration test                                    |
+| Phase | Content                                                                           | Status |
+| ----- | --------------------------------------------------------------------------------- | ------ |
+| 0     | Framing: the complete registry, architecture decisions                            | Delivered |
+| 1     | Base: hardening, network, PKI, secrets, identity, bastion, logs, backups          | In progress |
+| 2     | Warehouse: OMOP CDM 5.4, nominative zone, pseudonymisation, intake, retention      | Planned |
+| 3     | Workspaces: one sealed space per project, minimised extraction, activity tracing  | Planned |
+| 4     | Export airlock: automatic checks on what leaves, human validation, quarantine     | Planned |
+| 5     | Portal: project requests, committee opinions, entitlements, transparency, rights  | Planned |
+| 6     | Documentary kit: templates for the documents the hospital must produce            | Planned |
+| 7     | Pilot in a hospital, external penetration test                                    | Planned |
+
+Phase 1 so far: network filtering, the internal authority, the secrets store, traces, identity with the establishment's directory, administrators' access through the bastion, and backups. Still to come in phase 1: operating-system hardening, volume encryption and system audit, which need a real virtual machine to prove, and sign-in through the provider for the services of the later phases.
 
 Out of scope for the first version: free text, imaging, genetics and geolocation.
 

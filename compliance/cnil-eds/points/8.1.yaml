@@ -9,7 +9,8 @@ allows_na: false
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : les personnes sont informées du versement de leurs données de prise
   en charge dans l'entrepôt.
 evidence:

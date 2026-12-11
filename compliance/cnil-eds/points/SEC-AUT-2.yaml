@@ -8,11 +8,14 @@ allows_na: false
 type: technical
 component: identity
 phase: 1
+state: partial
 response: >-
-  Tous les points d'entrée, internes comme externes, délèguent l'authentification au fournisseur
-  d'identité. L'accès d'administration le fait déjà : seul un certificat délivré après une connexion
-  à deux facteurs ouvre les serveurs, hors certificat d'urgence, signé hors ligne et nommé comme tel.
-  Les espaces de travail et le portail suivront.
+  L'accès d'administration délègue l'authentification au fournisseur d'identité : seul un certificat
+  délivré après une connexion à deux facteurs ouvre les serveurs, hors certificat d'urgence, signé
+  hors ligne et nommé comme tel.
+planned: >-
+  Tous les points d'entrée, internes comme externes, délégueront l'authentification au fournisseur
+  d'identité : les espaces de travail et le portail suivront.
 proofs:
 - id: administration-delegates
   scope: deployment

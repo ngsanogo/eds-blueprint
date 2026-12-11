@@ -8,9 +8,11 @@ allows_na: false
 type: mixed
 component: retention
 phase: 2
-response: >-
-  Une catégorie ou une source de données que la gouvernance juge inutile est supprimée par une opération
-  dédiée, qui produit un procès-verbal de suppression.
+state: planned
+planned: >-
+  Une catégorie ou une source de données que la gouvernance juge inutile sera supprimée par une
+  opération dédiée, qui produira un procès-verbal de suppression.
+establishment: La gouvernance de l'établissement décide de chaque suppression.
 proofs:
 - id: category-deletion
   scope: product

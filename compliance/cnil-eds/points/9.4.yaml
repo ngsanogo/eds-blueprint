@@ -8,9 +8,11 @@ allows_na: false
 type: mixed
 component: opposition
 phase: 2
-response: >-
-  Une opposition est enregistrable quel que soit le canal (courrier, guichet, formulaire, case cochée
-  par le professionnel), avec sa date et son canal, dès l'information de la personne.
+state: planned
+planned: >-
+  Une opposition sera enregistrable quel que soit le canal (courrier, guichet, formulaire, case
+  cochée par le professionnel), avec sa date et son canal, dès l'information de la personne.
+establishment: Les supports d'information de l'établissement indiquent comment s'opposer.
 proofs:
 - id: opposition-by-any-channel
   scope: product

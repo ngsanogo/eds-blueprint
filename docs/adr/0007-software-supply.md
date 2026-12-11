@@ -16,6 +16,6 @@ No host of the platform reaches the Internet ([ADR 6](0006-flow-matrix.md)); pac
 
 ## Consequences
 
-- The lock is the list of everything on a host that Debian's security updates do not cover. Watching those projects for vulnerabilities is the platform's job, release after release.
+- The lock is the list of everything on a host that Debian's security updates do not cover. Watching those projects for vulnerabilities is the platform's job, release after release. Note, 2026-12-11: nothing automated does that watching yet. Dependabot follows the Python dependencies, the workflows' actions and the lab's image, not the lock: its versions are raised by hand.
 - Large files travel over SSH through the bastion: slower than a mirror, and of no importance at the scale of a deployment.
-- Container images, when the platform runs some, follow the same path: pinned by digest in the lock, loaded from a file. A registry on the hospital's side would be one more declared flow and is not needed for this.
+- Container images, when the platform runs some, follow the same path: pinned by digest in the lock, loaded from a file. A registry on the hospital's side would be one more declared flow and is not needed for this. Note, 2026-12-11: the platform runs no container on a host, and the lock holds no image.

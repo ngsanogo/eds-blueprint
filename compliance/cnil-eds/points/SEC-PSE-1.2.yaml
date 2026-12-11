@@ -9,9 +9,10 @@ allows_na: false
 type: technical
 component: pseudonymisation
 phase: 2
-response: >-
-  Chaque personne reçoit un pseudonyme unique, stable d'un chargement à l'autre ; la table de correspondance,
-  en zone nominative, relie pseudonyme et identité.
+state: planned
+planned: >-
+  Chaque personne recevra un pseudonyme unique, stable d'un chargement à l'autre ; la table de
+  correspondance, en zone nominative, reliera pseudonyme et identité.
 proofs:
 - id: pseudonym-unique-and-stable
   scope: product

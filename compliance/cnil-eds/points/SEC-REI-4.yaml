@@ -8,9 +8,11 @@ allows_na: false
 type: mixed
 component: rights
 phase: 5
-response: >-
-  Seuls les membres de l'équipe restreinte de ré-identification peuvent exécuter ces procédures. Leur
-  formation spécifique reste à établir par l'établissement.
+state: planned
+planned: >-
+  Seuls les membres de l'équipe restreinte de ré-identification pourront exécuter ces procédures.
+establishment: >-
+  L'établissement forme spécifiquement les membres de cette équipe et en garde les attestations.
 proofs:
 - id: reidentification-team-only
   scope: deployment

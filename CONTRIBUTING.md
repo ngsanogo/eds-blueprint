@@ -21,16 +21,17 @@ minutes once the images exist.
 
 - **No real data.** No patient data, no real hospital, clinician or patient name, no production address: not in code, tests, fixtures, logs, screenshots or documentation. Use synthetic data and reserved names (`example.org`, `*.example`, `*.test`).
 - **No secret in the repository.** Missing configuration or a missing secret must stop a service from starting; a default credential is a bug. `make lint` refuses tracked credential paths and unresolved conflict markers.
-- **Open source only.** Every dependency and recommended server is OSI-approved and compatible with MIT ([`OPEN_SOURCE_POLICY.md`](OPEN_SOURCE_POLICY.md)).
-- **No claim of conformity.** The software proves what is technical. It never presents a point as validated by a data-protection officer, a clinician or a lawyer.
+- **Open source only.** Every dependency, and every component the roles install, is under an OSI-approved licence ([`OPEN_SOURCE_POLICY.md`](OPEN_SOURCE_POLICY.md)).
+- **No claim of conformity.** The software proves what is technical. It never presents a point as validated by a data-protection officer, a clinician or a lawyer, and it never pronounces a warehouse conforming. In the registry, a point's `response` holds only what the platform does today; what is not built yet goes in `planned`, in the future tense, what only the establishment can establish goes in `establishment`, and the loader checks the point's `state` against its proofs ([ADR 18](docs/adr/0018-delivered-state-and-evidence-target.md)). The lab is not a site: a dossier built from the lab's evidence is a demonstration and says so, and only the proofs an establishment runs on its own installation say anything about that installation.
 - **Never weaken a check to get a change in**: not a test, a lint rule, a workflow or a compliance proof.
-- **Conduct.** [`CODE_OF_CONDUCT.md`](.github/CODE_OF_CONDUCT.md).
+- **Conduct.** [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
 
 ## Changing the code
 
 - Everything in the repository is in English, except the registry texts that are rendered into the dossier, which are in French (see [`compliance/README.md`](compliance/README.md)).
 - A behaviour comes with its test. A behaviour that answers a check-list point comes with its proof: name the test in the point's file under `compliance/`.
 - A change to a contract of the system (data model, security strategy, zone topology) comes with a decision record under [`docs/adr/`](docs/adr/).
+- Documentation uses the present tense for what the tree holds and tests prove, and the future tense for what is planned. A decision record is not rewritten: a dated note says what has changed since.
 - A new runtime dependency needs a reason the standard library cannot meet ([decision 4](docs/adr/0004-python.md)).
 
 ## Commits
@@ -38,15 +39,16 @@ minutes once the images exist.
 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/).
 Types in use: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`,
 `build`, `ci`, `chore`, `revert`. Header ≤ 93 characters (squash-merge adds
-the pull-request number), imperative, no final period, **no trailer** of any
-kind. `scripts/validate-conventional-commit.sh` is what CI runs on the title
-and on every commit of a pull request.
+the pull-request number), imperative, no final period.
+`scripts/validate-conventional-commit.sh` is what CI runs on the title and on
+every commit of a pull request, a bot's commits aside.
 
 ## On GitHub
 
-Once the repository has a remote, its rulesets protect `main`: pull request,
-squash merge only, signed commits, no force-push or deletion, empty bypass
-list, and these checks (job names as GitHub reports them):
+The repository's ruleset protects `main`: pull request, squash merge only,
+signed commits, linear history, a branch up to date with `main`, no
+force-push or deletion, empty bypass list, and these checks (job names as
+GitHub reports them):
 
 | Check | What it proves |
 | --- | --- |
@@ -59,15 +61,16 @@ A job added to CI joins `ci-ok`, not the ruleset. Workflows pin each action to
 a full commit SHA. Dependabot opens weekly updates for uv, Actions and the
 lab's Docker files ([ADR 14](docs/adr/0014-ci-supply-chain.md)).
 
-Secret scanning and push protection belong on the repository settings when
-available (on a private repository they need GitHub Advanced Security; they
-are free once the repository is public). Gitleaks still runs in `CI` over the
-whole history (`make secrets`). Enable Dependabot alerts on the repository
-settings as soon as the remote exists. CODEOWNERS reviews every change.
+Secret scanning and push protection are on for the repository, and Gitleaks
+still runs in `CI` over the whole history (`make secrets`). Dependabot alerts
+and security updates are on, and so is private vulnerability reporting. The
+ruleset asks a code owner's review on every change
+([`.github/CODEOWNERS`](.github/CODEOWNERS)). A second ruleset keeps a
+published `v*` tag from being moved or deleted.
 
-SonarCloud's layout is prepared in `.sonarcloud.properties`. Connecting the
-project and requiring its Quality Gate waits for an explicit decision after
-the remote exists. Trivy joins when the product ships a published image.
+`.sonarcloud.properties` holds the layout for SonarCloud's automatic
+analysis; the checks `main` requires are the four above. Trivy will join when
+the product ships a published image.
 
 ### Private vulnerability fixes
 

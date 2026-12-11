@@ -9,7 +9,8 @@ allows_na: true
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : les personnes dont les données de recherche alimentent l'entrepôt
   sont informées individuellement.
 evidence:

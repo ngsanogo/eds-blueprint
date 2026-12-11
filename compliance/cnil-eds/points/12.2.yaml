@@ -8,13 +8,22 @@ allows_na: false
 type: mixed
 component: network
 phase: 1
+state: delivered
 response: >-
-  Les serveurs des zones de données n'ont aucune sortie vers Internet. L'absence d'accès distant depuis
-  l'extérieur de l'Union européenne reste à attester par l'établissement.
+  Aucun serveur de la plateforme n'atteint les adresses d'Internet que la preuve essaie, alors
+  qu'une machine voisine, hors de la plateforme, les atteint au même moment : le filtrage en refus
+  par défaut (SEC-RES-1) ne laisse sortir que les flux déclarés. L'essai porte sur les adresses
+  qu'on lui donne (`--internet-target`), non sur toute destination possible ; sans adresse ou sans
+  machine témoin, la preuve n'est pas exécutée et le point reste à établir.
+establishment: >-
+  L'établissement atteste la localisation de l'hébergement et l'absence d'accès distant depuis
+  l'extérieur de l'Union européenne.
 proofs:
 - id: no-internet-egress
   scope: deployment
-  claim: Aucun serveur des zones de données n'a de sortie vers Internet.
+  claim: >-
+    Aucun serveur de la plateforme n'atteint les adresses d'Internet essayées, qu'une machine hors
+    de la plateforme atteint au même moment.
   test: tests/deployment/test_filtering.py::test_no_host_reaches_the_internet
 evidence:
 - kind: site-attestation

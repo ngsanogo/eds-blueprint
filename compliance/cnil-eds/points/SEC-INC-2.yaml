@@ -9,9 +9,13 @@ allows_na: false
 type: mixed
 component: incidents
 phase: 5
-response: >-
-  Tout incident saisi est conservé dans le registre des violations, avec sa nature, ses effets et
+state: planned
+planned: >-
+  Tout incident saisi sera conservé dans le registre des violations, avec sa nature, ses effets et
   les mesures prises, sans suppression possible.
+establishment: >-
+  Le responsable de la sécurité ou le délégué à la protection des données de l'établissement tient
+  le registre.
 proofs:
 - id: incident-register-append-only
   scope: product
