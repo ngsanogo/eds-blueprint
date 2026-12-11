@@ -68,8 +68,11 @@ identity_passwords_dir: "{{ identity_state }}/password-blacklists"
 # Renewal of administration passwords: daily, after the product's schedule.
 # Days and groups are taken from `eds identity realm` when the realm is
 # applied; these defaults match the product and keep the role readable alone.
+# Settings the tool reads: `SETTINGS` in src/eds/identity/renew.py.
 identity_renew_tool: /usr/local/lib/eds-blueprint/renew_passwords.py
 identity_renew_source: "{{ playbook_dir }}/../src/eds/identity/renew.py"
+identity_renew_etc: /etc/eds-blueprint/identity
+identity_renew_settings: "{{ identity_renew_etc }}/renew.json"
 identity_renew_days: 365
 identity_renew_groups: [administrator, identity-manager]
 identity_realm_name: eds-blueprint

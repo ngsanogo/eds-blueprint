@@ -1,0 +1,9 @@
+{{ {
+  'url': identity_url,
+  'realm': identity_realm_name,
+  'client': identity_client,
+  'key': identity_key,
+  'ca': identity_certificate ~ '/root_ca.crt',
+  'groups': identity_renew_groups,
+  'days': identity_renew_days | int,
+} | to_nice_json }}
