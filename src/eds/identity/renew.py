@@ -7,6 +7,11 @@ as deployment does, lists every person in a privileged group, and adds the
 UPDATE_PASSWORD action when their password is older than the schedule.
 Without `--apply` it only prints who would be asked to renew.
 
+Its settings are always read from `SETTINGS`, which the deployment writes:
+URL, realm, client, key, CA, groups and days. None of those is taken from the
+command line — a path or URL another account could supply would reach `step`
+or the provider.
+
 A person of the establishment's directory is left alone: their password is
 the directory's, which the provider can neither change nor age (ADR 17).
 """
@@ -15,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import ssl
 import subprocess
 import sys
@@ -24,16 +30,74 @@ import urllib.parse
 import urllib.request
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 UPDATE_PASSWORD = "UPDATE_PASSWORD"  # noqa: S105 - Keycloak's required-action id
 DAY_MS = 24 * 60 * 60 * 1000
+# Where the deployment writes who to renew, and with which key.
+SETTINGS = Path("/etc/eds-blueprint/identity/renew.json")
 
 
 class RenewError(RuntimeError):
     """The provider could not be reached, or refused the request."""
+
+
+@dataclass(frozen=True)
+class Settings:
+    url: str
+    realm: str
+    client: str
+    key: Path
+    ca: Path
+    groups: tuple[str, ...]
+    days: int
+
+    @classmethod
+    def read(cls, file: Path) -> Settings:
+        """The settings in `file`, which only the account running the tool may write.
+
+        They name a key and a URL the tool uses as root on a host: a file
+        someone else could write would let them point the tool anywhere.
+        """
+        try:
+            written_by_another(file)
+            data = json.loads(file.read_text(encoding="utf-8"))
+            settings = cls(
+                url=str(data["url"]).rstrip("/"),
+                realm=str(data["realm"]),
+                client=str(data["client"]),
+                key=Path(data["key"]),
+                ca=Path(data["ca"]),
+                groups=tuple(str(group) for group in data["groups"]),
+                days=int(data["days"]),
+            )
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            raise RenewError(f"cannot read the settings in {file}: {error!r}") from error
+        parsed = urlparse(settings.url)
+        if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
+            raise RenewError(f"{file}: `url` must be an https URL without credentials")
+        if not settings.key.is_absolute() or not settings.ca.is_absolute():
+            raise RenewError(f"{file}: the key and CA paths are absolute")
+        if " " in str(settings.key) or " " in str(settings.ca):
+            raise RenewError(f"{file}: the key and CA paths may not hold a space")
+        if settings.days < 1:
+            raise RenewError(f"{file}: days must be at least 1")
+        if not settings.groups:
+            raise RenewError(f"{file}: no group whose members renew")
+        if not settings.realm or not settings.client:
+            raise RenewError(f"{file}: realm and client are required")
+        return settings
+
+
+def written_by_another(path: Path) -> None:
+    """Refuses a file that an account but this one may write."""
+    held = path.stat()
+    if held.st_uid != os.geteuid() or held.st_mode & 0o022:
+        raise RenewError(f"{path} may be written by another account than the one running this tool")
 
 
 def sign_assertion(key: Path, client: str, audience: str) -> str:
@@ -136,41 +200,26 @@ def due(
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--url", required=True, help="base URL of the identity provider")
-    parser.add_argument("--realm", required=True, help="realm people sign in to")
-    parser.add_argument("--client", required=True, help="deployment client id")
-    parser.add_argument("--key", type=Path, required=True, help="deployment key (JSON JWK)")
-    parser.add_argument("--ca", type=Path, required=True, help="root certificate to trust")
-    parser.add_argument(
-        "--group",
-        action="append",
-        dest="groups",
-        required=True,
-        help="privileged group whose members renew; repeat for each",
-    )
-    parser.add_argument("--days", type=int, required=True, help="renew after this many days")
     parser.add_argument(
         "--apply",
         action="store_true",
         help="add UPDATE_PASSWORD; without it, only print who would renew",
     )
     arguments = parser.parse_args(argv)
-    if arguments.days < 1:
-        print("days must be at least 1", file=sys.stderr)
-        return 2
 
     try:
-        token = token_for(arguments.url, arguments.client, arguments.key, arguments.ca)
+        settings = Settings.read(SETTINGS)
+        token = token_for(settings.url, settings.client, settings.key, settings.ca)
     except RenewError as error:
         print(error, file=sys.stderr)
         return 2
 
-    admin = f"{arguments.url}/admin/realms/{arguments.realm}"
+    admin = f"{settings.url}/admin/realms/{settings.realm}"
     now_ms = int(datetime.now(UTC).timestamp() * 1000)
     members: dict[str, dict[str, Any]] = {}
-    for name in arguments.groups:
+    for name in settings.groups:
         status, groups = ask(
-            "GET", f"{admin}/groups?search={name}&exact=true&max=100", token=token, ca=arguments.ca
+            "GET", f"{admin}/groups?search={name}&exact=true&max=100", token=token, ca=settings.ca
         )
         if status != 200 or not isinstance(groups, list):
             print(f"could not list group `{name}` ({status})", file=sys.stderr)
@@ -180,7 +229,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"no group `{name}`", file=sys.stderr)
             return 2
         status, people = ask(
-            "GET", f"{admin}/groups/{group['id']}/members?max=1000", token=token, ca=arguments.ca
+            "GET", f"{admin}/groups/{group['id']}/members?max=1000", token=token, ca=settings.ca
         )
         if status != 200 or not isinstance(people, list):
             print(f"could not list members of `{name}` ({status})", file=sys.stderr)
@@ -196,16 +245,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     credentials_of: dict[str, list[dict[str, Any]]] = {}
     for person_id in members:
         status, credentials = ask(
-            "GET", f"{admin}/users/{person_id}/credentials", token=token, ca=arguments.ca
+            "GET", f"{admin}/users/{person_id}/credentials", token=token, ca=settings.ca
         )
         credentials_of[person_id] = (
             credentials if status == 200 and isinstance(credentials, list) else []
         )
 
-    renewing = due(list(members.values()), credentials_of, days=arguments.days, now_ms=now_ms)
+    renewing = due(list(members.values()), credentials_of, days=settings.days, now_ms=now_ms)
     for person in renewing:
         if arguments.apply and UPDATE_PASSWORD not in person["requiredActions"]:
-            status, held = ask("GET", f"{admin}/users/{person['id']}", token=token, ca=arguments.ca)
+            status, held = ask("GET", f"{admin}/users/{person['id']}", token=token, ca=settings.ca)
             if status != 200 or not isinstance(held, dict):
                 print(f"could not read `{person['username']}` ({status})", file=sys.stderr)
                 return 2
@@ -213,7 +262,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 dict.fromkeys([*(held.get("requiredActions") or []), UPDATE_PASSWORD])
             )
             status, _ = ask(
-                "PUT", f"{admin}/users/{person['id']}", token=token, body=held, ca=arguments.ca
+                "PUT", f"{admin}/users/{person['id']}", token=token, body=held, ca=settings.ca
             )
             if status not in {204, 200}:
                 print(f"could not renew `{person['username']}` ({status})", file=sys.stderr)

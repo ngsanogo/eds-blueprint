@@ -106,7 +106,7 @@ def test_common_passwords_meet_the_length_rules_and_are_in_the_policy() -> None:
         assert any(character.isupper() for character in password)
         assert any(character.islower() for character in password)
         assert any(character.isdigit() for character in password)
-    assert f"passwordBlacklist({policy.COMMON_PASSWORDS_FILE})" in password_policy()
+    assert f"passwordBlacklist({policy.DENYLIST_FILE})" in password_policy()
 
 
 def test_administration_passwords_renew_on_a_schedule(shipped: Profiles) -> None:
@@ -138,4 +138,4 @@ def test_the_realm_names_who_manages_accounts_and_who_renews(shipped: Profiles) 
     assert set(given["manager_roles"]) == MANAGER_ROLES
     assert set(given["privileged_groups"]) == privileged_groups(shipped)
     assert given["administrator_password_days"] == policy.ADMINISTRATOR_PASSWORD_DAYS
-    assert given["common_passwords_file"] == policy.COMMON_PASSWORDS_FILE
+    assert given["common_passwords_file"] == policy.DENYLIST_FILE

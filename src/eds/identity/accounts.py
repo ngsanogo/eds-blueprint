@@ -139,7 +139,7 @@ def common_passwords() -> frozenset[str]:
     the provider reads; the product's own entries stay the baseline every release
     proves against.
     """
-    source = resources.files("eds.identity").joinpath(policy.COMMON_PASSWORDS_FILE)
+    source = resources.files("eds.identity").joinpath(policy.DENYLIST_FILE)
     return frozenset(
         line.strip()
         for line in source.read_text(encoding="utf-8").splitlines()

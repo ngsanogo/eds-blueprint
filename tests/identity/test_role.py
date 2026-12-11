@@ -165,7 +165,13 @@ def test_common_passwords_and_renewal_are_installed() -> None:
     assert "password-blacklists" in defaults["identity_passwords_dir"]
     assert "Install the list of commonly used passwords" in main
     assert "eds-blueprint-identity-renew.timer" in main
+    assert defaults["identity_renew_settings"].endswith("/renew.json")
+    assert (ROLE / "templates" / "renew.json.j2").is_file()
     assert (ROLE / "templates" / "eds-blueprint-identity-renew.timer.j2").is_file()
+    wrapper = (ROLE / "templates" / "eds-blueprint-identity-renew.j2").read_text(encoding="utf-8")
+    assert "--apply" in wrapper
+    assert "--url" not in wrapper
+    assert "--key" not in wrapper
     assert "Give identity managers the roles" in "\n".join(
         str(task) for task in tasks_of("realm.yml")
     )

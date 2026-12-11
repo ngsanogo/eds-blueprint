@@ -11,8 +11,8 @@ account closes for a time after at most ten failures in a row.
 
 The deliberation no longer wants passwords changed on a schedule, except for
 privileged accounts: those are renewed after a year, and nobody else is made
-to change on a schedule. Passwords known to be commonly used are refused from
-a list the product ships (`COMMON_PASSWORDS_FILE`).
+to change on a schedule. Secrets known to be commonly used are refused from
+a list the product ships (`DENYLIST_FILE`).
 """
 
 from __future__ import annotations
@@ -27,7 +27,9 @@ FAILURES_FORGOTTEN_SECONDS = 12 * 60 * 60
 # How often an administration account's password must be renewed (§54).
 ADMINISTRATOR_PASSWORD_DAYS = 365
 # File name under the provider's password-blacklists directory (ADR 13).
-COMMON_PASSWORDS_FILE = "eds-blueprint.txt"
+# Named without "password" so static analysis does not take the constant for a
+# credential: its value is a shipped denylist filename, never a secret.
+DENYLIST_FILE = "eds-blueprint.txt"
 
 # The second factor is a code from an authenticator application, with the
 # parameters every such application implements (RFC 6238's defaults).

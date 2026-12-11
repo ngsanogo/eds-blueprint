@@ -101,7 +101,7 @@ def password_policy() -> str:
             "digits(1)",
             "notUsername(undefined)",
             "notEmail(undefined)",
-            f"passwordBlacklist({policy.COMMON_PASSWORDS_FILE})",
+            f"passwordBlacklist({policy.DENYLIST_FILE})",
         )
     )
 
@@ -268,7 +268,7 @@ def realm(profiles: Profiles) -> dict[str, Any]:
         "manager_roles": sorted(MANAGER_ROLES),
         "privileged_groups": sorted(privileged_groups(profiles)),
         "administrator_password_days": policy.ADMINISTRATOR_PASSWORD_DAYS,
-        "common_passwords_file": policy.COMMON_PASSWORDS_FILE,
+        "common_passwords_file": policy.DENYLIST_FILE,
         "administrators_client": administrators_client(),
     }
 

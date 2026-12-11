@@ -199,6 +199,22 @@
 - name: Let the declared administrators sign in, and nobody else hold their profile
   ansible.builtin.import_tasks: administrators.yml
 
+- name: Create the directory of the renewal settings
+  ansible.builtin.file:
+    path: "{{ identity_renew_etc }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Say who renews, and with which key
+  ansible.builtin.template:
+    src: renew.json.j2
+    dest: "{{ identity_renew_settings }}"
+    owner: root
+    group: root
+    mode: "0600"
+
 - name: Install what renews administration passwords on the schedule
   ansible.builtin.template:
     src: eds-blueprint-identity-renew.j2

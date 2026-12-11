@@ -62,7 +62,7 @@ def test_passwords_follow_the_recommendation_in_force() -> None:
     assert f"length({policy.PASSWORD_LENGTH})" in rules
     assert {"upperCase(1)", "lowerCase(1)", "digits(1)"} <= set(rules)
     # Commonly used passwords are refused from the product's list.
-    assert f"passwordBlacklist({policy.COMMON_PASSWORDS_FILE})" in rules
+    assert f"passwordBlacklist({policy.DENYLIST_FILE})" in rules
     # No password is changed on a schedule for everyone; administrators renew separately.
     assert not any(rule.startswith("forceExpiredPasswordChange") for rule in rules)
     # The account closes for a time after a few failures in a row, and opens again by itself.
