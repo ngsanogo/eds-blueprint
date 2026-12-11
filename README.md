@@ -19,7 +19,7 @@ Delivered, in this repository today:
   - `software`: what does not come from Debian, installed from a lock of versions and checksums;
   - `pki`: the site's internal authority, TLS between hosts, certificates that renew themselves;
   - `secrets`: a secrets store that only its administrators' key shares open;
-  - `traces`: every host's journal collected in one store, kept for a bounded time;
+  - `traces`: every host's journal collected in one store, kept for a bounded time, and reviewed every month by a program that selects what a person must read;
   - `identity`: sign-in with a password and a second factor, reading the establishment's directory;
   - `backup`: nightly backups encrypted on the host, and a restore rehearsed apart;
   - `administration`: a bastion, SSH certificates for named administrators, recorded root sessions.
@@ -33,11 +33,11 @@ What the registry says of the 116 points today:
 | Type of point | Points | Delivered | Partly delivered | Planned | Site alone |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Technical | 42 | 7 | 7 | 28 | 0 |
-| Mixed | 33 | 2 | 2 | 29 | 0 |
+| Mixed | 33 | 3 | 2 | 28 | 0 |
 | Organisational | 41 | 0 | 0 | 0 | 41 |
-| **Total** | **116** | **9** | **9** | **57** | **41** |
+| **Total** | **116** | **10** | **9** | **56** | **41** |
 
-The registry names 162 proofs: 59 name a test, 103 wait for theirs.
+The registry names 163 proofs: 62 name a test, 101 wait for theirs.
 <!-- registry-coverage:end -->
 
 - **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.
@@ -96,6 +96,13 @@ Every night each host that holds state saves it, encrypted on the host, to the s
 
 ```bash
 cd deploy && uv run ansible-playbook --inventory inventories/<site> rehearse.yml
+```
+
+On the first of every month (or every Monday, `traces_review_every: week`), the trace collector writes the report of the traces it received the month before: a program selects repeated failures, access outside the site's working hours (`traces_review_working_hours`), unusual volumes, gaps in the collection, and what administrators did; a holder of the `trace-reviewer` profile reads each report and signs it ([ADR 19](docs/adr/0019-trace-review.md)). Reports are kept, and purged, like the traces they quote. The report of other days, at the end of a project's entitlement for instance, is asked for on demand; every report the collector keeps is handed over to `review_handover_dir`:
+
+```bash
+cd deploy && uv run ansible-playbook --inventory inventories/<site> review.yml \
+  -e review_handover_dir=<folder> -e review_first=YYYY-MM-DD -e review_last=YYYY-MM-DD
 ```
 
 ## Proving a site

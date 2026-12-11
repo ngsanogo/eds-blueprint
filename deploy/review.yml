@@ -1,0 +1,18 @@
+# The review of the traces, on demand (ADR 19). The collector writes the
+# report of the days of reception asked for, for the end of a project's
+# entitlement or an incident, then hands over every report it keeps, the
+# scheduled ones included:
+#
+#   ansible-playbook -i inventories/<site> review.yml \
+#     -e review_handover_dir=<folder> [-e review_first=YYYY-MM-DD -e review_last=YYYY-MM-DD]
+
+- name: Write the report of the days asked for, and hand the reports over
+  hosts: services
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Review, on the collector
+      ansible.builtin.import_role:
+        name: traces
+        tasks_from: review
+      when: inventory_hostname == traces_collector

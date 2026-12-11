@@ -711,6 +711,47 @@ def purged_stores(unit: str) -> list[str]:
     return sorted(re.findall(r"--store[ =](\S+)", text))
 
 
+# How long the review's service, started once, is given to write the reports it owes.
+REVIEW_SECONDS = 300
+
+
+def _shown(unit: str, name: str) -> str:
+    return (output_of(["systemctl", "show", unit, f"--property={name}", "--value"]) or "").strip()
+
+
+def review_state(review: dict[str, Any]) -> dict[str, Any]:
+    """When the traces' review runs, and what its service writes when started once (ADR 19)."""
+    try:
+        started: int | None = subprocess.run(  # noqa: S603 - a fixed command
+            ["/usr/bin/systemctl", "start", review["service"]],
+            capture_output=True,
+            text=True,
+            timeout=REVIEW_SECONDS,
+            check=False,
+        ).returncode
+    except subprocess.TimeoutExpired:
+        started = None
+    store = Path(review["store"])
+    entries = sorted(store.rglob("*")) if store.is_dir() else []
+    return {
+        "every": review["every"],
+        "store": review["store"],
+        "timer": unit_state(review["timer"]),
+        "calendar": _shown(review["timer"], "TimersCalendar"),
+        "persistent": _shown(review["timer"], "Persistent"),
+        "started": started,
+        "result": unit_state(review["service"])["result"],
+        "reports": [str(path.relative_to(store)) for path in entries if path.is_file()],
+        "open_to_others": [
+            str(path.relative_to(store))
+            for path in [store, *entries]
+            if stat.S_IMODE(path.stat().st_mode) & 0o077 or path.stat().st_uid != 0
+        ]
+        if store.is_dir()
+        else None,
+    }
+
+
 def store_state(traces: dict[str, Any]) -> dict[str, Any]:
     """What the collector keeps, who may read it, and how it is purged."""
     store = Path(traces["store"])
@@ -722,6 +763,7 @@ def store_state(traces: dict[str, Any]) -> dict[str, Any]:
         "timer": unit_state(traces["purge_timer"]),
         "last_purge": unit_state(traces["purge_service"])["result"],
         "trial": purge_trial(traces["tool"], int(asked[1])) if asked else None,
+        "review": review_state(traces["review"]),
     }
     if store.is_dir():
         held = store.stat()

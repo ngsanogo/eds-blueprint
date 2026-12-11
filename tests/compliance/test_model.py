@@ -203,5 +203,6 @@ def test_every_export_says_what_the_platform_draws_it_from() -> None:
         Export.HOST_RULESETS: Origin.INVENTORY,
         Export.TLS_PARAMETERS: Origin.PROOFS,
         Export.SIGN_IN_TRIAL: Origin.PROOFS,
+        Export.TRACE_REVIEW: Origin.PROOFS,
         Export.ENTITLEMENT_PROFILES: Origin.RELEASE,
     }

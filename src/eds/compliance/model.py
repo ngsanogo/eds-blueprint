@@ -111,6 +111,7 @@ class Export(StrEnum):
     HOST_RULESETS = "host-rulesets"
     TLS_PARAMETERS = "tls-parameters"
     SIGN_IN_TRIAL = "sign-in-trial"
+    TRACE_REVIEW = "trace-review"
     ENTITLEMENT_PROFILES = "entitlement-profiles"
 
     @property
@@ -123,6 +124,7 @@ _ORIGINS = {
     Export.HOST_RULESETS: Origin.INVENTORY,
     Export.TLS_PARAMETERS: Origin.PROOFS,
     Export.SIGN_IN_TRIAL: Origin.PROOFS,
+    Export.TRACE_REVIEW: Origin.PROOFS,
     Export.ENTITLEMENT_PROFILES: Origin.RELEASE,
 }
 

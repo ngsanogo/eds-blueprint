@@ -10,6 +10,12 @@
       purge_unit: /etc/systemd/system/eds-blueprint-traces-purge.service
       purge_timer: eds-blueprint-traces-purge.timer
       purge_service: eds-blueprint-traces-purge.service
+      review:
+        every: "{{ traces_review_every }}"
+        store: "{{ traces_review_store }}"
+        settings: "{{ traces_review_settings }}"
+        timer: eds-blueprint-traces-review.timer
+        service: eds-blueprint-traces-review.service
       sessions:
         store: "{{ traces_sessions_store }}"
         service: eds-blueprint-sessions.service

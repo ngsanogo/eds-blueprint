@@ -9,24 +9,36 @@ allows_na: false
 type: mixed
 component: logging
 phase: 1
-state: planned
-planned: >-
-  Un rapport de contrôle des traces sélectionnera les événements anormaux tous les deux mois et à
-  chaque fin d'habilitation de projet.
-establishment: Un opérateur habilité de l'établissement relit le rapport et le signe.
+state: delivered
+response: >-
+  Contrôle semi-automatique : chaque mois (ou chaque semaine, au choix de l'établissement), le
+  collecteur écrit le rapport des traces reçues pendant la période écoulée, en sélectionnant les
+  échecs répétés, les accès hors des heures de travail, les volumes inhabituels, les trous de la
+  collecte et les actions d'administration à relire ; un rapport des jours voulus est produit à la
+  demande, notamment en fin d'habilitation d'un projet.
+establishment: >-
+  Un contrôleur des traces habilité par l'établissement relit chaque rapport et le signe.
 proofs:
 - id: review-report-selects-anomalies
   scope: product
   claim: >-
     Le rapport de contrôle des traces sélectionne les événements anormaux de la période (volumes,
     horaires, échecs répétés).
-  test: null
+  test: tests/traces/test_review.py::test_the_review_selects_the_abnormal_events_of_the_period
 - id: review-report-on-schedule
   scope: deployment
   claim: Le rapport de contrôle des traces est produit au moins tous les deux mois.
-  test: null
+  test: tests/deployment/test_trace_review.py::test_the_traces_are_reviewed_on_a_schedule
+- id: review-report-on-the-site
+  scope: deployment
+  claim: >-
+    Sur le site déployé, le rapport demandé sélectionne les échecs de connexion répétés et le compte
+    que le fournisseur d'identité a fermé, et liste les actions des administrateurs, sans citer de
+    jeton.
+  test: tests/deployment/test_trace_review.py::test_the_review_selects_what_the_proofs_did
 evidence:
 - kind: generated-report
-  description: Rapport bimestriel de contrôle des traces
+  description: Rapport de contrôle des traces
+  export: trace-review
 - kind: site-attestation
-  description: Relecture du rapport signée par l'opérateur habilité
+  description: Relecture de chaque rapport, signée par un contrôleur des traces habilité

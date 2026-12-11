@@ -111,6 +111,8 @@ class DirectoryTrial:
     failures: int
     # What the authority answered a person of the directory who asked for an SSH certificate.
     certificate: int | None
+    # Who each made-up person was, by the part they played.
+    names: dict[str, str]
 
     def reported(self) -> dict[str, Any]:
         """What the dossier's report says of it."""
@@ -377,7 +379,13 @@ def try_directory(
         role: logged.count(f'bind dn="uid={person.name},'.lower())
         for role, person in people.items()
     }
-    return DirectoryTrial(tries=tries, checked=checked, failures=failures, certificate=certificate)
+    return DirectoryTrial(
+        tries=tries,
+        checked=checked,
+        failures=failures,
+        certificate=certificate,
+        names={role: person.name for role, person in people.items()},
+    )
 
 
 def ask_for_certificate(caller: Caller, authority: str, token: str, name: str) -> int:

@@ -1,0 +1,9 @@
+{{ {
+  "collector": traces_collector,
+  "hosts": dict(traces_senders | map('extract', hostvars, 'eds_blueprint_address') | zip(traces_senders)),
+  "working_hours": traces_review_working_hours,
+  "failures": traces_review_failures,
+  "volumes": traces_review_volumes,
+  "late_minutes": traces_review_late_minutes,
+  "emergency_authorities": [lookup('ansible.builtin.file', traces_review_emergency_key) | trim],
+} | to_nice_json(sort_keys=true) }}
