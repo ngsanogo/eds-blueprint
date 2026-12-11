@@ -1,0 +1,23 @@
+id: SEC-PSE-1.4
+row: 68
+section: 10.SEC-PSE
+title: Pseudonymisation avant intégration
+criterion: Les données sont pseudonymisées avant leur intégration dans l'entrepôt.
+checklist_page: 15
+allows_na: false
+type: technical
+component: pseudonymisation
+phase: 2
+response: >-
+  La pseudonymisation a lieu dans la zone d'alimentation ; le chargeur de l'entrepôt ne reçoit que
+  des enregistrements déjà pseudonymisés.
+proofs:
+- id: pseudonymised-before-load
+  scope: product
+  claim: Le chargeur de l'entrepôt ne reçoit que des enregistrements déjà pseudonymisés.
+  test: null
+- id: warehouse-cannot-read-deposits
+  scope: deployment
+  claim: >-
+    Le serveur de l'entrepôt n'a aucun accès aux fichiers déposés avant pseudonymisation.
+  test: null

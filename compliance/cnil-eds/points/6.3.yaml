@@ -1,0 +1,25 @@
+id: '6.3'
+row: 24
+section: '6'
+title: Destinataires équipes de recherche
+criterion: >-
+  Seules des équipes de recherche habilitées reçoivent des données pseudonymisées, minimisées au projet.
+checklist_page: 7
+allows_na: false
+type: mixed
+component: workspaces
+phase: 3
+response: >-
+  Seuls les membres habilités d'un projet approuvé accèdent à son espace de travail, qui ne contient
+  que les données pseudonymisées nécessaires au projet.
+proofs:
+- id: workspace-members-only
+  scope: deployment
+  claim: >-
+    Un utilisateur qui n'est pas membre d'un projet ne peut pas ouvrir son espace de travail.
+  test: null
+evidence:
+- kind: generated-report
+  description: Liste des membres habilités de chaque projet
+- kind: site-attestation
+  description: Avis du comité scientifique et éthique sur chaque projet

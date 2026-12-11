@@ -1,0 +1,37 @@
+id: SEC-RES-2
+row: 54
+section: 10.SEC-RES
+title: Filtrage des flux
+criterion: Émission et réception limitées aux machines identifiées et autorisées.
+checklist_page: 14
+allows_na: false
+type: technical
+component: network
+phase: 1
+response: >-
+  Les seuls flux ouverts sont ceux de la matrice de flux déclarée (source, destination, port) ; les
+  règles de filtrage en sont dérivées, sans règle manuelle.
+proofs:
+- id: rules-derive-from-flow-matrix
+  scope: product
+  claim: >-
+    Les règles de filtrage sont produites exclusivement à partir de la matrice de flux déclarée.
+  test: tests/network/test_filtering.py::test_accepted_flows_come_only_from_the_matrix
+- id: loaded-rules-match-matrix
+  scope: deployment
+  claim: >-
+    Le jeu de règles chargé sur chaque hôte est, règle pour règle, celui que produit la matrice de
+    flux : aucune règle n'est ajoutée à la main.
+  test: tests/deployment/test_filtering.py::test_loaded_rules_are_the_generated_ones
+- id: declared-flow-open
+  scope: deployment
+  claim: Chaque flux déclaré dans la matrice est effectivement joignable.
+  test: tests/deployment/test_filtering.py::test_declared_flows_are_open
+- id: undeclared-flow-dropped
+  scope: deployment
+  claim: Un flux absent de la matrice est rejeté entre deux hôtes de la plateforme.
+  test: tests/deployment/test_filtering.py::test_undeclared_flows_are_dropped
+evidence:
+- kind: config-export
+  description: Matrice de flux déployée
+  export: flow-matrix

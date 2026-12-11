@@ -1,0 +1,19 @@
+[Unit]
+Description=Save this host's state, encrypted, to the site's storage
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 {{ backup_tool }} run
+# A night's run, a month's first full copy included, ends well before the next.
+TimeoutStartSec=6h
+Nice=10
+IOSchedulingClass=idle
+# It reads what it saves and writes only its own state and the dumps.
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths={{ backup_state }} {{ backup_cache }} /var/backups/eds-blueprint
+ProtectHome=true
+PrivateTmp=true
+ProtectControlGroups=true

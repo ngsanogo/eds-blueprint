@@ -1,0 +1,22 @@
+# The store of administrators' sessions: sudo on every host sends it what it
+# records, over TLS, each side showing a certificate of the site's authority.
+[server]
+listen_address = {{ eds_blueprint_address }}:{{ traces_sessions_port }}(tls)
+server_log = syslog
+pid_file =
+tls_cacert = {{ traces_sessions_authorities }}
+tls_cert = {{ traces_certificate }}/host.crt
+tls_key = {{ traces_certificate }}/host.key
+tls_checkpeer = true
+tls_verify = true
+tls_ciphers_v12 = {{ traces_sessions_tls12 | join(':') }}
+tls_ciphers_v13 = {{ traces_sessions_tls13 | join(':') }}
+
+[iolog]
+iolog_dir = {{ traces_sessions_store }}/%{hostname}/%Y-%m-%d
+iolog_file = %{user}-%H%M%S-XXXXXX
+iolog_mode = 0600
+
+# What sudo allowed and refused reaches the trace store through each host's journal.
+[eventlog]
+log_type = none

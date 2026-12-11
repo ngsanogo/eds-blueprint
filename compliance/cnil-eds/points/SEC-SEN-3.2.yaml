@@ -1,0 +1,16 @@
+id: SEC-SEN-3.2
+row: 95
+section: 10.SEC-SEN
+title: Convention pour postes hors contrôle
+criterion: Si postes hors contrôle du responsable, mesures encadrées par convention.
+checklist_page: 20
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : une convention encadre la sécurité des postes qui ne sont pas sous
+  son contrôle.
+evidence:
+- kind: site-document
+  description: Convention encadrant la sécurité des postes de travail externes

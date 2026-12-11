@@ -1,0 +1,60 @@
+# The internal certificate authority and each host's certificate.
+
+# Set by the site's inventory, on the machine that deploys:
+#   pki_site                  short name of the site, written in the authorities' names
+#   pki_root_dir              directory of the site's root authority (`eds pki root`)
+#   pki_root_passphrase_file  file whose content seals the root key
+# The root key and its passphrase are needed twice in ten years: to create the
+# issuing authority, and to replace it. In between they belong offline.
+
+# The host that runs the issuing authority.
+pki_authority: "{{ groups['services'] | first }}"
+# The port of the flow `certificate-authority` in the flow matrix.
+pki_port: 8443
+
+# A host's certificate lives a week and is renewed once a seventh of that has
+# passed: every day. The authority may be down for days before a certificate
+# expires; a host that stays off longer than its certificate is enrolled again
+# by the next deployment.
+pki_certificate_lifetime: 168h
+pki_renew_after_percent: 15
+# When each host checks whether its certificate is due (systemd calendar).
+pki_renewal_calendar: "*:0/15"
+
+pki_authority_address: "{{ hostvars[pki_authority].eds_blueprint_address }}"
+pki_authority_listen: >-
+  {{ '[' ~ pki_authority_address ~ ']' if ':' in pki_authority_address else pki_authority_address }}:{{ pki_port }}
+pki_authority_url: "https://{{ pki_authority_listen }}"
+
+pki_etc: /etc/step-ca
+pki_state: /var/lib/step-ca
+pki_secrets: "{{ pki_state }}/secrets"
+# The password that opens the issuing authority's key is kept in the secrets
+# store. The authority reads it here, in memory: after each start of its host
+# it waits until the administrators have opened the store (`unlock.yml`).
+pki_password: /run/step-ca/issuer-password
+pki_tls: /etc/eds-blueprint/tls
+
+# The name under which the authority knows the deployment, for enrolment tokens.
+pki_provisioner: deploy
+
+# Administrators' SSH certificates: the authority signs one for whoever the
+# identity provider says holds the administrator profile (ADR 15). What it
+# signs, for how long and from where comes from the product and the site's
+# inventory (`eds administration access`).
+pki_administration: >-
+  {{ lookup('ansible.builtin.pipe', 'eds administration access --inventory ' ~ (inventory_dir | quote))
+     | from_json }}
+# The key that signs those certificates, sealed by the issuing authority's
+# password, and its public half in OpenSSH's form, which every server trusts.
+pki_ssh_user_key: "{{ pki_secrets }}/ssh_user_ca_key"
+pki_ssh_user_public_key: "{{ pki_etc }}/certs/ssh_user_ca.pub"
+# Where the authority finds the identity provider, which it asks who signed in.
+pki_identity_url: "https://{{ identity_name | default(groups['services'] | first) }}"
+pki_identity_realm: eds-blueprint
+# The emergency SSH authority, kept offline beside the site's root (`eds pki emergency-key`).
+pki_emergency_public_key: ssh_emergency_ca.pub
+# What the authority negotiates in TLS 1.2; TLS 1.3 has its own, fixed suites.
+pki_tls12_suites:
+  - TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
+  - TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256

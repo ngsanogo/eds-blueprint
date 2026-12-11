@@ -1,0 +1,13 @@
+# Changes nothing. Tells the deployment proofs what this host saves, and how.
+
+- name: Describe this host's backups
+  ansible.builtin.set_fact:
+    backup_observed:
+      saves: "{{ backup_mine | length > 0 }}"
+      tool: "{{ backup_tool }}"
+      settings: "{{ backup_settings }}"
+      service: eds-blueprint-backup.service
+      timer: eds-blueprint-backup.timer
+      sources: "{{ backup_sources }}"
+      dumps: "{{ backup_dumps | map(attribute='into') | list }}"
+      rehearsal: "{{ backup_rehearsal }}"

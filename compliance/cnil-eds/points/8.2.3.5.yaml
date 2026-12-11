@@ -1,0 +1,17 @@
+id: 8.2.3.5
+row: 38
+section: '8'
+title: Mesures compensatoires documentées dans l'AIPD
+criterion: >-
+  Des mesures protégeant droits et intérêts sont prévues et détaillées dans l'AIPD.
+checklist_page: 10
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : des mesures protégeant les droits et intérêts des personnes compensent
+  l'absence d'information individuelle et sont détaillées dans l'AIPD.
+evidence:
+- kind: site-document
+  description: Extrait de l'AIPD détaillant les mesures compensatoires

@@ -1,0 +1,10 @@
+[Unit]
+Description=Check whether this host's certificate is due for renewal
+
+[Timer]
+OnCalendar={{ pki_renewal_calendar }}
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

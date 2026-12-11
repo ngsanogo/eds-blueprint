@@ -1,0 +1,17 @@
+id: 8.2.3.3
+row: 36
+section: '8'
+title: Note patients antérieurs — réutilisation et droits
+criterion: La note met en avant la réutilisation et les modalités d'accès et d'opposition.
+checklist_page: 10
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : la note destinée aux patients antérieurs met en avant la réutilisation
+  des données et les modalités d'exercice des droits d'accès et d'opposition.
+evidence:
+- kind: site-document
+  description: >-
+    Note d'information des patients antérieurs, relue par le délégué à la protection des données

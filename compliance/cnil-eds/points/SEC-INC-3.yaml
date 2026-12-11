@@ -1,0 +1,19 @@
+id: SEC-INC-3
+row: 107
+section: 10.SEC-INC
+title: Notification CNIL (art. 33)
+criterion: >-
+  Violation à risque pour les droits et libertés notifiée à la CNIL selon l'article 33.
+checklist_page: 23
+allows_na: false
+type: organisational
+component: incidents
+phase: 5
+response: >-
+  À établir par l'établissement : une violation présentant un risque est notifiée à la CNIL. La plateforme
+  prépare le dossier de notification.
+evidence:
+- kind: generated-report
+  description: Dossier de notification préparé pour chaque violation
+- kind: site-document
+  description: Accusés de réception des notifications à la CNIL

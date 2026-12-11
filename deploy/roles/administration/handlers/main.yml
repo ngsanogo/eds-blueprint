@@ -1,0 +1,4 @@
+- name: Reload the SSH service
+  ansible.builtin.systemd_service:
+    name: ssh.service
+    state: reloaded

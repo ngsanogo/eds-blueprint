@@ -1,0 +1,44 @@
+id: SEC-AUT-1.1
+row: 79
+section: 10.SEC-AUT
+title: Authentification forte multifacteur
+criterion: >-
+  Accès aux données personnelles subordonné à une authentification forte (≥ deux facteurs).
+checklist_page: 18
+allows_na: false
+type: technical
+component: identity
+phase: 1
+response: >-
+  Les personnes s'authentifient auprès du fournisseur d'identité de la plateforme, qui n'ouvre de
+  session qu'avec un mot de passe et le code d'une application d'authentification : qui n'a pas encore
+  de second facteur doit en enregistrer un avant toute chose, et aucun jeton n'est remis en échange
+  d'un mot de passe. Il en va de même pour les personnes de l'annuaire de l'établissement : l'annuaire
+  vérifie leur mot de passe, le second facteur est celui de la plateforme. Le bastion y passe déjà : un administrateur n'y entre qu'avec un certificat que
+  l'autorité de la plateforme lui délivre après sa connexion au fournisseur (SEC-JOU-2). Les espaces
+  de travail et le portail y passeront aussi.
+proofs:
+- id: second-factor-required
+  scope: deployment
+  claim: Aucune session ne s'ouvre sans un second facteur d'authentification.
+  test: tests/deployment/test_identity.py::test_no_session_opens_without_a_second_factor
+- id: no-password-only-token
+  scope: deployment
+  claim: >-
+    Aucun flux d'authentification ne délivre de jeton d'accès avec le seul mot de passe.
+  test: tests/deployment/test_identity.py::test_no_token_is_exchanged_for_a_password
+- id: second-factor-for-directory-accounts
+  scope: deployment
+  claim: >-
+    Une personne de l'annuaire de l'établissement n'obtient de session qu'avec son mot de passe et le
+    code d'une application d'authentification, qu'elle enregistre à sa première connexion.
+  test: tests/deployment/test_directory.py::test_a_person_of_the_directory_signs_in_only_with_a_second_factor
+- id: data-access-through-the-provider
+  scope: deployment
+  claim: >-
+    Chaque accès aux données personnelles n'ouvre de session que par le fournisseur d'identité.
+  test: null
+evidence:
+- kind: generated-report
+  description: Relevé de l'essai d'authentification auprès du fournisseur d'identité
+  export: sign-in-trial

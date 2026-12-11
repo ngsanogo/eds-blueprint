@@ -1,0 +1,66 @@
+id: SEC-AUT-1.2
+row: 80
+section: 10.SEC-AUT
+title: Mots de passe conformes CNIL
+criterion: Si un facteur est un mot de passe, il suit les recommandations CNIL en vigueur.
+checklist_page: 18
+allows_na: true
+type: mixed
+component: identity
+phase: 1
+response: >-
+  Le fournisseur d'identité applique la recommandation de la CNIL en vigueur (délibération n° 2022-100)
+  : quatorze caractères au moins, avec majuscules, minuscules et chiffres ; un compte fermé un quart
+  d'heure après cinq échecs consécutifs ; un mot de passe conservé seulement sous la forme que lui
+  donne une fonction spécialisée, avec un sel ; les mots de passe couramment utilisés sont refusés
+  d'après une liste embarquée dans le produit ; le mot de passe d'un compte d'administration
+  (profils `administrator` et `identity-manager`) est à renouveler au bout d'un an. Le mot de passe
+  d'une personne de l'annuaire de l'établissement est celui de l'annuaire, qui le vérifie : sa
+  politique est celle de l'établissement, qui l'atteste. La plateforme ferme le compte après cinq
+  échecs, avant que l'annuaire n'ait vérifié plus de cinq mots de passe ; le seuil de verrouillage de
+  l'annuaire doit rester au-dessus, pour qu'une erreur sur la plateforme ne ferme pas le compte de la
+  personne dans l'établissement.
+proofs:
+- id: password-policy
+  scope: deployment
+  claim: >-
+    La politique de mots de passe applique les recommandations de la CNIL en vigueur (longueur, complexité,
+    limitation des tentatives).
+  test: tests/deployment/test_identity.py::test_passwords_follow_the_recommendation_in_force
+- id: password-storage
+  scope: deployment
+  claim: >-
+    Un mot de passe n'est conservé que transformé par une fonction spécialisée, avec un sel d'au moins
+    128 bits.
+  test: tests/deployment/test_identity.py::test_a_password_is_kept_only_as_its_salted_hash
+- id: common-passwords-refused
+  scope: deployment
+  claim: Les mots de passe connus comme couramment utilisés sont refusés.
+  test: tests/deployment/test_identity.py::test_common_passwords_are_refused
+- id: privileged-passwords-renewed
+  scope: deployment
+  claim: >-
+    Le mot de passe d'un compte d'administration est renouvelé selon une périodicité que le site
+    définit.
+  test: tests/deployment/test_identity.py::test_administration_passwords_are_renewed_on_a_schedule
+- id: directory-failures-bounded
+  scope: deployment
+  claim: >-
+    Des échecs répétés avec un compte de l'annuaire de l'établissement ferment ce compte sur la
+    plateforme avant que l'annuaire n'ait vérifié plus de mots de passe que ne le permet la
+    recommandation.
+  test: tests/deployment/test_directory.py::test_mistaken_passwords_reach_the_directory_a_bounded_number_of_times
+- id: temporary-password-changed
+  scope: deployment
+  claim: >-
+    Un mot de passe temporaire attribué à la création d'un compte doit être changé avant qu'une
+    session s'ouvre.
+  test: tests/deployment/test_identity.py::test_a_temporary_password_must_be_changed_before_a_session_opens
+evidence:
+- kind: generated-report
+  description: Relevé de l'essai d'authentification auprès du fournisseur d'identité
+  export: sign-in-trial
+- kind: site-attestation
+  description: >-
+    Politique de mots de passe de l'annuaire de l'établissement, conforme à la recommandation de la
+    CNIL en vigueur, et seuil de verrouillage de ses comptes supérieur à cinq échecs

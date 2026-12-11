@@ -1,0 +1,26 @@
+id: SEC-REI-1
+row: 100
+section: 10.SEC-REI
+title: Procédure d'exercice des droits / levée du pseudonymat
+criterion: >-
+  Procédure sécurisée pour retrouver le pseudonyme et exercer les droits (extraction / suppression).
+checklist_page: 21
+allows_na: true
+type: technical
+component: rights
+phase: 5
+response: >-
+  Une procédure retrouve le pseudonyme d'une personne à partir de son identité, par la zone nominative,
+  puis extrait ou supprime ses données dans l'entrepôt avec ce seul pseudonyme.
+proofs:
+- id: identity-to-pseudonym
+  scope: product
+  claim: >-
+    À partir des éléments d'identité fournis, la procédure retrouve le pseudonyme de la personne.
+  test: null
+- id: rights-operation-by-pseudonym
+  scope: product
+  claim: >-
+    L'extraction ou la suppression des données d'une personne s'effectue dans l'entrepôt à partir
+    de son seul pseudonyme.
+  test: null

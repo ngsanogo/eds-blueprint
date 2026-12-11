@@ -1,0 +1,104 @@
+# Declared administrators get an account of their own on every server, only
+# a certificate opens it, and what they do as root is recorded. The door
+# closes last: from then on, nobody else gets in over SSH.
+
+- name: Read who may administer the servers, and how they get in
+  ansible.builtin.set_fact:
+    administration_access: "{{ administration_definition }}"
+  run_once: true
+
+- name: Create the administrators' group
+  ansible.builtin.group:
+    name: "{{ administration_access.group }}"
+    state: present
+
+- name: Give each declared administrator an account of their own
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    comment: "{{ item.given_name }} {{ item.family_name }}"
+    groups: ["{{ administration_access.group }}"]
+    append: true
+    shell: /bin/bash
+    create_home: true
+  loop: "{{ administration_access.administrators }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: List who is in the administrators' group
+  ansible.builtin.getent:
+    database: group
+    key: "{{ administration_access.group }}"
+
+- name: Remove the accounts of people the site no longer declares
+  ansible.builtin.user:
+    name: "{{ item }}"
+    state: absent
+    # Their files stay, for whoever reviews what they did.
+    remove: false
+  loop: >-
+    {{ ansible_facts.getent_group[administration_access.group][2].split(',')
+       | select | reject('in', administration_access.administrators | map(attribute='name'))
+       | list }}
+
+- name: Read the key the authority signs administrators' certificates with
+  ansible.builtin.slurp:
+    src: "{{ administration_authority_key }}"
+  delegate_to: "{{ administration_authority }}"
+  run_once: true
+  register: administration_authority_public
+
+- name: Trust that key, and the emergency authority's
+  ansible.builtin.template:
+    src: trusted.pub.j2
+    dest: "{{ administration_trusted }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Let administrators act as root, every session recorded
+  ansible.builtin.template:
+    src: sudoers.j2
+    dest: "{{ administration_sudoers }}"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+# The platform's hosts are its own: once a declared administrator deploys,
+# nobody else may act as root. Before that, the account deploying is the one
+# the hosts were installed with, and keeps its rights until it is done.
+- name: Take rights away from anyone else
+  when: ansible_user | default('') in administration_access.administrators | map(attribute='name')
+  block:
+    - name: Find the rules others wrote
+      ansible.builtin.find:
+        paths: /etc/sudoers.d
+        file_type: any
+        hidden: true
+        excludes: ["{{ administration_sudoers | basename }}", README]
+      register: administration_foreign_rules
+
+    - name: Remove them
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ administration_foreign_rules.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+
+    - name: List who Debian lets act as root
+      ansible.builtin.getent:
+        database: group
+        key: "{{ administration_debian_group }}"
+        fail_key: false
+
+    - name: Take them out of that group
+      ansible.builtin.command:
+        argv: [gpasswd, --delete, "{{ item }}", "{{ administration_debian_group }}"]
+      loop: >-
+        {{ (ansible_facts.getent_group.get(administration_debian_group) or ['', '', ''])[2]
+           .split(',') | select | list }}
+      changed_when: true
+
+- name: Close the door to anyone but declared administrators with a certificate
+  ansible.builtin.import_tasks: door.yml

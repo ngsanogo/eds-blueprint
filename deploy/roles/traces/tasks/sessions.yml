@@ -1,0 +1,148 @@
+# sudo records what the terminal shows of every session run as another
+# account, and sends it to the store on the collector (ADR 15). Each host
+# keeps what it records while that store cannot be reached.
+
+- name: Install what records sessions
+  ansible.builtin.apt:
+    name: sudo
+    state: present
+    install_recommends: false
+
+- name: Create the store of sessions held on this host
+  ansible.builtin.file:
+    path: "{{ traces_held_store }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Configure the sessions held on this host
+  ansible.builtin.template:
+    src: sessions-held.conf.j2
+    dest: /etc/eds-blueprint/sessions-held.conf
+    owner: root
+    group: root
+    mode: "0600"
+  register: traces_held_configuration
+
+- name: Install the service that holds them
+  ansible.builtin.template:
+    src: eds-blueprint-sessions.service.j2
+    dest: /etc/systemd/system/eds-blueprint-sessions-held.service
+    owner: root
+    group: root
+    mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+  vars:
+    traces_sessions_unit:
+      description: Administrators' sessions held while the store cannot be reached
+      configuration: /etc/eds-blueprint/sessions-held.conf
+      store: "{{ traces_held_store }}"
+  register: traces_held_unit
+
+- name: Hold sessions, from now on and after a boot
+  ansible.builtin.systemd_service:
+    name: eds-blueprint-sessions-held.service
+    enabled: true
+    daemon_reload: "{{ traces_held_unit is changed }}"
+    state: >-
+      {{ 'restarted' if traces_held_unit is changed
+         else 'reloaded' if traces_held_configuration is changed else 'started' }}
+
+# A store that cannot start is started again every two seconds, for ever:
+# the deployment waits until it listens, and stops there if it does not.
+- name: Wait until the sessions held on this host are taken
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ traces_held_port }}"
+    timeout: 30
+
+- name: Keep everyone's sessions, on the collector
+  when: inventory_hostname == traces_collector
+  block:
+    - name: Create the store of sessions
+      ansible.builtin.file:
+        path: "{{ traces_sessions_store }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Read the host's certificate and the root
+      ansible.builtin.slurp:
+        src: "{{ traces_certificate }}/{{ item }}"
+      loop: [host.crt, root_ca.crt]
+      register: traces_chain
+
+    - name: Trust the root and the issuing authority, which sudo does not show
+      ansible.builtin.template:
+        src: sessions-authorities.crt.j2
+        dest: "{{ traces_sessions_authorities }}"
+        owner: root
+        group: root
+        mode: "0600"
+      vars:
+        traces_authorities: >-
+          {{ [traces_chain.results[1].content | b64decode | trim]
+             + (traces_chain.results[0].content | b64decode
+                | regex_findall('-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----'))[1:] }}
+      register: traces_sessions_trust
+
+    - name: Configure the store of sessions
+      ansible.builtin.template:
+        src: sessions.conf.j2
+        dest: /etc/eds-blueprint/sessions.conf
+        owner: root
+        group: root
+        mode: "0600"
+      register: traces_sessions_configuration
+
+    - name: Install the store's service
+      ansible.builtin.template:
+        src: eds-blueprint-sessions.service.j2
+        dest: /etc/systemd/system/eds-blueprint-sessions.service
+        owner: root
+        group: root
+        mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+      vars:
+        traces_sessions_unit:
+          description: Store of administrators' sessions
+          configuration: /etc/eds-blueprint/sessions.conf
+          store: "{{ traces_sessions_store }}"
+      register: traces_sessions_unit_file
+
+    - name: Create the directory of what follows a renewed certificate
+      ansible.builtin.file:
+        path: /etc/systemd/system/eds-blueprint-certificate.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"  # NOSONAR - holds units, which systemd shows to anyone
+
+    # The store reads its certificate when it starts or reloads: sessions
+    # being recorded go on through a reload, not through a restart.
+    - name: Have the store read its certificate again after each renewal
+      ansible.builtin.copy:
+        content: |
+          [Service]
+          ExecStartPost=/usr/bin/systemctl try-reload-or-restart eds-blueprint-sessions.service
+        dest: /etc/systemd/system/eds-blueprint-certificate.service.d/sessions.conf
+        owner: root
+        group: root
+        mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+      register: traces_sessions_renewal
+
+    - name: Keep sessions, from now on and after a boot
+      ansible.builtin.systemd_service:
+        name: eds-blueprint-sessions.service
+        enabled: true
+        daemon_reload: "{{ traces_sessions_unit_file is changed or traces_sessions_renewal is changed }}"
+        state: >-
+          {{ 'restarted' if traces_sessions_unit_file is changed
+             else 'reloaded' if traces_sessions_configuration is changed or traces_sessions_trust is changed
+             else 'started' }}
+
+    - name: Wait until the store of sessions listens
+      ansible.builtin.wait_for:
+        host: "{{ eds_blueprint_address }}"
+        port: "{{ traces_sessions_port }}"
+        timeout: 30

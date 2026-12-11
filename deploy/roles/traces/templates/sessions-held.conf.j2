@@ -1,0 +1,16 @@
+# Where this host keeps the sessions sudo records while the store on the
+# collector cannot be reached. It listens on the loopback alone.
+[server]
+listen_address = 127.0.0.1:{{ traces_held_port }}
+server_log = syslog
+pid_file =
+
+[iolog]
+iolog_dir = {{ traces_held_store }}/%{hostname}/%Y-%m-%d
+iolog_file = %{user}-%H%M%S-XXXXXX
+iolog_mode = 0600
+
+# Each session held here is said in the journal, hence in the trace store.
+[eventlog]
+log_type = syslog
+log_format = json_compact

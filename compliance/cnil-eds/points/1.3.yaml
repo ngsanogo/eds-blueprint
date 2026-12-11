@@ -1,0 +1,17 @@
+id: '1.3'
+row: 1
+section: '1'
+title: Entrepôt dans le champ du référentiel
+criterion: L'entrepôt n'entre dans aucune des quatre exclusions du référentiel.
+checklist_page: 3
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : son entrepôt ne relève d'aucun des quatre cas que le référentiel
+  exclut de son champ.
+evidence:
+- kind: site-attestation
+  description: >-
+    Attestation du responsable de traitement sur le champ d'application du référentiel

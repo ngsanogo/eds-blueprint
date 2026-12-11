@@ -1,0 +1,26 @@
+id: SEC-ESP-2.2
+row: 85
+section: 10.SEC-ESP
+title: Pseudonyme propre à l'espace de travail
+criterion: >-
+  Un numéro pseudonyme unique par espace, généré comme SEC-PSE-1 (réutilisable pour suivi de cohorte).
+checklist_page: 18
+allows_na: false
+type: technical
+component: workspaces
+phase: 3
+response: >-
+  Chaque espace de travail reçoit ses propres pseudonymes, tirés comme ceux de l'entrepôt ; ils ne
+  sont réutilisés que pour un suivi de cohorte déclaré.
+proofs:
+- id: workspace-pseudonym-distinct
+  scope: product
+  claim: >-
+    Le pseudonyme d'un patient dans un espace de travail diffère de son pseudonyme d'entrepôt et de
+    celui des autres espaces.
+  test: null
+- id: cohort-pseudonym-stable
+  scope: product
+  claim: >-
+    Pour un suivi de cohorte déclaré, le même pseudonyme est réutilisé d'une extraction à l'autre.
+  test: null

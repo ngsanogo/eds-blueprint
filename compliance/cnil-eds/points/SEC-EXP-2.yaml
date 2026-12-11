@@ -1,0 +1,23 @@
+id: SEC-EXP-2
+row: 87
+section: 10.SEC-EXP
+title: Validation préalable des exports
+criterion: Chaque export est validé au préalable par un responsable au regard de SEC-EXP-1.
+checklist_page: 19
+allows_na: true
+type: mixed
+component: airlock
+phase: 4
+response: >-
+  Aucun fichier ne quitte le sas sans la validation enregistrée d'un responsable distinct du demandeur.
+proofs:
+- id: approval-required
+  scope: product
+  claim: >-
+    Aucun fichier n'est libéré sans validation enregistrée d'un responsable distinct du demandeur.
+  test: null
+evidence:
+- kind: generated-report
+  description: Registre des exports (demandeur, valideur, date, projet, empreinte du fichier)
+- kind: site-attestation
+  description: Désignation des responsables de validation des exports

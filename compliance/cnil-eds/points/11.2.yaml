@@ -1,0 +1,16 @@
+id: '11.2'
+row: 111
+section: '11'
+title: Registre du sous-traitant
+criterion: Le prestataire tient un registre des activités (art. 30.2).
+checklist_page: 23
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : le prestataire tient un registre des activités de traitement en
+  qualité de sous-traitant.
+evidence:
+- kind: site-document
+  description: Attestation du prestataire sur la tenue de son registre

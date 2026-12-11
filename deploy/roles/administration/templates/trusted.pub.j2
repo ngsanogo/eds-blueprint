@@ -1,0 +1,2 @@
+{{ administration_authority_public.content | b64decode | trim }}
+{{ lookup('ansible.builtin.file', administration_emergency_key) | trim }}

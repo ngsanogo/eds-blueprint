@@ -1,0 +1,18 @@
+id: 8.5.1
+row: 45
+section: '8'
+title: Information des professionnels en exercice
+criterion: >-
+  Professionnels postérieurs à la mise en œuvre informés individuellement (art. 13) et via CME / intranet
+  / affichage.
+checklist_page: 12
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : les professionnels en exercice sont informés individuellement et
+  par les canaux internes de l'établissement.
+evidence:
+- kind: site-document
+  description: Note d'information des professionnels et preuves de sa diffusion

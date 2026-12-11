@@ -1,0 +1,16 @@
+id: 5.3.b
+row: 15
+section: '5'
+title: Pas de collecte pour alimenter l'entrepôt
+criterion: Aucune donnée n'est collectée uniquement pour alimenter l'entrepôt.
+checklist_page: 5
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : aucune donnée n'est collectée dans le seul but d'alimenter l'entrepôt.
+evidence:
+- kind: site-attestation
+  description: >-
+    Attestation du responsable de traitement sur l'absence de collecte dédiée à l'entrepôt

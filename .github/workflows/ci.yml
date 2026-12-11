@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A pull request's newer push replaces its older run. Every commit of main
+# runs to the end: a ruleset check needs that commit's own run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - name: Lint, types, tests, registry, gate
+        run: make check
+      - name: Secret scan of the history
+        run: make secrets
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evidence-product
+          path: build/evidence/product.json
+          if-no-files-found: error
+
+  lab:
+    name: lab
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - name: Deploy and prove the lab
+        run: make lab
+      - name: Outlast a lab certificate, then prove again
+        run: make lab-soak
+      - name: Say how the lab's services stood
+        if: failure()
+        run: make lab-status
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: success()
+        with:
+          name: evidence-lab
+          path: build/evidence/lab.json
+          if-no-files-found: error
+      - name: Tear the lab down
+        if: always()
+        run: make lab-down
+
+  audit:
+    name: audit
+    needs: [check, lab]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - name: Restore product evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: evidence-product
+          path: build/evidence
+      - name: Restore lab evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: evidence-lab
+          path: build/evidence
+      - name: Write the compliance dossier
+        run: make audit
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compliance-dossier
+          path: build/dossier
+          if-no-files-found: error
+
+  # The one check a ruleset should require from this workflow: it passes only
+  # when every job above passed, so a new job never means a new required check.
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [check, lab, audit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -eu
+          echo "check lab audit: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "a job ended $result" >&2
+              exit 1
+            fi
+          done

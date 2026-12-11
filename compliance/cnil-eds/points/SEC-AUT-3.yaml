@@ -1,0 +1,34 @@
+id: SEC-AUT-3
+row: 82
+section: 10.SEC-AUT
+title: Authentification mutuelle machine-à-machine
+criterion: >-
+  Flux automatiques authentifiés mutuellement par certificat (ou équivalent) ; mot de passe seul exclu.
+checklist_page: 18
+allows_na: false
+type: technical
+component: pki
+phase: 1
+response: >-
+  Les serveurs s'authentifient mutuellement par des certificats de l'autorité interne du site. Chaque
+  serveur reçoit le sien au déploiement contre un jeton à usage unique, puis le renouvelle seul, en
+  prouvant son identité par le certificat qu'il détient. Les comptes de service sont verrouillés :
+  aucun ne s'ouvre par un mot de passe. Le fournisseur d'identité entre dans sa base de données par
+  le certificat de son serveur, et le déploiement l'administre par une requête que signe une clé restée
+  sur ce serveur.
+proofs:
+- id: client-certificate-required
+  scope: deployment
+  claim: >-
+    Un flux automatique entre serveurs est refusé sans certificat client valide émis par l'autorité
+    interne.
+  test: tests/deployment/test_encryption.py::test_an_automatic_exchange_needs_a_certificate_of_the_authority
+- id: no-password-only-service-account
+  scope: deployment
+  claim: Aucun compte de service ne s'authentifie par mot de passe seul.
+  test: tests/deployment/test_encryption.py::test_no_service_account_opens_with_a_password
+- id: certificates-renewed
+  scope: deployment
+  claim: >-
+    Les certificats des serveurs sont renouvelés automatiquement avant leur expiration.
+  test: tests/deployment/test_encryption.py::test_every_host_renews_its_certificate

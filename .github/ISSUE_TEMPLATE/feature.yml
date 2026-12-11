@@ -1,0 +1,32 @@
+name: Feature
+description: Suggest a change to the platform
+title: "Feature: "
+labels: [enhancement]
+body:
+  - type: checkboxes
+    attributes:
+      label: Existing request
+      description: Search [open issues](https://github.com/ngsanogo/eds-blueprint/issues?q=is%3Aissue+is%3Aopen) first.
+      options:
+        - label: I could not find an existing request for this.
+          required: true
+
+  - type: textarea
+    attributes:
+      label: Use case
+      description: Who needs this (DSI, DPO, researcher, operator), and what they can do when it exists.
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Suggested solution
+    validations:
+      required: false
+
+  - type: textarea
+    attributes:
+      label: Context
+      description: Related CNIL check-list points or ADRs, if known.
+    validations:
+      required: false

@@ -1,0 +1,17 @@
+id: 8.2.2.2
+row: 33
+section: '8'
+title: Mise en avant réutilisation et droits
+criterion: La note met en avant la réutilisation et les modalités d'accès et d'opposition.
+checklist_page: 9
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : la note d'information met en avant la réutilisation des données
+  et les modalités d'exercice des droits d'accès et d'opposition.
+evidence:
+- kind: site-document
+  description: >-
+    Note d'information des patients, relue par le délégué à la protection des données

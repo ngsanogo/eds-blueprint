@@ -1,0 +1,192 @@
+# The establishment's directory as the source of people's accounts (ADR 17).
+# The realm reads it through one component, kept as the site declares it
+# (`eds identity directory`); the component keeps no mapper that could hand a
+# person a group or a role of the realm: what a person may do is given here,
+# never by the directory. Deployment then has the provider reach the
+# directory over TLS and sign in there as the site's reader, and stops if it
+# cannot: a site whose directory refuses the platform is not deployed.
+
+- name: Ask for a token with the deployment key
+  ansible.builtin.include_tasks: token.yml
+
+- name: Read the realm, for the identifier its components hang from
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+  register: identity_realm_held
+  no_log: true
+
+- name: Look for the component that reads the directory
+  ansible.builtin.uri:
+    url: >-
+      {{ identity_admin }}/{{ identity_realm.name }}/components?type={{
+      identity_directory.component.providerType | urlencode }}
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+  register: identity_readers
+  no_log: true
+
+- name: Remove any other source of people the realm reads
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/components/{{ item.id }}"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+    status_code: 204
+  loop: "{{ identity_readers.json | rejectattr('name', 'equalto', identity_directory.component.name) | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  changed_when: true
+  no_log: true
+
+- name: Compare the component with the site's declaration
+  ansible.builtin.command:
+    argv: [eds, identity, directory-drift, --inventory, "{{ inventory_dir }}"]
+    stdin: "{{ identity_held_reader | to_json }}"
+  vars:
+    identity_held_reader: >-
+      {{ identity_readers.json | selectattr('name', 'equalto', identity_directory.component.name) | first }}
+  delegate_to: localhost
+  become: false
+  register: identity_reader_drift
+  changed_when: false
+  when: identity_readers.json | selectattr('name', 'equalto', identity_directory.component.name) | length > 0
+
+# The provider's API shows the reader's password as a mask: what the realm
+# holds is read in its database, where a password typed in by hand would sit,
+# and be saved with every backup of it.
+- name: Read what the component holds for the reader's password
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - --user=postgres
+      - --
+      - psql
+      - --no-psqlrc
+      - --tuples-only
+      - --no-align
+      - --dbname={{ identity_database }}
+      - >-
+        --command=select config.value from component_config config
+        join component on component.id = config.component_id
+        where component.name = '{{ identity_directory.component.name }}'
+        and component.provider_type = '{{ identity_directory.component.providerType }}'
+        and config.name = 'bindCredential'
+  register: identity_held_credential
+  changed_when: false
+  when: identity_reader_drift is not skipped
+  no_log: true
+
+- name: Make the component from the site's declaration
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/components"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+    body_format: json
+    body: "{{ identity_directory.component | combine({'parentId': identity_realm_held.json.id}) }}"
+    status_code: 201
+  when: identity_reader_drift is skipped
+  changed_when: true
+  no_log: true
+
+- name: Bring the component back to the site's declaration
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/components/{{ identity_held_reader.id }}"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+    body_format: json
+    body: >-
+      {{ identity_directory.component
+         | combine({'id': identity_held_reader.id, 'parentId': identity_realm_held.json.id}) }}
+    status_code: 204
+  vars:
+    identity_held_reader: >-
+      {{ identity_readers.json | selectattr('name', 'equalto', identity_directory.component.name) | first }}
+  when: >-
+    identity_reader_drift is not skipped
+    and (identity_reader_drift.stdout | from_json | length > 0
+         or identity_held_credential.stdout != identity_directory.component.config.bindCredential[0])
+  changed_when: true
+  no_log: true
+
+- name: Find the component again
+  ansible.builtin.uri:
+    url: >-
+      {{ identity_admin }}/{{ identity_realm.name }}/components?type={{
+      identity_directory.component.providerType | urlencode }}&name={{ identity_directory.component.name | urlencode }}
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+  register: identity_reader
+  failed_when: identity_reader.json | length != 1
+  no_log: true
+
+- name: List what the component copies from the directory
+  ansible.builtin.uri:
+    url: >-
+      {{ identity_admin }}/{{ identity_realm.name }}/components?parent={{ identity_reader.json[0].id
+      }}&type={{ identity_directory.mapper_type | urlencode }}
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+  register: identity_mappers
+  no_log: true
+
+- name: Remove what could give a person a group or a role of the realm
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/components/{{ item.id }}"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+    status_code: 204
+  loop: >-
+    {{ identity_mappers.json
+       | rejectattr('providerId', 'in', identity_directory.attribute_mappers) | list }}
+  loop_control:
+    label: "{{ item.name }} ({{ item.providerId }})"
+  changed_when: true
+  no_log: true
+
+- name: Have the provider reach the directory and sign in there as the site's reader
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/testLDAPConnection"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+    body_format: json
+    body:
+      action: testAuthentication
+      componentId: "{{ identity_reader.json[0].id }}"
+      connectionUrl: "{{ identity_directory.component.config.connectionUrl[0] }}"
+      bindDn: "{{ identity_directory.component.config.bindDn[0] }}"
+      bindCredential: "{{ identity_directory.component.config.bindCredential[0] }}"
+      authType: simple
+      startTls: "false"
+      useTruststoreSpi: always
+      connectionTimeout: "{{ identity_directory.component.config.connectionTimeout[0] }}"
+    status_code: [204, 400]
+  register: identity_reached
+  no_log: true
+
+- name: Check that the provider reached the directory
+  ansible.builtin.assert:
+    that: identity_reached.status == 204
+    fail_msg: >-
+      The identity provider could not read the establishment's directory as
+      `{{ identity_directory.component.config.bindDn[0] }}` at
+      `{{ identity_directory.component.config.connectionUrl[0] }}`
+      ({{ identity_reached.json.errorMessage | default('no reason given') }}): check the
+      servers, the root of the authority that signed their certificate
+      (`identity_directory_root`) and the reader's password
+      (`identity_directory_password_file`).
+    quiet: true

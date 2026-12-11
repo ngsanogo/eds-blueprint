@@ -1,0 +1,17 @@
+id: 8.2.3.6
+row: 39
+section: '8'
+title: Information publique de substitution
+criterion: >-
+  Sans information individuelle, une information publique est rendue disponible (site, portail, médias).
+checklist_page: 11
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : à défaut d'information individuelle, l'information est rendue publiquement
+  disponible (site web, médias, associations de patients).
+evidence:
+- kind: site-document
+  description: Preuves de l'information publique (page web, communiqué, publications)

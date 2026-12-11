@@ -1,0 +1,16 @@
+id: 11.1.a
+row: 109
+section: '11'
+title: Contrat article 28 RGPD
+criterion: En cas de prestataire, contrat conforme à l'article 28.
+checklist_page: 23
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : tout recours à un prestataire est encadré par un contrat de sous-traitance
+  conforme à l'article 28 du RGPD.
+evidence:
+- kind: site-document
+  description: Contrat de sous-traitance

@@ -1,0 +1,16 @@
+id: 8.2.2.1.a
+row: 31
+section: '8'
+title: Information individuelle des patients suivis
+criterion: Nouveaux patients et patients en cours de suivi informés individuellement.
+checklist_page: 8
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : les nouveaux patients et les patients en cours de suivi sont informés
+  individuellement de la constitution de l'entrepôt.
+evidence:
+- kind: site-document
+  description: Modèle de l'information individuelle et preuve de sa diffusion

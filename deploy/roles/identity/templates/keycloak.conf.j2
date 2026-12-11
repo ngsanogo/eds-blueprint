@@ -1,0 +1,33 @@
+# Written by the deployment. The provider is built for this file: changing a
+# line here is followed by `kc.sh build`.
+
+# Its database is on this host and takes it in by its certificate, never by a password.
+db=postgres
+db-url=jdbc:postgresql://127.0.0.1:5432/{{ identity_database }}?sslmode=verify-ca&sslrootcert={{ identity_certificate }}/root_ca.crt&sslcert={{ identity_tls }}/host.crt&sslkey={{ identity_tls }}/host.pk8
+db-username={{ identity_account }}
+
+# One server: nothing to share with another, no port between servers.
+cache=local
+
+hostname={{ identity_url }}
+http-host={{ eds_blueprint_address }}
+https-port={{ identity_port }}
+https-certificate-file={{ identity_tls }}/host.crt
+https-certificate-key-file={{ identity_tls }}/host.key
+https-certificates-reload-period={{ identity_certificate_reload }}
+https-protocols=TLSv1.3,TLSv1.2
+https-cipher-suites={{ identity_tls_suites | join(',') }}
+# What it tells about its own health stays on this host.
+http-management-host=127.0.0.1
+
+# The password the provider reads the establishment's directory with: in a
+# file of its vault, in memory, named for the realm and the secret.
+vault=file
+vault-dir={{ identity_vault }}
+# The authority that signed the directory's certificate; the directory's name
+# is checked against that certificate, strictly.
+truststore-paths={{ identity_directory_trusted }}
+
+# Sign-ins, refusals and administration go to the journal, hence to the trace store.
+log=console
+log-level=info,org.keycloak.events:debug

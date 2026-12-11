@@ -1,0 +1,26 @@
+id: SEC-HAB-3
+row: 75
+section: 10.SEC-HAB
+title: Habilitation individuelle validée
+criterion: >-
+  Chaque accès validé par la gouvernance ou, pour les admins, le responsable hiérarchique.
+checklist_page: 17
+allows_na: false
+type: mixed
+component: entitlements
+phase: 5
+response: >-
+  Une habilitation n'est active qu'après une validation enregistrée : par une instance de gouvernance,
+  ou par le responsable hiérarchique pour un administrateur.
+proofs:
+- id: validation-required
+  scope: product
+  claim: >-
+    Une habilitation n'est active qu'après validation enregistrée par l'instance de gouvernance ou,
+    pour un administrateur, par son responsable hiérarchique.
+  test: null
+evidence:
+- kind: generated-report
+  description: Registre des habilitations, avec le validateur et la date
+- kind: site-attestation
+  description: Validations signées des habilitations

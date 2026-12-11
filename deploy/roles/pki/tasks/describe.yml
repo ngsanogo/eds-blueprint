@@ -1,0 +1,17 @@
+# Changes nothing. Tells the deployment proofs where a host keeps its
+# certificate and where its authority answers.
+
+- name: Describe where a host's certificate and its authority are
+  ansible.builtin.set_fact:
+    pki_observed:
+      authority: ["{{ pki_authority_address }}", "{{ pki_port }}"]
+      root: "{{ pki_tls }}/root_ca.crt"
+      certificate: "{{ pki_tls }}/host.crt"
+      key: "{{ pki_tls }}/host.key"
+      timer: eds-blueprint-certificate.timer
+      service: eds-blueprint-certificate.service
+      # On the host that runs the authority: its service, its key and the password that opens it.
+      runs_authority: "{{ inventory_hostname == pki_authority }}"
+      authority_service: step-ca.service
+      issuer_key: "{{ pki_secrets }}/issuer.key"
+      password: "{{ pki_password }}"

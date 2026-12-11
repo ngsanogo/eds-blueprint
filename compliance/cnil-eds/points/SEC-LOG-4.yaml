@@ -1,0 +1,26 @@
+id: SEC-LOG-4
+row: 59
+section: 10.SEC-LOG
+title: Séparation crypto identifiants / pseudonymes
+criterion: >-
+  Identifiants et tables de correspondance séparés des données pseudonymisées par des moyens cryptographiques.
+checklist_page: 14
+allows_na: true
+type: technical
+component: nominative
+phase: 2
+response: >-
+  La zone nominative a son serveur, son volume chiffré et ses clés ; les identifiants de la table
+  de correspondance sont en outre chiffrés par une clé applicative distincte de toutes celles de l'entrepôt.
+proofs:
+- id: nominative-keys-distinct
+  scope: deployment
+  claim: >-
+    Les clés de chiffrement de la zone nominative sont différentes de celles de l'entrepôt.
+  test: null
+- id: correspondence-encrypted
+  scope: product
+  claim: >-
+    Les identifiants de la table de correspondance sont chiffrés par une clé applicative propre à
+    la zone nominative.
+  test: null

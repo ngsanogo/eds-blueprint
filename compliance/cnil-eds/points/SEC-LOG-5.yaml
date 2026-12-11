@@ -1,0 +1,25 @@
+id: SEC-LOG-5
+row: 60
+section: 10.SEC-LOG
+title: Comptes ou profils séparés
+criterion: >-
+  Accès aux deux catégories via comptes distincts ou profils d'habilitation distincts à la connexion.
+checklist_page: 14
+allows_na: true
+type: technical
+component: nominative
+phase: 2
+response: >-
+  Les accès à la zone nominative et à l'entrepôt utilisent des comptes distincts ; aucun rôle ne couvre
+  les deux.
+proofs:
+- id: no-role-spans-both-zones
+  scope: product
+  claim: >-
+    Aucun rôle de base de données ne donne accès à la fois à la zone nominative et à l'entrepôt.
+  test: null
+- id: no-shared-database-account
+  scope: deployment
+  claim: >-
+    Aucun compte de base de données n'existe à la fois sur la base nominative et sur la base de l'entrepôt.
+  test: null

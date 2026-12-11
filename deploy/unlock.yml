@@ -1,0 +1,25 @@
+# After a start of the host that runs them, the secrets store is sealed, the
+# certificate authority waits for the password of its key, and the identity
+# provider for the password it reads the establishment's directory with. Run
+# with enough shares of the store's key in the site's `secrets_keys_dir`.
+#
+#   cd deploy && uv run ansible-playbook --inventory inventories/<site> unlock.yml
+
+- name: Open the secrets store, and give the authority and the identity provider their passwords
+  hosts: services[0]
+  become: true
+  tasks:
+    - name: Open the secrets store
+      ansible.builtin.import_role:
+        name: secrets
+        tasks_from: unseal
+
+    - name: Start the authority
+      ansible.builtin.import_role:
+        name: pki
+        tasks_from: unlock
+
+    - name: Give the identity provider the password it reads the directory with
+      ansible.builtin.import_role:
+        name: identity
+        tasks_from: vault

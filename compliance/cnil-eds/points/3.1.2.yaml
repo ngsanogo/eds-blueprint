@@ -1,0 +1,28 @@
+id: 3.1.2
+row: 3
+section: '3.1'
+title: Usages exclusifs du responsable de traitement
+criterion: >-
+  Les usages internes exclusifs restent dans la liste autorisée (indicateurs, PMSI, aide au diagnostic,
+  pré-screening, recherches).
+checklist_page: 3
+allows_na: false
+type: mixed
+component: projects
+phase: 5
+response: >-
+  Chaque projet enregistré porte une finalité choisie dans la liste fermée du référentiel ; une demande
+  sans finalité autorisée est refusée. L'établissement atteste que ses usages internes restent dans
+  cette liste.
+proofs:
+- id: purpose-in-closed-list
+  scope: product
+  claim: >-
+    Une demande de projet dont la finalité n'appartient pas à la liste fermée est refusée.
+  test: null
+evidence:
+- kind: generated-report
+  description: Liste des projets avec leur finalité
+- kind: site-attestation
+  description: >-
+    Attestation du médecin responsable de l'information médicale sur les usages internes

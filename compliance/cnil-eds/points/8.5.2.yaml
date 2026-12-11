@@ -1,0 +1,17 @@
+id: 8.5.2
+row: 46
+section: '8'
+title: Information des professionnels partis
+criterion: >-
+  Si données de professionnels non employeurs / partis : information individuelle écrite (art. 14).
+checklist_page: 12
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : les professionnels qui n'exercent pas ou plus dans l'établissement
+  sont informés individuellement par écrit.
+evidence:
+- kind: site-document
+  description: Information individuelle écrite adressée à ces professionnels

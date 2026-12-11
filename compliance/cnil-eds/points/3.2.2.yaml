@@ -1,0 +1,19 @@
+id: 3.2.2
+row: 6
+section: '3.2'
+title: Comité de pilotage
+criterion: >-
+  Une première instance fixe les orientations, tient la liste des données et implique le DIM / CME.
+checklist_page: 4
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : un comité de pilotage fixe les orientations, tient la liste des
+  données et associe le département d'information médicale et la commission médicale d'établissement.
+evidence:
+- kind: site-document
+  description: Règlement et composition du comité de pilotage
+- kind: site-document
+  description: Comptes rendus des séances du comité de pilotage

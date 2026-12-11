@@ -1,0 +1,30 @@
+id: SEC-JOU-1
+row: 96
+section: 10.SEC-JOU
+title: Journalisation des espaces de travail
+criterion: >-
+  Connexions, requêtes et opérations des utilisateurs d'espaces de travail sont tracées.
+checklist_page: 21
+allows_na: false
+type: technical
+component: logging
+phase: 3
+response: >-
+  Les connexions, requêtes et opérations des utilisateurs des espaces de travail sont tracées et centralisées
+  dans une zone qu'ils ne peuvent pas modifier.
+proofs:
+- id: workspace-logins-traced
+  scope: deployment
+  claim: >-
+    Chaque connexion à un espace de travail est tracée avec l'identifiant et l'horodatage.
+  test: null
+- id: workspace-queries-traced
+  scope: deployment
+  claim: Chaque requête sur les données d'un espace de travail est tracée.
+  test: null
+- id: traces-out-of-reach
+  scope: deployment
+  claim: >-
+    Les traces sont centralisées dans une zone où ni les utilisateurs ni les administrateurs des espaces
+    ne peuvent les modifier ou les supprimer.
+  test: null

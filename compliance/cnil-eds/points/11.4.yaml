@@ -1,0 +1,16 @@
+id: '11.4'
+row: 113
+section: '11'
+title: Hébergeur de données de santé
+criterion: 'Si hébergement / stockage / conservation : prestataire agréé ou certifié HDS.'
+checklist_page: 24
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : le prestataire qui héberge, stocke ou conserve les données est un
+  hébergeur de données de santé agréé ou certifié.
+evidence:
+- kind: site-document
+  description: Certificat d'hébergeur de données de santé du prestataire

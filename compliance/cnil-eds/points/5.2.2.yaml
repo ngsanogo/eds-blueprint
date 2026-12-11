@@ -1,0 +1,25 @@
+id: 5.2.2
+row: 13
+section: '5'
+title: Périmètre des données professionnels
+criterion: >-
+  Aucune donnée concernant les professionnels hors de celles listées au point 5.2.2.
+checklist_page: 5
+allows_na: false
+type: mixed
+component: intake
+phase: 2
+response: >-
+  Les seules données de professionnels acceptées sont celles que le référentiel énumère ; elles sont
+  pseudonymisées à l'alimentation.
+proofs:
+- id: provider-fields-closed
+  scope: product
+  claim: >-
+    Le format de dépôt n'accepte pour les professionnels que les champs autorisés par le référentiel.
+  test: null
+evidence:
+- kind: generated-report
+  description: Dictionnaire des données relatives aux professionnels
+- kind: site-attestation
+  description: Validation du dictionnaire de données par le comité de pilotage

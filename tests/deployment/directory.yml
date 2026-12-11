@@ -1,0 +1,77 @@
+# Run by the deployment proofs on the machine that keeps the establishment's
+# directory, as the hospital's team would (`directory.py`): makes the trial's
+# made-up people, removes them, and hands back what the directory logged
+# while the trial ran. Leaves nothing behind once the people are removed, but
+# the directory's own log.
+#
+# Given in `--extra-vars`: `action` (add, remove, log), `entries` (where
+# people's entries are), `people` (each one's `name`, `password` and whether
+# the directory's filter lets them in: `marked`), `since` (seconds since the
+# epoch) and `out` (a file of the machine running the proofs).
+
+- name: Keep the made-up people of the directory trial
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Make them
+      ansible.builtin.command:
+        argv: [ldapadd, -Q, -Y, EXTERNAL, -H, "ldapi:///"]
+        stdin: |
+          {% for person in people %}
+          dn: uid={{ person.name }},{{ entries }}
+          objectClass: inetOrgPerson
+          uid: {{ person.name }}
+          cn: Proof Person
+          givenName: Proof
+          sn: Person
+          {% for attribute, value in (keeps_the_directory.marked if person.marked else {}).items() %}
+          {{ attribute }}: {{ value }}
+          {% endfor %}
+
+          {% endfor %}
+      when: action == 'add'
+      changed_when: true
+
+    # Through the directory's own way to change a password, which keeps it hashed.
+    - name: Give each one their password
+      ansible.builtin.command:
+        argv: [ldappasswd, -Q, -Y, EXTERNAL, -H, "ldapi:///", -T, /dev/stdin, "uid={{ item.name }},{{ entries }}"]
+        stdin: "{{ item.password }}"
+        stdin_add_newline: false
+      loop: "{{ people }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when: action == 'add'
+      changed_when: true
+      no_log: true
+
+    - name: Remove them, whether or not they are still there
+      ansible.builtin.command:
+        argv: "{{ ['ldapdelete', '-c', '-Q', '-Y', 'EXTERNAL', '-H', 'ldapi:///'] + removed }}"
+      vars:
+        removed: >-
+          {{ people | map(attribute='name') | map('regex_replace', '^', 'uid=')
+             | map('regex_replace', '$', ',' ~ entries) | list }}
+      when: action == 'remove'
+      register: directory_removed
+      changed_when: true
+      # 32: no such entry, already removed.
+      failed_when: directory_removed.rc not in [0, 32]
+
+    - name: Read what the directory logged since the trial began
+      ansible.builtin.command:
+        argv: [journalctl, --identifier=slapd, "--since=@{{ since }}", --output=cat, --no-pager]
+      when: action == 'log'
+      register: directory_log
+      changed_when: false
+
+    - name: Hand it over
+      ansible.builtin.copy:
+        content: "{{ directory_log.stdout }}"
+        dest: "{{ out }}"
+        mode: "0600"
+      when: action == 'log'
+      delegate_to: localhost
+      become: false
+      changed_when: false

@@ -1,0 +1,14 @@
+[Unit]
+Description=Lab hospital directory first-boot setup
+# It restarts the directory once, to serve TLS: it orders after it without
+# requiring it, so that this restart does not stop it in turn.
+After=slapd.service
+Wants=slapd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lab-directory-setup
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

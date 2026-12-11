@@ -1,0 +1,25 @@
+id: SEC-PSE-1.2
+row: 66
+section: 10.SEC-PSE
+title: Identifiant pseudonyme unique
+criterion: >-
+  Un identifiant pseudonyme unique permet la correspondance éventuelle avec les données identifiantes.
+checklist_page: 15
+allows_na: false
+type: technical
+component: pseudonymisation
+phase: 2
+response: >-
+  Chaque personne reçoit un pseudonyme unique, stable d'un chargement à l'autre ; la table de correspondance,
+  en zone nominative, relie pseudonyme et identité.
+proofs:
+- id: pseudonym-unique-and-stable
+  scope: product
+  claim: >-
+    Chaque personne reçoit un pseudonyme unique, identique d'un chargement à l'autre.
+  test: null
+- id: correspondence-round-trip
+  scope: product
+  claim: >-
+    La table de correspondance permet de retrouver l'identité à partir du pseudonyme, et réciproquement.
+  test: null

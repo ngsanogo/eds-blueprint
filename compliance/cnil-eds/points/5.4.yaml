@@ -1,0 +1,26 @@
+id: '5.4'
+row: 16
+section: '5'
+title: Nécessité justifiée à chaque réutilisation
+criterion: >-
+  Chaque réutilisation justifie la nécessité catégorie par catégorie devant l'instance de gouvernance.
+checklist_page: 6
+allows_na: false
+type: mixed
+component: projects
+phase: 5
+response: >-
+  La demande de projet exige une justification pour chaque catégorie de données demandée ; l'extraction
+  vers l'espace de travail est limitée aux catégories approuvées.
+proofs:
+- id: category-justification-required
+  scope: product
+  claim: >-
+    Une demande de projet sans justification pour une catégorie de données demandée est refusée.
+  test: null
+evidence:
+- kind: generated-report
+  description: >-
+    Dossier de demande de chaque projet, avec la justification de chaque catégorie de données
+- kind: site-attestation
+  description: Avis du comité scientifique et éthique sur chaque demande

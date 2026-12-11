@@ -1,0 +1,11 @@
+# Written by the deployment. This database serves the identity provider of
+# this host, and nothing beyond the host.
+listen_addresses = '127.0.0.1'
+ssl = on
+ssl_cert_file = '{{ identity_database_tls }}/host.crt'
+ssl_key_file = '{{ identity_database_tls }}/host.key'
+# Who it takes in shows a certificate of the site's authority.
+ssl_ca_file = '{{ identity_certificate }}/root_ca.crt'
+ssl_min_protocol_version = 'TLSv1.2'
+ssl_ciphers = 'ECDHE+AESGCM:ECDHE+CHACHA20'
+password_encryption = 'scram-sha-256'

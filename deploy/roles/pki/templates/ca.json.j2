@@ -1,0 +1,54 @@
+{
+  "root": "{{ pki_etc }}/certs/root_ca.crt",
+  "crt": "{{ pki_etc }}/certs/issuer.crt",
+  "key": "{{ pki_secrets }}/issuer.key",
+  "address": "{{ pki_authority_listen }}",
+  "dnsNames": {{ [pki_authority_address, pki_authority] | to_json }},
+  "commonName": "{{ pki_authority }}",
+  "logger": {"format": "json"},
+  "db": {"type": "badgerv2", "dataSource": "{{ pki_state }}/db"},
+  "ssh": {"userKey": "{{ pki_ssh_user_key }}"},
+  "tls": {
+    "minVersion": 1.2,
+    "maxVersion": 1.3,
+    "renegotiation": false,
+    "cipherSuites": {{ pki_tls12_suites | to_json }}
+  },
+  "authority": {
+    "provisioners": [
+      {
+        "type": "JWK",
+        "name": "{{ pki_provisioner }}",
+        "key": {{ pki_provisioner_key.content | b64decode | from_json | to_json }},
+        "claims": {
+          "minTLSCertDuration": "5m",
+          "maxTLSCertDuration": "{{ pki_certificate_lifetime }}",
+          "defaultTLSCertDuration": "{{ pki_certificate_lifetime }}",
+          "disableRenewal": false,
+          "allowRenewalAfterExpiry": false,
+          "enableSSHCA": false
+        }
+      },
+      {
+        "type": "OIDC",
+        "name": "{{ pki_access.provisioner }}",
+        "clientID": "{{ pki_access.client }}",
+        "clientSecret": "",
+        "configurationEndpoint": "{{ pki_identity_url }}/realms/{{ pki_identity_realm }}/.well-known/openid-configuration",
+        "groups": {{ [pki_access.profile] | to_json }},
+        "claims": {
+          "enableSSHCA": true,
+          "minUserSSHCertDuration": "{{ pki_access.shortest }}",
+          "maxUserSSHCertDuration": "{{ pki_access.lifetime }}",
+          "defaultUserSSHCertDuration": "{{ pki_access.lifetime }}",
+          "disableRenewal": true,
+          "allowRenewalAfterExpiry": false
+        },
+        "options": {
+          "ssh": {"template": {{ pki_access.template | to_json }}},
+          "x509": {"template": {{ '{{ fail "administrators are given SSH certificates only" }}' | to_json }}}
+        }
+      }
+    ]
+  }
+}

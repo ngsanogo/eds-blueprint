@@ -1,0 +1,76 @@
+components:
+- id: compliance
+  label: Registre de conformité
+  phase: 0
+- id: hardening
+  label: Durcissement du système
+  phase: 1
+- id: network
+  label: Cloisonnement et filtrage réseau
+  phase: 1
+- id: pki
+  label: Autorité de certification interne et chiffrement des flux
+  phase: 1
+- id: secrets
+  label: Coffre à secrets et gestion des clés
+  phase: 1
+- id: storage-encryption
+  label: Chiffrement des volumes
+  phase: 1
+- id: identity
+  label: Identité et authentification forte
+  phase: 1
+- id: bastion
+  label: Bastion d'administration
+  phase: 1
+- id: logging
+  label: Journalisation centralisée
+  phase: 1
+- id: backup
+  label: Sauvegardes chiffrées
+  phase: 1
+- id: intake
+  label: Alimentation
+  phase: 2
+- id: pseudonymisation
+  label: Pseudonymisation
+  phase: 2
+- id: nominative
+  label: Zone nominative
+  phase: 2
+- id: warehouse
+  label: Entrepôt OMOP
+  phase: 2
+- id: opposition
+  label: Registre des oppositions
+  phase: 2
+- id: retention
+  label: Conservation et purge
+  phase: 2
+- id: workspaces
+  label: Espaces de travail
+  phase: 3
+- id: airlock
+  label: Sas d'export
+  phase: 4
+- id: indicators
+  label: Indicateurs agrégés
+  phase: 4
+- id: projects
+  label: Projets et comités
+  phase: 5
+- id: entitlements
+  label: Habilitations
+  phase: 5
+- id: transparency
+  label: Portail de transparence
+  phase: 5
+- id: rights
+  label: Droits des personnes et ré-identification
+  phase: 5
+- id: incidents
+  label: Incidents et violations
+  phase: 5
+- id: document-kit
+  label: Kit documentaire
+  phase: 6

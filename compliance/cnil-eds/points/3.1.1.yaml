@@ -1,0 +1,17 @@
+id: 3.1.1
+row: 2
+section: '3.1'
+title: Finalité de réutilisation
+criterion: L'entrepôt est mis en œuvre pour permettre la réutilisation des données.
+checklist_page: 3
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : les finalités de réutilisation des données sont décrites dans son
+  registre des activités de traitement.
+evidence:
+- kind: site-document
+  description: >-
+    Fiche du registre des activités de traitement décrivant les finalités de l'entrepôt

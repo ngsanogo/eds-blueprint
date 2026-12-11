@@ -1,0 +1,39 @@
+# The administrators' way into the servers (ADR 15). Each one the site
+# declares has an account of their own on every server, which only an SSH
+# certificate opens: one the platform's authority signed after they signed in
+# at the identity provider, or, in an emergency, one the offline authority
+# signed. They reach the servers through the bastion alone, and act as root
+# through sudo, which records what their terminal shows (role `traces`).
+
+# Who may administer the servers and how they get in, from the product and
+# the site's inventory (`eds administration access`).
+administration_definition: >-
+  {{ lookup('ansible.builtin.pipe', 'eds administration access --inventory ' ~ (inventory_dir | quote))
+     | from_json }}
+
+# The authority that signs administrators' certificates, and where it
+# publishes the public half of the key it signs them with (role `pki`).
+administration_authority: "{{ groups['services'] | first }}"
+administration_authority_key: /etc/step-ca/certs/ssh_user_ca.pub
+# The emergency authority's public key, beside the site's root (`eds pki emergency-key`).
+administration_emergency_key: "{{ pki_root_dir }}/ssh_emergency_ca.pub"
+
+# What every server trusts to sign an administrator's certificate.
+administration_trusted: /etc/ssh/eds-blueprint-administrators.pub
+# sshd keeps the first value it reads for a setting: this file is read first.
+administration_sshd: /etc/ssh/sshd_config.d/00-eds-blueprint.conf
+administration_sudoers: /etc/sudoers.d/eds-blueprint
+# The group Debian's own rules let act as root: declared administrators are not in it.
+administration_debian_group: sudo
+
+# Where sudo sends what it records: the store on the collector and, while it
+# cannot be reached, the one each host holds (role `traces`).
+administration_sessions: "{{ hostvars[groups['services'] | first].eds_blueprint_address }}:30344"
+administration_held: 127.0.0.1:30343
+administration_certificate: /etc/eds-blueprint/tls
+
+# The platform's hosts; the bastion lets an administrator hop to their SSH port.
+administration_platform: >-
+  {{ ['admin', 'services', 'intake', 'nominative', 'warehouse', 'workspaces', 'airlock']
+     | map('extract', groups) | flatten | unique | sort }}
+administration_bastion: "{{ inventory_hostname in groups['admin'] }}"

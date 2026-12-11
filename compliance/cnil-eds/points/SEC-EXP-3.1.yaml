@@ -1,0 +1,18 @@
+id: SEC-EXP-3.1
+row: 88
+section: 10.SEC-EXP
+title: Surveillance des exports
+criterion: Surveillance automatique ou manuelle du caractère anonyme des exports.
+checklist_page: 19
+allows_na: true
+type: technical
+component: airlock
+phase: 4
+response: >-
+  Chaque demande d'export déclenche le contrôle automatique d'anonymat avant toute validation.
+proofs:
+- id: every-export-checked
+  scope: product
+  claim: >-
+    Chaque demande d'export déclenche le contrôle automatique d'anonymat avant toute validation.
+  test: null

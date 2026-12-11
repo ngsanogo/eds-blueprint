@@ -1,0 +1,17 @@
+id: '9.1'
+row: 47
+section: '9'
+title: Campagne d'information générale
+criterion: >-
+  Information générale préalable (campagne publique) en complément de l'information individuelle.
+checklist_page: 13
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : une campagne d'information générale précède la mise en place de
+  l'entrepôt, en laissant un délai raisonnable pour s'opposer.
+evidence:
+- kind: site-document
+  description: Plan et preuves de la campagne d'information préalable

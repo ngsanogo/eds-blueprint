@@ -1,0 +1,9 @@
+# After a start of its host, the authority waits for the password of its key.
+
+- name: Give the authority the password of its key
+  ansible.builtin.import_tasks: password.yml
+
+- name: Run the authority
+  ansible.builtin.systemd_service:
+    name: step-ca.service
+    state: started

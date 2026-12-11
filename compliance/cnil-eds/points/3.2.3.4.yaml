@@ -1,0 +1,17 @@
+id: 3.2.3.4
+row: 8
+section: '3.2'
+title: Composition du comité scientifique et éthique
+criterion: >-
+  Composition minimale : éthique en santé, indépendant, soignants, chercheurs, représentant des usagers.
+checklist_page: 4
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : la composition du comité scientifique et éthique respecte le minimum
+  fixé par le référentiel.
+evidence:
+- kind: site-document
+  description: Composition du comité scientifique et éthique, avec la qualité de chaque membre

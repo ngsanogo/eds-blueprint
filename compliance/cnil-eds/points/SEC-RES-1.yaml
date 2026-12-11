@@ -1,0 +1,27 @@
+id: SEC-RES-1
+row: 53
+section: 10.SEC-RES
+title: Cloisonnement réseau de l'entrepôt
+criterion: Les flux réseau de l'entrepôt sont séparés du reste du SI.
+checklist_page: 14
+allows_na: false
+type: technical
+component: network
+phase: 1
+response: >-
+  Les serveurs de la plateforme sont placés dans des zones réseau dédiées ; chaque hôte applique un
+  pare-feu en refus par défaut, en entrée comme en sortie.
+proofs:
+- id: default-deny
+  scope: deployment
+  claim: >-
+    Chaque hôte applique une politique de refus par défaut en entrée, en sortie et en transit.
+  test: tests/deployment/test_filtering.py::test_every_host_denies_by_default
+- id: outside-flow-dropped
+  scope: deployment
+  claim: Un flux provenant d'une machine extérieure aux zones déclarées est rejeté.
+  test: tests/deployment/test_filtering.py::test_an_outside_machine_reaches_no_host
+evidence:
+- kind: config-export
+  description: Jeu de règles de filtrage de chaque hôte
+  export: host-rulesets

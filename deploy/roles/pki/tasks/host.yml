@@ -1,0 +1,131 @@
+# A host's certificate: asked for once with a single-use token, then renewed
+# by the host itself, which proves who it is with the certificate it holds.
+
+- name: Install the certificate tool
+  ansible.builtin.include_role:
+    name: software
+  vars:
+    software_name: step-cli
+
+- name: Create the directory of the host's certificate
+  ansible.builtin.file:
+    path: "{{ pki_tls }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"  # NOSONAR - holds the public root certificate every service checks its peers against
+
+- name: Install the root certificate
+  ansible.builtin.copy:
+    src: "{{ pki_root_dir }}/root_ca.crt"
+    dest: "{{ pki_tls }}/root_ca.crt"
+    owner: root
+    group: root
+    mode: "0644"  # NOSONAR - public, and every service on the host checks its peers against it
+
+- name: Wait for the authority to answer this host
+  ansible.builtin.command:
+    argv: [step, ca, health, "--ca-url={{ pki_authority_url }}", "--root={{ pki_tls }}/root_ca.crt"]
+  register: pki_health
+  retries: 30
+  delay: 1
+  until: pki_health.rc == 0
+  changed_when: false
+
+- name: Check the certificate the host holds, by name and by address
+  ansible.builtin.command:
+    argv:
+      - step
+      - certificate
+      - verify
+      - "{{ pki_tls }}/host.crt"
+      - --roots={{ pki_tls }}/root_ca.crt
+      - --host={{ item }}
+  loop: ["{{ inventory_hostname }}", "{{ eds_blueprint_address }}"]
+  register: pki_held
+  changed_when: false
+  failed_when: false
+
+- name: Enrol the host
+  when: pki_held.results | map(attribute='rc') | select | list | length > 0
+  block:
+    - name: Read the password of the key that signs enrolment tokens
+      ansible.builtin.include_role:
+        name: secrets
+        tasks_from: read
+      vars:
+        secrets_path: authority
+
+    # The certificate tool reads a password from a file, more than once.
+    - name: Draw a single-use enrolment token on the authority
+      vars:
+        pki_lent: "{{ pki_password | dirname }}/enrolment-{{ inventory_hostname }}"
+      block:
+        - name: Lend the authority's host that password, in memory
+          ansible.builtin.command:
+            argv: [install, --mode=0400, /dev/stdin, "{{ pki_lent }}"]
+            stdin: "{{ secrets_read.provisioner_password }}"
+            stdin_add_newline: false
+          delegate_to: "{{ pki_authority }}"
+          changed_when: true
+          no_log: true
+
+        - name: Sign the token
+          ansible.builtin.command:
+            argv:
+              - step
+              - ca
+              - token
+              - "{{ inventory_hostname }}"
+              - --san={{ inventory_hostname }}
+              - --san={{ eds_blueprint_address }}
+              - --provisioner={{ pki_provisioner }}
+              - --key={{ pki_secrets }}/provisioner.key.json
+              - --password-file={{ pki_lent }}
+              - --ca-url={{ pki_authority_url }}
+              - --root={{ pki_etc }}/certs/root_ca.crt
+          delegate_to: "{{ pki_authority }}"
+          register: pki_token
+          changed_when: true
+          no_log: true
+      always:
+        - name: Take that password back
+          ansible.builtin.file:
+            path: "{{ pki_lent }}"
+            state: absent
+          delegate_to: "{{ pki_authority }}"
+
+    - name: Exchange the token for the host's certificate
+      ansible.builtin.command:
+        argv:
+          - step
+          - ca
+          - certificate
+          - "{{ inventory_hostname }}"
+          - "{{ pki_tls }}/host.crt"
+          - "{{ pki_tls }}/host.key"
+          - --token={{ pki_token.stdout }}
+          - --kty=EC
+          - --curve=P-256
+          - --ca-url={{ pki_authority_url }}
+          - --root={{ pki_tls }}/root_ca.crt
+          - --force
+      changed_when: true
+      no_log: true
+
+- name: Install the renewal of the host's certificate
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+  loop: [eds-blueprint-certificate.service, eds-blueprint-certificate.timer]
+  register: pki_renewal
+
+- name: Check on a schedule whether the certificate is due, now and at boot
+  ansible.builtin.systemd_service:
+    name: eds-blueprint-certificate.timer
+    enabled: true
+    state: "{{ 'restarted' if pki_renewal is changed else 'started' }}"
+    daemon_reload: "{{ pki_renewal is changed }}"

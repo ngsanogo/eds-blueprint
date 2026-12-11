@@ -1,0 +1,78 @@
+# Written by the deployment; changes made here are lost.
+{% set tls %}
+{% for name, value in traces_tls.items() %}
+{{ name }}={{ value }}
+{% endfor %}
+{% endset %}
+{% set collects = inventory_hostname == traces_collector %}
+
+global(workDirectory="/var/spool/rsyslog")
+
+# This host's journal, from the day it joins the collection.
+module(
+  load="imjournal" StateFile="imjournal.state" FileCreateMode="0600"
+  IgnorePreviousMessages="on" Ratelimit.Interval="0"
+)
+{% if not collects %}
+
+# Sent to the collector, which acknowledges each line. What is not
+# acknowledged waits on disk; the collector is tried again within a minute,
+# for ever. The window is how many lines a host holds as not yet acknowledged,
+# and sends again when the collector restarts: the smallest that still carries
+# several hundred lines a second.
+module(load="omrelp" tls.tlslib="openssl")
+action(
+  type="omrelp" target="{{ traces_collector_address }}" port="{{ traces_port }}"
+  tls="on" tls.cacert="{{ traces_certificate }}/root_ca.crt"
+  tls.mycert="{{ traces_certificate }}/host.crt" tls.myprivkey="{{ traces_certificate }}/host.key"
+  tls.authmode="name" tls.permittedpeer=["{{ traces_collector }}"]
+  tls.tlscfgcmd="{{ tls | trim }}"
+  template="RSYSLOG_SyslogProtocol23Format" windowSize="32"
+  queue.type="LinkedList" queue.filename="traces" queue.saveOnShutdown="on"
+  queue.maxDiskSpace="1g"
+  action.resumeRetryCount="-1" action.resumeInterval="5" action.resumeIntervalMax="60"
+)
+{% else %}
+
+# The collector keeps one file per sending address and per day of reception,
+# in UTC. Its own journal goes there straight, under its own address.
+template(name="TraceLine" type="list" option.jsonf="on") {
+  property(outname="received" name="timegenerated" dateFormat="rfc3339" date.inUTC="on" format="jsonf")
+  property(outname="sender" name="$.sender" format="jsonf")
+  property(outname="time" name="timereported" dateFormat="rfc3339" format="jsonf")
+  property(outname="host" name="hostname" format="jsonf")
+  property(outname="program" name="programname" format="jsonf")
+  property(outname="pid" name="procid" format="jsonf")
+  property(outname="facility" name="syslogfacility-text" format="jsonf")
+  property(outname="severity" name="syslogseverity-text" format="jsonf")
+  property(outname="message" name="msg" format="jsonf")
+}
+template(name="TraceFile" type="list") {
+  constant(value="{{ traces_store }}/")
+  property(name="$.sender")
+  constant(value="/")
+  property(name="timegenerated" dateFormat="rfc3339" date.inUTC="on" position.from="1" position.to="10")
+  constant(value=".log")
+}
+ruleset(name="keep") {
+  action(type="omfile" dynaFile="TraceFile" template="TraceLine"
+    dirCreateMode="0700" fileCreateMode="0600")
+}
+set $.sender = "{{ traces_collector_address }}";
+call keep
+
+# It lets in the platform's other hosts only, by their certificates, and files
+# what they send under the address it came from.
+module(load="imrelp" tls.tlslib="openssl")
+ruleset(name="receive") {
+  set $.sender = $fromhost-ip;
+  call keep
+}
+input(
+  type="imrelp" address="{{ traces_collector_address }}" port="{{ traces_port }}" ruleset="receive"
+  tls="on" tls.cacert="{{ traces_certificate }}/root_ca.crt"
+  tls.mycert="{{ traces_certificate }}/host.crt" tls.myprivkey="{{ traces_certificate }}/host.key"
+  tls.authmode="name" tls.permittedpeer={{ traces_senders | to_json }}
+  tls.tlscfgcmd="{{ tls | trim }}"
+)
+{% endif %}

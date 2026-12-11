@@ -1,0 +1,25 @@
+id: SEC-PSE-1.1
+row: 65
+section: 10.SEC-PSE
+title: Pas de réemploi d'identifiant métier
+criterion: >-
+  Aucun numéro interne (ex. dossier patient) n'est réutilisé tel quel comme identifiant d'entrepôt.
+checklist_page: 15
+allows_na: false
+type: technical
+component: pseudonymisation
+phase: 2
+response: >-
+  Aucun identifiant du système source n'entre dans l'entrepôt : ni comme clé, ni dans les champs qui
+  conservent la valeur d'origine.
+proofs:
+- id: source-identifier-not-stored
+  scope: product
+  claim: >-
+    Aucun identifiant interne du système source (IPP, IEP, numéro de dossier) n'est écrit dans l'entrepôt.
+  test: null
+- id: pseudonym-unlinkable-without-secret
+  scope: product
+  claim: >-
+    Le pseudonyme n'a aucun lien calculable avec l'identifiant source sans la clé ou la table de correspondance.
+  test: null

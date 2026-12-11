@@ -1,0 +1,26 @@
+# The authority asks the identity provider, as it starts, how to check who
+# signed in there. Started before the provider served its realm (on a first
+# deployment, the provider does not exist yet), it signs no administrator's
+# certificate until it starts again: it is started again once the provider
+# answers.
+
+- name: Find the authority's current run
+  ansible.builtin.command:
+    argv: [systemctl, show, --property=InvocationID, --value, step-ca.service]
+  register: pki_run
+  changed_when: false
+
+- name: Read what the authority said as it started
+  ansible.builtin.command:
+    argv: [journalctl, --output=cat, --no-pager, "_SYSTEMD_INVOCATION_ID={{ pki_run.stdout }}"]
+  register: pki_started
+  changed_when: false
+  when: pki_run.stdout | length > 0
+
+- name: Start the authority again, now that the provider answers
+  ansible.builtin.systemd_service:
+    name: step-ca.service
+    state: restarted
+  when: >-
+    pki_run.stdout | length > 0
+    and 'failed to initialize OIDC provisioner' in pki_started.stdout

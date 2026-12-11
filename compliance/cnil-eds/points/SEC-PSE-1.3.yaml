@@ -1,0 +1,25 @@
+id: SEC-PSE-1.3
+row: 67
+section: 10.SEC-PSE
+title: Génération cryptographique du pseudonyme
+criterion: Pseudonyme dédié à un seul entrepôt, généré par hachage résistant ou CSPRNG.
+checklist_page: 15
+allows_na: false
+type: technical
+component: pseudonymisation
+phase: 2
+response: >-
+  Le pseudonyme est tiré d'un générateur aléatoire cryptographique et n'a de sens que dans un seul
+  entrepôt.
+proofs:
+- id: pseudonym-from-csprng
+  scope: product
+  claim: >-
+    Le pseudonyme est produit par un générateur aléatoire cryptographique, avec au moins 128 bits
+    d'aléa.
+  test: null
+- id: pseudonym-warehouse-specific
+  scope: product
+  claim: >-
+    Deux entrepôts distincts attribuent des pseudonymes différents à la même personne.
+  test: null

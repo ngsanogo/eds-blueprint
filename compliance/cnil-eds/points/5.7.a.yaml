@@ -1,0 +1,16 @@
+id: 5.7.a
+row: 19
+section: '5'
+title: Réévaluation de la pertinence
+criterion: La pertinence des données est réévaluée régulièrement par la gouvernance.
+checklist_page: 6
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : la gouvernance réévalue régulièrement la pertinence des données
+  de l'entrepôt.
+evidence:
+- kind: site-document
+  description: Compte rendu de la réévaluation périodique de la pertinence des données

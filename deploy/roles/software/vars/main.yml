@@ -1,0 +1,62 @@
+# Every piece of software a host receives that Debian does not package, pinned
+# by version and by checksum. Hosts have no access to the Internet: the machine
+# that deploys fetches each file once, checks it, and hands it over the
+# administration channel. Nothing else reaches a host from outside Debian.
+#
+# To raise a version: take the checksums from the publisher's signed release,
+# change them here, deploy on the lab and run its proofs.
+software_lock:
+  kopia:
+    version: 0.23.1
+    licence: Apache-2.0
+    source: https://github.com/kopia/kopia
+    files:
+      amd64:
+        url: https://github.com/kopia/kopia/releases/download/v0.23.1/kopia_0.23.1_linux_amd64.deb
+        sha256: 3998c96b2db3410880ec8f6723f3c127248915896c22e6b882b352693230253a
+      arm64:
+        url: https://github.com/kopia/kopia/releases/download/v0.23.1/kopia_0.23.1_linux_arm64.deb
+        sha256: 9503237e323062136273b2e8e133b5e459ab60d762be14c5df2e09276bc8bea3
+  keycloak:
+    version: 26.8.2
+    licence: Apache-2.0
+    source: https://github.com/keycloak/keycloak
+    # Its publisher makes no package, and one archive serves every architecture.
+    archive: /opt/keycloak
+    files:
+      all:
+        url: https://github.com/keycloak/keycloak/releases/download/26.8.2/keycloak-26.8.2.tar.gz
+        sha256: dd124787283918bc597628887168333465ee2a811a389e0003569e52be7e487f
+  openbao:
+    version: 2.7.3
+    licence: MPL-2.0
+    source: https://github.com/openbao/openbao
+    files:
+      amd64:
+        url: https://github.com/openbao/openbao/releases/download/v2.7.3/openbao_2.7.3_linux_amd64.deb
+        sha256: 0800c71469c1d7a5d5c9fb37ce0e441cad97d9fe122dab70391c8371e290b935
+      arm64:
+        url: https://github.com/openbao/openbao/releases/download/v2.7.3/openbao_2.7.3_linux_arm64.deb
+        sha256: 5b9f980245e083a6eaf88e7fce1e7d77a75bb1befd2b824e550fe6edd3e28d27
+  step-ca:
+    version: 0.30.2-1
+    licence: Apache-2.0
+    source: https://github.com/smallstep/certificates
+    files:
+      amd64:
+        url: https://github.com/smallstep/certificates/releases/download/v0.30.2/step-ca_0.30.2-1_amd64.deb
+        sha256: f8e43f0f2ba1e37121b75623993ea0bece5cc3a02b73eefc16e414d41c9fec71
+      arm64:
+        url: https://github.com/smallstep/certificates/releases/download/v0.30.2/step-ca_0.30.2-1_arm64.deb
+        sha256: 31faf820c64a8365081fd25d6e37b5b5ece0ae2f1e136ae41a639606e63cf8a7
+  step-cli:
+    version: 0.31.0-1
+    licence: Apache-2.0
+    source: https://github.com/smallstep/cli
+    files:
+      amd64:
+        url: https://github.com/smallstep/cli/releases/download/v0.31.0/step-cli_0.31.0-1_amd64.deb
+        sha256: dbea61cba1854e07625d8f064d83441c7f9232edd9440bc08a78614dcc8232fc
+      arm64:
+        url: https://github.com/smallstep/cli/releases/download/v0.31.0/step-cli_0.31.0-1_arm64.deb
+        sha256: 04e93161210667587e5f5c966a46ce09b15a7acca9c1b263fd0d639be72ba670

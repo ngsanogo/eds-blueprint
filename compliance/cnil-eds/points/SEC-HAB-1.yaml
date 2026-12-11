@@ -1,0 +1,34 @@
+id: SEC-HAB-1
+row: 73
+section: 10.SEC-HAB
+title: Profils d'habilitation
+criterion: Profils d'habilitation pour gérer les accès au besoin et de façon exclusive.
+checklist_page: 17
+allows_na: false
+type: technical
+component: identity
+phase: 1
+response: >-
+  Les accès reposent sur une liste fermée de profils d'habilitation ; un compte n'a d'autres droits
+  que ceux de ses profils. Les profils sont attribués sur la plateforme : l'annuaire de
+  l'établissement, d'où viennent les comptes des personnes, n'en donne aucun.
+proofs:
+- id: closed-profile-list
+  scope: product
+  claim: >-
+    Le modèle d'habilitation définit une liste fermée de profils, chacun avec un périmètre explicite.
+  test: tests/entitlements/test_profiles.py::test_the_profiles_are_a_closed_list_each_with_its_perimeter
+- id: profiles-not-from-the-directory
+  scope: deployment
+  claim: >-
+    Le fournisseur d'identité lit l'annuaire de l'établissement sans y écrire et n'en reprend que des
+    attributs : aucun groupe ni rôle, donc aucun profil, ne vient de l'annuaire.
+  test: tests/deployment/test_directory.py::test_the_realm_reads_the_directory_as_declared_and_hands_out_no_profile
+- id: no-access-without-profile
+  scope: deployment
+  claim: Un compte authentifié sans profil n'accède à aucune donnée.
+  test: null
+evidence:
+- kind: config-export
+  description: Liste des profils d'habilitation de la plateforme, avec le périmètre de chacun
+  export: entitlement-profiles

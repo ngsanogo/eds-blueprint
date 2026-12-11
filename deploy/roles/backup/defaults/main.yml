@@ -1,0 +1,82 @@
+# Each host's state, saved every night, encrypted on the host, to the site's
+# storage (ADR 16).
+
+# Set by the site's inventory, on the machine that deploys:
+#   backup_keys_dir          directory, on the administrators' side, of each
+#                            host's keys to its backups: the SSH key the storage
+#                            lets in (`<host>`) and the repository password
+#                            (`<host>.password`). The first deployment makes
+#                            them. Without them a lost host's backups cannot be
+#                            read: keep them apart, like the secrets store's shares.
+#   backup_handover_dir      where the deployment writes each host's public key
+#                            (`<host>.pub`), for the site to let it into its storage
+#   backup_storage_host_key  the storage's SSH host key, `<type> <base64>`
+# The storage's address and port are those of `backup-storage` in
+# `eds_blueprint_externals`.
+
+backup_storage_address: "{{ eds_blueprint_externals['backup-storage'].networks | first }}"
+backup_storage_port: "{{ eds_blueprint_externals['backup-storage'].port }}"
+# The account the storage gives this host, and the directory of its
+# repositories there, one per month.
+backup_storage_account: "{{ inventory_hostname }}"
+backup_storage_path: /repository
+
+# What the platform saves, by component and by the host that runs it. A source
+# is saved as it is; a dump is what its command prints, for what cannot be
+# copied while it runs, and is saved with its directory. Nothing else is: what
+# the deployment makes again is made again.
+backup_services: "{{ groups['services'] | first }}"
+backup_components:
+  # Saved stopped by the deployment, whenever what it holds changed: it comes
+  # back sealed, and opens with the administrators' shares.
+  - id: secrets
+    what: the secrets store
+    host: "{{ backup_services }}"
+    sources: [/var/backups/eds-blueprint/secrets]
+  # Sealed by their password, which the secrets store keeps. Not its database:
+  # certificates live short lives instead of being revoked (ADR 8).
+  - id: authority
+    what: the issuing authority's configuration and keys
+    host: "{{ backup_services }}"
+    sources: [/etc/step-ca, /var/lib/step-ca/secrets, /var/lib/step-ca/provisioner.pub.json]
+  - id: identity
+    what: the identity provider's people and settings
+    host: "{{ backup_services }}"
+    dumps:
+      - argv: [runuser, --user, postgres, --, pg_dump, --format=custom, keycloak]
+        into: /var/backups/eds-blueprint/identity/keycloak.dump
+  # Written to while they are saved: a file may grow, or change, after its copy.
+  - id: traces
+    what: the traces and the administrators' sessions
+    host: "{{ backup_services }}"
+    sources: [/var/log/eds-blueprint/traces, /var/log/eds-blueprint/sessions]
+    written_while_saved: true
+
+# What this host saves.
+backup_mine: "{{ backup_components | selectattr('host', 'equalto', inventory_hostname) | list }}"
+backup_dumps: "{{ backup_mine | map(attribute='dumps', default=[]) | flatten }}"
+backup_sources: >-
+  {{ (backup_mine | map(attribute='sources', default=[]) | flatten)
+     + (backup_dumps | map(attribute='into') | map('dirname') | unique) }}
+
+# The sources a rehearsal may find changed since they were saved.
+backup_written_while_saved: >-
+  {{ backup_mine | selectattr('written_while_saved', 'defined') | map(attribute='sources') | flatten }}
+
+# A share of the saved files read back every night, decrypted and checked.
+backup_verify_percent: 10
+# When each host saves (systemd calendar, UTC): the month a run belongs to is
+# counted in UTC too.
+backup_calendar: "*-*-* 01:30:00 UTC"
+
+backup_etc: /etc/eds-blueprint/backup
+# Where the tool reads them: `SETTINGS` in src/eds/backup/save.py.
+backup_settings: "{{ backup_etc }}/settings.json"
+backup_state: /var/lib/eds-blueprint/backup
+backup_cache: /var/cache/eds-blueprint/backup
+backup_tool: /usr/local/lib/eds-blueprint/backup.py
+# The tool, as the product ships it.
+backup_tool_source: "{{ playbook_dir }}/../src/eds/backup/save.py"
+# Where a rehearsal restores, apart from everything live: in a directory only
+# root writes in, so that no other account can make it first.
+backup_rehearsal: /var/lib/eds-blueprint-rehearsal

@@ -1,0 +1,22 @@
+id: SEC-REI-4
+row: 103
+section: 10.SEC-REI
+title: Équipe restreinte pour la ré-identification
+criterion: Habilitations SEC-REI réservées à une équipe restreinte formée spécifiquement.
+checklist_page: 22
+allows_na: false
+type: mixed
+component: rights
+phase: 5
+response: >-
+  Seuls les membres de l'équipe restreinte de ré-identification peuvent exécuter ces procédures. Leur
+  formation spécifique reste à établir par l'établissement.
+proofs:
+- id: reidentification-team-only
+  scope: deployment
+  claim: >-
+    Seuls les membres de l'équipe restreinte de ré-identification peuvent exécuter ces procédures.
+  test: null
+evidence:
+- kind: site-document
+  description: Attestations de formation des membres de l'équipe restreinte

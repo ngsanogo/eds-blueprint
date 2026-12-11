@@ -1,0 +1,32 @@
+id: SEC-REI-2
+row: 101
+section: 10.SEC-REI
+title: Ré-identification pour proposer une recherche
+criterion: >-
+  Procédure sécurisée documentée pour recontacter des patients à partir de critères médicaux.
+checklist_page: 22
+allows_na: true
+type: mixed
+component: rights
+phase: 5
+response: >-
+  Une procédure sélectionne des pseudonymes à partir de critères médicaux puis, par la seule table
+  de correspondance, les identités à recontacter ; chaque exécution est tracée avec son motif.
+proofs:
+- id: recontact-list
+  scope: product
+  claim: >-
+    À partir de critères médicaux, la procédure produit la liste des pseudonymes puis, par la seule
+    table de correspondance, les identités à recontacter.
+  test: null
+- id: recontact-output-minimal
+  scope: product
+  claim: >-
+    La liste produite ne contient que les données nécessaires au recontact et est tracée avec son
+    motif.
+  test: null
+evidence:
+- kind: site-document
+  description: Justification documentée de la nécessité du recontact
+- kind: generated-report
+  description: Trace de chaque exécution de la procédure de recontact

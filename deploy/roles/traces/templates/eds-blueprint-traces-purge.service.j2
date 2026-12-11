@@ -1,0 +1,6 @@
+[Unit]
+Description=Drop the traces and sessions older than the retention
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 {{ traces_tool }}{% for store in traces_stores %} --store {{ store }}{% endfor %} --days {{ traces_retention_days }} --copies {{ traces_copies_days }}

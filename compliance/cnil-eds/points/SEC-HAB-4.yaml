@@ -1,0 +1,51 @@
+id: SEC-HAB-4
+row: 76
+section: 10.SEC-HAB
+title: Accès privilégiés restreints
+criterion: Droits d'administration réservés à une équipe restreinte, limités au nécessaire.
+checklist_page: 17
+allows_na: false
+type: technical
+component: bastion
+phase: 1
+response: >-
+  Les droits d'administration des serveurs sont réservés aux administrateurs que le site déclare :
+  un compte à leur nom sur chaque serveur, ouvert par un certificat seulement, par le bastion
+  seulement. Eux seuls peuvent agir en root ; aucune autre règle sudo ne subsiste, pas même pour le
+  compte avec lequel les serveurs ont été installés. La liste des commandes n'est pas restreinte : un
+  administrateur de serveurs a besoin de toutes. Ce qui borne ce droit est le petit nombre de
+  personnes déclarées, la durée de leur certificat et l'enregistrement de chaque session (SEC-JOU-2).
+proofs:
+- id: admin-group-restricted
+  scope: deployment
+  claim: >-
+    Sur chaque serveur, seuls les administrateurs déclarés peuvent agir en root ; le groupe
+    d'administration ne compte qu'eux, et leurs comptes ne s'ouvrent pas par un mot de passe.
+  test: tests/deployment/test_administration.py::test_only_declared_administrators_may_act_as_root
+- id: no-admin-access-outside-bastion
+  scope: deployment
+  claim: >-
+    Chaque serveur ne laisse entrer que ce qui vient du bastion, et le bastion que ce qui vient d'un
+    poste d'administration ; aucun serveur ne laisse rien transiter par une session.
+  test: tests/deployment/test_administration.py::test_every_server_has_the_same_door
+- id: directory-people-not-administrators
+  scope: deployment
+  claim: >-
+    Une personne de l'annuaire de l'établissement, même authentifiée, n'obtient pas de certificat
+    d'administration : les administrateurs sont des comptes de la plateforme.
+  test: tests/deployment/test_directory.py::test_a_person_of_the_directory_gets_no_administrators_certificate
+- id: privilege-bounded-in-time
+  scope: product
+  claim: >-
+    Un droit d'administration ne dure que le temps du certificat : une journée de travail au plus,
+    sans renouvellement.
+  test: tests/administration/test_administrators.py::test_a_certificate_lives_a_working_day_at_most
+- id: privilege-withdrawn-with-the-declaration
+  scope: product
+  claim: >-
+    Une personne que le site ne déclare plus perd son compte sur les serveurs ; dès qu'un
+    administrateur déclaré déploie, nul autre ne garde le droit d'agir en root.
+  test: tests/administration/test_role.py::test_once_an_administrator_deploys_nobody_else_may_act_as_root
+evidence:
+- kind: generated-report
+  description: Liste des comptes à privilèges

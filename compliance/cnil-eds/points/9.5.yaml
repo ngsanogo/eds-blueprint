@@ -1,0 +1,17 @@
+id: '9.5'
+row: 50
+section: '9'
+title: Personne habilitée pour l'exercice des droits
+criterion: >-
+  Une personne formée et habilitée (ex. DPO) assure l'exercice des droits ; coordonnées publiées.
+checklist_page: 13
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : une personne formée et habilitée traite les demandes d'exercice
+  de droits, et ses coordonnées sont communiquées.
+evidence:
+- kind: site-document
+  description: Désignation et coordonnées de la personne chargée de l'exercice des droits

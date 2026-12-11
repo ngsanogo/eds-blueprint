@@ -1,0 +1,24 @@
+id: SEC-LOG-6.2
+row: 62
+section: 10.SEC-LOG
+title: Accès restreint à la clé génétique / localisation
+criterion: >-
+  Clé de déchiffrement mobilisable seulement par les profils d'alimentation et d'export vers espace
+  de travail.
+checklist_page: 15
+allows_na: true
+type: technical
+component: intake
+phase: 2
+response: >-
+  Sans objet dans cette version : les données génétiques et de localisation sont refusées à l'alimentation.
+na_by_design: >-
+  Cette version d'EDS Blueprint n'intègre ni données génétiques ni données de suivi de localisation : le
+  format de dépôt ne comporte aucun champ de cette nature et rejette tout champ non déclaré.
+proofs:
+- id: no-genetic-or-location-field
+  scope: product
+  claim: >-
+    Le dictionnaire de données ne contient aucun champ génétique ni de suivi de localisation, et un
+    dépôt qui en contient est rejeté.
+  test: null

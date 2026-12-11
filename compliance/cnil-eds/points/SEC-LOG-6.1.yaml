@@ -1,0 +1,22 @@
+id: SEC-LOG-6.1
+row: 61
+section: 10.SEC-LOG
+title: Chiffrement dédié génétique / localisation
+criterion: Génétique et localisation chiffrées avec une clé spécifique distincte.
+checklist_page: 15
+allows_na: true
+type: technical
+component: intake
+phase: 2
+response: >-
+  Sans objet dans cette version : les données génétiques et de localisation sont refusées à l'alimentation.
+na_by_design: >-
+  Cette version d'EDS Blueprint n'intègre ni données génétiques ni données de suivi de localisation : le
+  format de dépôt ne comporte aucun champ de cette nature et rejette tout champ non déclaré.
+proofs:
+- id: no-genetic-or-location-field
+  scope: product
+  claim: >-
+    Le dictionnaire de données ne contient aucun champ génétique ni de suivi de localisation, et un
+    dépôt qui en contient est rejeté.
+  test: null

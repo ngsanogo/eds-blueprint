@@ -1,0 +1,27 @@
+id: '6.4'
+row: 25
+section: '6'
+title: Destinataires hors recherche
+criterion: >-
+  Hors recherche, seuls des personnels internes habilités reçoivent des données pseudonymisées nécessaires
+  à leur mission.
+checklist_page: 7
+allows_na: false
+type: mixed
+component: entitlements
+phase: 5
+response: >-
+  Les personnels internes hors recherche reçoivent un profil limité aux données pseudonymisées ou
+  agrégées nécessaires à leur mission.
+proofs:
+- id: internal-profile-scope
+  scope: product
+  claim: >-
+    Un profil interne hors recherche n'ouvre aucun accès à la zone nominative ni à l'espace de travail
+    d'un projet.
+  test: tests/entitlements/test_profiles.py::test_a_profile_outside_research_opens_neither_identities_nor_a_project_space
+evidence:
+- kind: generated-report
+  description: Registre des habilitations par profil
+- kind: site-attestation
+  description: Validation hiérarchique des habilitations internes

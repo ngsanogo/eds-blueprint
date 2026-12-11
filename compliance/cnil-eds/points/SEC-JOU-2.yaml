@@ -1,0 +1,64 @@
+id: SEC-JOU-2
+row: 97
+section: 10.SEC-JOU
+title: Bastion d'administration
+criterion: >-
+  Accès admins via système dédié (auth forte + traçabilité détaillée, ex. bastion).
+checklist_page: 21
+allows_na: false
+type: technical
+component: bastion
+phase: 1
+response: >-
+  Les administrateurs n'atteignent les serveurs que par le bastion, avec un certificat SSH que
+  l'autorité de la plateforme ne délivre qu'après une connexion à deux facteurs auprès du
+  fournisseur d'identité : au nom de la personne, pour huit heures, sans renouvellement. Le bastion
+  ne laisse entrer que depuis un poste d'administration, les serveurs que depuis le bastion. Chaque
+  connexion est tracée sous le nom de la personne ; ce qu'elle fait en root est enregistré tel que
+  son terminal l'affiche, dans un magasin de sessions sur le collecteur. Si l'autorité ne peut plus
+  signer, un certificat d'urgence, signé hors ligne, ouvre la porte et se nomme comme tel.
+proofs:
+- id: no-admin-access-outside-bastion
+  scope: deployment
+  claim: >-
+    Chaque serveur ne laisse entrer que ce qui vient du bastion, et le bastion que ce qui vient d'un
+    poste d'administration ; aucun serveur ne laisse rien transiter par une session.
+  test: tests/deployment/test_administration.py::test_every_server_has_the_same_door
+- id: bastion-leads-to-ssh-only
+  scope: deployment
+  claim: >-
+    Le bastion ne mène qu'au port SSH des serveurs : vers un autre port, ou vers une adresse hors de
+    la plateforme, il refuse.
+  test: tests/deployment/test_administration.py::test_the_bastion_leads_to_the_servers_ssh_and_nowhere_else
+- id: bastion-strong-authentication
+  scope: deployment
+  claim: >-
+    Seul un certificat que l'autorité de la plateforme a signé au nom de la personne ouvre le bastion
+    et les serveurs : ni la clé seule, ni un certificat d'une autre autorité, ni un mot de passe, ni
+    le compte root. L'autorité ne le signe qu'après une connexion à deux facteurs (SEC-AUT-1.1).
+  test: tests/deployment/test_administration.py::test_only_a_certificate_the_platform_signed_for_the_person_opens_the_servers
+- id: certificate-from-the-provider
+  scope: product
+  claim: >-
+    L'autorité ne signe de certificat d'administrateur que sur un jeton du fournisseur d'identité
+    portant le profil administrateur, au nom de la personne et à elle seule.
+  test: tests/administration/test_role.py::test_the_authority_signs_ssh_certificates_for_the_administrator_profile_only
+- id: sessions-recorded
+  scope: deployment
+  claim: >-
+    Ce qu'un administrateur fait en root sur chaque serveur est enregistré tel que son terminal
+    l'affiche, sous son nom, dans le magasin de sessions du collecteur ; chaque serveur garde ses
+    sessions tant que ce magasin est hors d'atteinte, et sudo refuse ce qu'il ne peut enregistrer.
+  test: tests/deployment/test_administration.py::test_every_session_as_root_is_recorded_in_the_store_of_sessions
+- id: logins-traced
+  scope: deployment
+  claim: >-
+    L'entrepôt de traces montre, pour chaque serveur, le certificat de chaque connexion (la personne
+    et son numéro de série) et la commande que sudo a lancée pour elle.
+  test: tests/deployment/test_administration.py::test_the_trace_store_names_who_came_in_and_what_they_ran_as_root
+- id: emergency-access-traced
+  scope: deployment
+  claim: >-
+    Un certificat d'urgence, signé hors ligne, ouvre le bastion ; son identifiant dit que c'en est un,
+    et la ligne du bastion qui le nomme est dans l'entrepôt de traces.
+  test: tests/deployment/test_administration.py::test_an_emergency_certificate_opens_the_bastion_and_says_so

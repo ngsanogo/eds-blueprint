@@ -1,0 +1,225 @@
+# The identity provider, on the host that runs the platform's common services.
+
+- name: Check what the role is given
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname == identity_host
+      - identity_name in [inventory_hostname, eds_blueprint_address]
+    fail_msg: >-
+      The identity provider runs on {{ identity_host }}, under a name its certificate
+      carries: {{ identity_host }} or its address.
+
+- name: Check that the site hands over what the provider needs to trust its directory
+  ansible.builtin.assert:
+    that: identity_directory_root is defined
+    fail_msg: >-
+      The inventory must set `identity_directory_root`: a PEM file of the
+      deploying machine holding the root of the authority that signed the
+      certificate of the establishment's directory.
+    quiet: true
+
+- name: Install the Java machine the provider runs on, and its database server
+  ansible.builtin.apt:
+    name: [openjdk-21-jre-headless, postgresql]
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the provider's account
+  ansible.builtin.user:
+    name: "{{ identity_account }}"
+    system: true
+    home: "{{ identity_state }}"
+    create_home: false
+    shell: /usr/sbin/nologin
+    password: "!"
+
+- name: Install the provider
+  ansible.builtin.include_role:
+    name: software
+  vars:
+    software_name: keycloak
+
+- name: Create the provider's directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group | default(item.owner) }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ identity_etc }}", owner: root, group: "{{ identity_account }}", mode: "0750" }
+    - { path: "{{ identity_tls }}", owner: "{{ identity_account }}", mode: "0700" }
+    - { path: "{{ identity_state }}", owner: "{{ identity_account }}", mode: "0700" }
+    - { path: "{{ identity_passwords_dir }}", owner: "{{ identity_account }}", mode: "0700" }
+    - { path: "{{ identity_database_tls }}", owner: postgres, mode: "0700" }
+    - { path: /usr/local/lib/eds-blueprint, owner: root, mode: "0700" }
+  loop_control:
+    label: "{{ item.path }}"
+
+# The only place the provider writes, which its unit lets it write.
+- name: Keep what the provider writes out of its software
+  ansible.builtin.file:
+    src: "{{ identity_state }}"
+    dest: "{{ identity_home }}/data"
+    state: link
+
+- name: Install the root the directory's certificate is checked against
+  ansible.builtin.copy:
+    src: "{{ identity_directory_root }}"
+    dest: "{{ identity_directory_trusted }}"
+    owner: root
+    group: "{{ identity_account }}"
+    mode: "0640"
+  register: identity_trusted
+
+- name: Give the provider the password it reads the directory with
+  ansible.builtin.import_tasks: vault.yml
+
+- name: Install the list of commonly used passwords the provider refuses
+  ansible.builtin.copy:
+    src: "{{ identity_passwords_source }}"
+    dest: "{{ identity_passwords_dir }}/{{ identity_passwords_file }}"
+    owner: "{{ identity_account }}"
+    group: "{{ identity_account }}"
+    mode: "0600"
+
+- name: Install the renewal of administration passwords
+  ansible.builtin.copy:
+    src: "{{ identity_renew_source }}"
+    dest: "{{ identity_renew_tool }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Install what hands the host's certificate to the provider and its database
+  ansible.builtin.template:
+    src: eds-blueprint-identity-certificate.j2
+    dest: /usr/local/sbin/eds-blueprint-identity-certificate
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Create the directory of what follows a renewed certificate
+  ansible.builtin.file:
+    path: /etc/systemd/system/eds-blueprint-certificate.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"  # NOSONAR - holds units, which systemd shows to anyone
+
+- name: Hand the certificate over again after each renewal
+  ansible.builtin.copy:
+    content: |
+      [Service]
+      ExecStartPost=/usr/local/sbin/eds-blueprint-identity-certificate
+    dest: /etc/systemd/system/eds-blueprint-certificate.service.d/identity.conf
+    owner: root
+    group: root
+    mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+  register: identity_renewal
+
+- name: Hand over the certificate the host holds now
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/eds-blueprint-identity-certificate]
+  changed_when: false
+
+- name: Set up the provider's database
+  ansible.builtin.import_tasks: database.yml
+
+- name: Write the provider's configuration
+  ansible.builtin.template:
+    src: keycloak.conf.j2
+    dest: "{{ identity_etc }}/keycloak.conf"
+    owner: root
+    group: "{{ identity_account }}"
+    mode: "0640"
+  register: identity_configuration
+
+# The provider is built for its configuration. The mark of what it was built
+# for is in its software: a new version, unpacked in its place, is built again.
+- name: Read what the provider was built for
+  ansible.builtin.command:
+    argv: [cat, "{{ identity_home }}/.built"]
+  register: identity_built
+  changed_when: false
+  failed_when: false
+
+- name: Build the provider for its configuration
+  ansible.builtin.command:
+    argv:
+      - "{{ identity_home }}/bin/kc.sh"
+      - --config-file={{ identity_etc }}/keycloak.conf
+      - build
+  when: identity_built.stdout != identity_configuration.checksum
+  register: identity_build
+  changed_when: true
+
+- name: Mark what the provider is built for
+  ansible.builtin.copy:
+    content: "{{ identity_configuration.checksum }}"
+    dest: "{{ identity_home }}/.built"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Install what tells the provider's service it is ready
+  ansible.builtin.template:
+    src: eds-blueprint-identity-ready.j2
+    dest: /usr/local/sbin/eds-blueprint-identity-ready
+    owner: root
+    group: "{{ identity_account }}"
+    mode: "0750"
+
+- name: Write the provider's service
+  ansible.builtin.template:
+    src: keycloak.service.j2
+    dest: /etc/systemd/system/keycloak.service
+    owner: root
+    group: root
+    mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+  register: identity_unit
+
+- name: Run the provider, now and after a boot
+  ansible.builtin.systemd_service:
+    name: keycloak.service
+    enabled: true
+    daemon_reload: "{{ identity_unit is changed or identity_renewal is changed }}"
+    state: >-
+      {{ 'restarted' if identity_unit is changed or identity_build is changed or identity_trusted is changed
+         else 'started' }}
+
+- name: Give deployment its way in, and the provider its realm
+  ansible.builtin.import_tasks: realm.yml
+
+- name: Have the realm read people from the establishment's directory
+  ansible.builtin.import_tasks: directory.yml
+
+- name: Let the declared administrators sign in, and nobody else hold their profile
+  ansible.builtin.import_tasks: administrators.yml
+
+- name: Install what renews administration passwords on the schedule
+  ansible.builtin.template:
+    src: eds-blueprint-identity-renew.j2
+    dest: /usr/local/sbin/eds-blueprint-identity-renew
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install the daily renewal of administration passwords
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+  loop: [eds-blueprint-identity-renew.service, eds-blueprint-identity-renew.timer]
+  register: identity_renew_units
+
+- name: Renew administration passwords every day, from now on and after a boot
+  ansible.builtin.systemd_service:
+    name: eds-blueprint-identity-renew.timer
+    enabled: true
+    state: "{{ 'restarted' if identity_renew_units is changed else 'started' }}"
+    daemon_reload: "{{ identity_renew_units is changed }}"

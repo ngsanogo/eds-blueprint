@@ -1,0 +1,216 @@
+# The people who administer the servers, as the provider knows them: those the
+# site declares (`eds_blueprint_administrators`), and nobody else, hold the
+# administrator profile. Each one deployment makes is given a temporary
+# password, written on the deploying machine to be handed over; their first
+# sign-in changes it and adds their second factor. The client they get their
+# SSH certificates through is kept as the product defines it.
+
+- name: Read who may administer the servers
+  ansible.builtin.set_fact:
+    identity_access: >-
+      {{ lookup('ansible.builtin.pipe', 'eds administration access --inventory ' ~ (inventory_dir | quote))
+         | from_json }}
+
+- name: Ask for a token with the deployment key
+  ansible.builtin.include_tasks: token.yml
+
+- name: Look for the client administrators get their SSH certificates through
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/clients?clientId={{ identity_realm.administrators_client.clientId }}"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+  register: identity_ssh_client
+  no_log: true
+
+- name: Compare it with what the product defines
+  ansible.builtin.command:
+    argv: [eds, identity, client-drift]
+    stdin: "{{ identity_ssh_client.json[0] | to_json }}"
+  delegate_to: localhost
+  become: false
+  register: identity_ssh_drift
+  changed_when: false
+  when: identity_ssh_client.json | length > 0
+
+- name: Remove that client, which differs from its definition
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/clients/{{ identity_ssh_client.json[0].id }}"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+    status_code: 204
+  when: identity_ssh_client.json | length > 0 and identity_ssh_drift.stdout | from_json | length > 0
+  changed_when: true
+  no_log: true
+
+- name: Make the client from its definition
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/clients"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+    body_format: json
+    body: "{{ identity_realm.administrators_client }}"
+    status_code: 201
+  when: identity_ssh_client.json | length == 0 or identity_ssh_drift.stdout | from_json | length > 0
+  changed_when: true
+  no_log: true
+
+- name: Find the administrator profile's group
+  ansible.builtin.uri:
+    url: >-
+      {{ identity_admin }}/{{ identity_realm.name }}/groups?search={{ identity_access.profile
+      }}&exact=true&briefRepresentation=true
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+  register: identity_profile_groups
+  no_log: true
+
+- name: Look for each declared administrator
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/users?username={{ item.name | urlencode }}&exact=true"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+  loop: "{{ identity_access.administrators }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: identity_declared
+  no_log: true
+
+# Looking an administrator up asks the directory too, which may know a person
+# of that name. Administrators are the platform's own accounts: they sign in
+# when the directory does not answer, and nobody the directory makes is one.
+- name: Check that no declared administrator is a person of the directory
+  ansible.builtin.assert:
+    that: identity_from_directory | length == 0
+    fail_msg: >-
+      {{ identity_from_directory | join(', ') }}: the establishment's directory
+      knows a person of that name. An administrator is an account of the
+      platform: declare them under a name the directory does not hold.
+    quiet: true
+  vars:
+    identity_from_directory: >-
+      {{ identity_declared.results | rejectattr('json', 'equalto', [])
+         | selectattr('json.0.federationLink', 'defined') | map(attribute='item.name') | list }}
+
+- name: Make the declared administrators the provider does not know yet
+  vars:
+    identity_missing: >-
+      {{ identity_declared.results | selectattr('json', 'equalto', []) | map(attribute='item') | list }}
+  when: identity_missing | length > 0
+  block:
+    - name: Check that the site says where their temporary passwords are written
+      ansible.builtin.assert:
+        that: identity_handover_dir is defined
+        fail_msg: >-
+          The inventory must set `identity_handover_dir`: a directory of the
+          deploying machine, kept to the people who deploy, where the temporary
+          password of each administrator made is written, to be handed over.
+        quiet: true
+
+    - name: Create the directory of temporary passwords, kept to the deploying account
+      ansible.builtin.file:
+        path: "{{ identity_handover_dir }}"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+      become: false
+
+    # Written in a file kept to the deploying account: never shown, logged or recorded.
+    - name: Draw a temporary password for each, to be handed over
+      ansible.builtin.command:
+        argv:
+          - eds
+          - identity
+          - temporary-password
+          - --out
+          - "{{ identity_handover_dir }}/{{ item.name }}.password"
+      delegate_to: localhost
+      become: false
+      loop: "{{ identity_missing }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: true
+
+    - name: Make the account, which holds the administrator profile
+      ansible.builtin.uri:
+        url: "{{ identity_admin }}/{{ identity_realm.name }}/users"
+        ca_path: "{{ identity_certificate }}/root_ca.crt"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ identity_token.json.access_token }}"
+        body_format: json
+        body:
+          username: "{{ item.name }}"
+          firstName: "{{ item.given_name }}"
+          lastName: "{{ item.family_name }}"
+          email: "{{ item.email }}"
+          emailVerified: true
+          enabled: true
+          groups: ["/{{ identity_access.profile }}"]
+          requiredActions: [UPDATE_PASSWORD, CONFIGURE_TOTP]
+          credentials:
+            - type: password
+              value: "{{ lookup('ansible.builtin.file', identity_handover_dir ~ '/' ~ item.name ~ '.password') }}"
+              temporary: true
+        status_code: 201
+      loop: "{{ identity_missing }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: true
+      no_log: true
+
+- name: List who holds the administrator profile
+  ansible.builtin.uri:
+    url: >-
+      {{ identity_admin }}/{{ identity_realm.name }}/groups/{{ identity_profile_groups.json[0].id
+      }}/members?max=1000&briefRepresentation=true
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+  register: identity_profile_members
+  no_log: true
+
+- name: Take the administrator profile from anyone the site does not declare
+  ansible.builtin.uri:
+    url: >-
+      {{ identity_admin }}/{{ identity_realm.name }}/users/{{ item.id
+      }}/groups/{{ identity_profile_groups.json[0].id }}
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+    status_code: 204
+  loop: >-
+    {{ identity_profile_members.json
+       | rejectattr('username', 'in', identity_access.administrators | map(attribute='name'))
+       | list }}
+  loop_control:
+    label: "{{ item.username }}"
+  changed_when: true
+  no_log: true
+
+- name: Give it to each declared administrator who lacks it
+  ansible.builtin.uri:
+    url: >-
+      {{ identity_admin }}/{{ identity_realm.name }}/users/{{ item.json[0].id
+      }}/groups/{{ identity_profile_groups.json[0].id }}
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+    status_code: 204
+  loop: >-
+    {{ identity_declared.results
+       | rejectattr('json', 'equalto', [])
+       | rejectattr('item.name', 'in', identity_profile_members.json | map(attribute='username'))
+       | list }}
+  loop_control:
+    label: "{{ item.item.name }}"
+  changed_when: true
+  no_log: true

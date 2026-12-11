@@ -1,0 +1,114 @@
+# Gives the provider the password it reads the establishment's directory with
+# (ADR 17). The password is the site's: it is filed in the secrets store from
+# the file the site hands over, as a new version whenever that file holds
+# another one, and the provider reads it from its vault, in memory, never on a
+# disk of the host. After a start of the host, the vault is empty until the
+# store is opened (`unlock.yml`): people of the directory cannot sign in until
+# then; the platform's own accounts can.
+
+- name: Read how the provider reads the site's directory
+  ansible.builtin.set_fact:
+    identity_directory: >-
+      {{ lookup('ansible.builtin.pipe', 'eds identity directory --inventory ' ~ (inventory_dir | quote))
+         | from_json }}
+  when: identity_directory is not defined
+
+- name: Read the directory's password from the secrets store
+  ansible.builtin.include_role:
+    name: secrets
+    tasks_from: read
+  vars:
+    secrets_path: "{{ identity_directory_filed_as }}"
+
+- name: Look for the password the site hands over
+  ansible.builtin.stat:
+    path: "{{ identity_directory_password_file }}"
+  delegate_to: localhost
+  become: false
+  register: identity_handed
+  when: identity_directory_password_file is defined
+
+- name: File in the store the password the site hands over, when the store holds another
+  vars:
+    # What ends the file's line is not part of the password.
+    identity_given: "{{ lookup('ansible.builtin.file', identity_directory_password_file) }}"
+  when:
+    - identity_handed.stat.exists | default(false)
+    - secrets_read.password | default('') != identity_given
+  block:
+    - name: Check that the site's file holds a password on one line
+      ansible.builtin.assert:
+        that:
+          - identity_given | length > 0
+          - identity_given is not search('[\r\n]')
+        fail_msg: >-
+          `{{ identity_directory_password_file }}` must hold the password of the
+          account the platform reads the directory as, on one line and nothing else.
+        quiet: true
+      no_log: true
+
+    - name: File it as the store's newest version
+      ansible.builtin.include_role:
+        name: secrets
+        tasks_from: replace
+      vars:
+        secrets_path: "{{ identity_directory_filed_as }}"
+        secrets_data:
+          password: "{{ identity_given }}"
+      no_log: true
+
+    - name: Read it back
+      ansible.builtin.include_role:
+        name: secrets
+        tasks_from: read
+      vars:
+        secrets_path: "{{ identity_directory_filed_as }}"
+
+- name: Check that the store holds the directory's password
+  ansible.builtin.assert:
+    that: secrets_read.password is defined
+    fail_msg: >-
+      The secrets store holds no password for the account the platform reads
+      the establishment's directory as. Name the file the site hands it over in
+      with `identity_directory_password_file`.
+    quiet: true
+
+- name: Create, at each start of the host, the vault in memory
+  ansible.builtin.copy:
+    content: "d {{ identity_vault }} 0700 {{ identity_account }} {{ identity_account }} -\n"
+    dest: /etc/tmpfiles.d/keycloak.conf
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Create the vault now
+  ansible.builtin.file:
+    path: "{{ identity_vault }}"
+    state: directory
+    owner: "{{ identity_account }}"
+    group: "{{ identity_account }}"
+    mode: "0700"
+
+- name: Look at the password the provider was given
+  ansible.builtin.stat:
+    path: "{{ identity_vault }}/{{ identity_directory.vault_file }}"
+    checksum_algorithm: sha256
+  register: identity_vaulted
+
+# The provider reads the file at each use: a new password needs no restart.
+- name: Give the provider the password
+  ansible.builtin.command:
+    argv:
+      - install
+      - --mode=0400
+      - --owner={{ identity_account }}
+      - --group={{ identity_account }}
+      - /dev/stdin
+      - "{{ identity_vault }}/{{ identity_directory.vault_file }}"
+    stdin: "{{ secrets_read.password }}"
+    stdin_add_newline: false
+  when: >-
+    not identity_vaulted.stat.exists
+    or identity_vaulted.stat.checksum != secrets_read.password | hash('sha256')
+  changed_when: true
+  no_log: true

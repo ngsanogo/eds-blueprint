@@ -1,0 +1,25 @@
+#!/bin/sh
+# Gives the identity provider and its database their own copies of the host's
+# certificate: run by the deployment, and after each renewal. A copy takes the
+# place of the one before it in one step, so that neither reads half a file.
+set -eu
+
+held={{ identity_certificate }}
+
+give() {  # owner, mode, source, destination
+    install --owner="$1" --group="$1" --mode="$2" "$3" "$4.new"
+    mv --force "$4.new" "$4"
+}
+
+give {{ identity_account }} 0444 "$held/host.crt" {{ identity_tls }}/host.crt
+give {{ identity_account }} 0400 "$held/host.key" {{ identity_tls }}/host.key
+# The database driver reads its key in this form only.
+openssl pkcs8 -topk8 -nocrypt -in "$held/host.key" -outform DER -out {{ identity_tls }}/host.pk8.new
+chown {{ identity_account }}:{{ identity_account }} {{ identity_tls }}/host.pk8.new
+chmod 0400 {{ identity_tls }}/host.pk8.new
+mv --force {{ identity_tls }}/host.pk8.new {{ identity_tls }}/host.pk8
+
+give postgres 0444 "$held/host.crt" {{ identity_database_tls }}/host.crt
+give postgres 0400 "$held/host.key" {{ identity_database_tls }}/host.key
+# The provider reads its copies again by itself; a running database is told to.
+systemctl try-reload-or-restart 'postgresql@*.service'

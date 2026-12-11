@@ -1,0 +1,21 @@
+id: SEC-EXP-3.2
+row: 89
+section: 10.SEC-EXP
+title: Quarantaine des exports non conformes
+criterion: >-
+  Export auto non conforme : alerte, quarantaine, vérification manuelle par personne formée et habilitée.
+checklist_page: 19
+allows_na: true
+type: technical
+component: airlock
+phase: 4
+response: >-
+  Un export non conforme est mis en quarantaine et signalé ; seul un vérificateur habilité peut le
+  libérer après contrôle manuel.
+proofs:
+- id: failed-export-quarantined
+  scope: product
+  claim: >-
+    Un export non conforme est mis en quarantaine, déclenche une alerte et ne peut être libéré que
+    par un vérificateur habilité.
+  test: null

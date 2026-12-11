@@ -1,0 +1,36 @@
+id: '9.2'
+row: 48
+section: '9'
+title: Droits RGPD exercables
+criterion: >-
+  Accès, rectification, effacement, limitation et opposition sont exercables dans les conditions du
+  RGPD.
+checklist_page: 13
+allows_na: false
+type: mixed
+component: rights
+phase: 5
+response: >-
+  Chaque demande d'exercice de droit est enregistrée ; la plateforme retrouve les données de la personne
+  et exécute l'extraction, la rectification, la limitation ou l'effacement, en suivant les délais
+  de réponse.
+proofs:
+- id: access-request-extracts
+  scope: product
+  claim: Une demande d'accès produit l'extraction complète des données de la personne.
+  test: null
+- id: erasure-removes-data
+  scope: product
+  claim: >-
+    Une demande d'effacement supprime les données de la personne de l'entrepôt et de la zone nominative.
+  test: null
+- id: restriction-excludes-from-extraction
+  scope: product
+  claim: >-
+    Une limitation de traitement exclut les données de la personne de toute nouvelle extraction.
+  test: null
+evidence:
+- kind: generated-report
+  description: Registre des demandes d'exercice de droits, avec les délais de réponse
+- kind: site-attestation
+  description: Traitement des demandes par la personne habilitée

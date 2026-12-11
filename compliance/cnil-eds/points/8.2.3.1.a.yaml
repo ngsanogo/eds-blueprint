@@ -1,0 +1,18 @@
+id: 8.2.3.1.a
+row: 34
+section: '8'
+title: Information des patients antérieurs non suivis
+criterion: >-
+  Patients antérieurs non suivis informés individuellement, ou dérogation + information collective.
+checklist_page: 9
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : les patients admis avant la constitution de l'entrepôt et qui ne
+  sont plus suivis sont informés individuellement, sauf exception justifiée.
+evidence:
+- kind: site-document
+  description: >-
+    Modèle de l'information individuelle et preuve de sa diffusion, ou justification de l'exception

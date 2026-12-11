@@ -1,0 +1,48 @@
+name: Bug
+description: Something in the current platform does not work
+title: "Bug: "
+labels: [bug]
+body:
+  - type: checkboxes
+    attributes:
+      label: Existing report
+      description: Search [open issues](https://github.com/ngsanogo/eds-blueprint/issues?q=is%3Aissue+is%3Aopen) first.
+      options:
+        - label: I could not find an existing report for this.
+          required: true
+
+  - type: checkboxes
+    attributes:
+      label: No real health data
+      description: Reports must use synthetic data and reserved names only.
+      options:
+        - label: This report contains no real patient, hospital, clinician, or production data.
+          required: true
+
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      description: What you did, what you expected, and what happened.
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Environment
+      placeholder: |
+        How you run it: make lab | site deploy
+        Commit or version:
+        Host OS:
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Logs or screenshots
+      description: Redact secrets. Never paste patient identifiers.
+    validations:
+      required: false

@@ -1,0 +1,23 @@
+id: '5.6'
+row: 18
+section: '5'
+title: Usage justifié des identifiants
+criterion: Les données identifiantes ne sont utilisées que pour des finalités justifiées.
+checklist_page: 6
+allows_na: true
+type: mixed
+component: workspaces
+phase: 3
+response: >-
+  Aucune donnée directement identifiante ou administrative fine (par exemple le jour de naissance)
+  n'est livrée par défaut à un espace de travail ; elle ne l'est que si le projet approuvé la justifie.
+proofs:
+- id: identifying-fields-excluded-by-default
+  scope: product
+  claim: >-
+    Une extraction ne contient aucun champ identifiant ou administratif fin qui n'a pas été approuvé
+    pour le projet.
+  test: null
+evidence:
+- kind: site-attestation
+  description: Avis du comité scientifique et éthique justifiant l'usage de ces données

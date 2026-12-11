@@ -1,0 +1,67 @@
+id: SEC-JOU-4
+row: 99
+section: 10.SEC-JOU
+title: Rétention des journaux 6–12 mois
+criterion: Traces SEC-JOU-1 et SEC-JOU-2 conservées entre 6 mois et un an.
+checklist_page: 21
+allows_na: false
+type: technical
+component: logging
+phase: 1
+response: >-
+  Chaque serveur envoie son journal au collecteur de la zone de services, par un flux TLS où les deux
+  extrémités présentent un certificat. Le collecteur range les traces par serveur et par jour, et
+  supprime chaque jour celles qui dépassent la durée de conservation : un réglage du site, 270 jours
+  par défaut, que la purge n'accepte qu'entre 185 et 301 jours, pour que leurs copies dans les
+  sauvegardes, gardées 63 jours au plus, ne survivent pas au-delà d'un an. Le journal que chaque
+  serveur garde chez lui est tenu à la même durée. Les traces des administrateurs y sont déjà : qui
+  est entré sur chaque serveur, avec quel certificat, et ce que sudo a lancé pour lui ; les sessions
+  enregistrées sont gardées à côté, sur le même collecteur, et purgées avec la même durée. Les
+  traces des espaces de travail rejoindront ce même entrepôt.
+proofs:
+- id: trace-retention-bounds
+  scope: product
+  claim: >-
+    Une durée de conservation des traces hors de l'intervalle de six à douze mois est refusée par
+    la purge, qui ne supprime alors rien.
+  test: tests/traces/test_purge.py::test_a_retention_outside_six_months_to_a_year_is_refused
+- id: trace-copies-within-a-year
+  scope: product
+  claim: >-
+    La purge refuse une durée de conservation qui, ajoutée à celle des copies des traces dans les
+    sauvegardes, dépasserait un an.
+  test: tests/traces/test_purge.py::test_a_retention_leaves_room_for_the_copies_of_traces
+- id: purge-drops-what-is-due
+  scope: product
+  claim: >-
+    Une journée de traces est supprimée dès qu'elle dépasse la durée de conservation, et pas avant.
+  test: tests/traces/test_purge.py::test_a_day_is_dropped_once_older_than_the_retention_and_not_before
+- id: traces-reach-the-store
+  scope: deployment
+  claim: >-
+    Une ligne écrite dans le journal de chaque serveur se retrouve dans l'entrepôt de traces du
+    collecteur, sous l'adresse de ce serveur.
+  test: tests/deployment/test_traces.py::test_every_host_sends_its_traces_to_the_collector
+- id: traces-purged-on-time
+  scope: deployment
+  claim: >-
+    Le collecteur ne garde aucune journée de traces au-delà de la durée de conservation ; sa purge
+    est planifiée et, essayée sur place, supprime les journées échues de traces et de sessions en
+    gardant les autres ; le journal de chaque serveur est tenu à la même durée.
+  test: tests/deployment/test_traces.py::test_no_trace_outlives_the_retention
+- id: bastion-traces-in-the-store
+  scope: deployment
+  claim: >-
+    Les traces du bastion et des serveurs (SEC-JOU-2) sont dans cet entrepôt : qui est entré, avec
+    quel certificat, et la commande lancée en root.
+  test: tests/deployment/test_administration.py::test_the_trace_store_names_who_came_in_and_what_they_ran_as_root
+- id: sessions-kept-as-long
+  scope: deployment
+  claim: >-
+    Les sessions enregistrées, sur le collecteur comme celles qu'un serveur garde en son absence,
+    sont purgées avec la même durée de conservation que les traces.
+  test: tests/deployment/test_administration.py::test_sessions_are_kept_as_long_as_the_traces
+- id: workspace-traces-in-the-store
+  scope: deployment
+  claim: Les traces des espaces de travail (SEC-JOU-1) sont déposées dans cet entrepôt de traces.
+  test: null

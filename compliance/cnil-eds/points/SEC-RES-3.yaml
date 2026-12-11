@@ -1,0 +1,40 @@
+id: SEC-RES-3
+row: 55
+section: 10.SEC-RES
+title: Chiffrement des transmissions
+criterion: >-
+  Les transmissions de données vers ou depuis l'entrepôt et ses flux de données internes sont chiffrés
+  (RGS annexe B1).
+checklist_page: 14
+allows_na: false
+type: technical
+component: pki
+phase: 1
+response: >-
+  Entre deux serveurs de la plateforme, tout flux passe par TLS 1.2 ou 1.3 ou par SSH : la matrice
+  de flux déclare la protection de chacun, et aucun service n'écoute en clair. Les suites, les groupes
+  et les tailles de clé suivent les règles de l'annexe B1 du RGS telles que l'ANSSI les a reprises
+  dans son guide des mécanismes cryptographiques et précisées dans son guide TLS. Les seuls flux en
+  clair vont vers des services de l'établissement (noms, heure, paquets signés) et ne portent aucune
+  donnée de l'entrepôt.
+proofs:
+- id: no-cleartext-listener
+  scope: deployment
+  claim: Aucun port de service de la plateforme n'accepte de connexion en clair.
+  test: tests/deployment/test_encryption.py::test_no_service_listens_in_cleartext
+- id: tls-parameters
+  scope: deployment
+  claim: >-
+    Chaque service négocie TLS 1.2 ou 1.3 avec des suites et des tailles de clé conformes à l'annexe
+    B1 du RGS.
+  test: tests/deployment/test_encryption.py::test_tls_services_follow_the_rgs_rules
+- id: cleartext-only-to-site-services
+  scope: product
+  claim: >-
+    Aucun flux entre deux serveurs de la plateforme n'est déclaré en clair ; les seuls flux en clair
+    vont vers des services de l'établissement, chacun avec sa justification.
+  test: tests/network/test_matrix.py::test_nothing_between_two_hosts_of_the_platform_goes_in_cleartext
+evidence:
+- kind: scan-report
+  description: Relevé des paramètres TLS de chaque service
+  export: tls-parameters

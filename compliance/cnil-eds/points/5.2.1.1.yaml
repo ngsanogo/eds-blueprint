@@ -1,0 +1,29 @@
+id: 5.2.1.1
+row: 11
+section: '5'
+title: Données identifiantes dans un espace distinct
+criterion: Les données directement identifiantes éventuelles sont conservées séparément.
+checklist_page: 5
+allows_na: true
+type: technical
+component: nominative
+phase: 2
+response: >-
+  Les données directement identifiantes sont séparées dès l'alimentation et conservées dans la zone
+  nominative, sur un serveur et dans une base distincts de l'entrepôt.
+proofs:
+- id: warehouse-has-no-identifying-column
+  scope: product
+  claim: >-
+    Le schéma de l'entrepôt ne contient aucune colonne destinée à une donnée directement identifiante.
+  test: null
+- id: intake-splits-identifiers
+  scope: product
+  claim: >-
+    À l'alimentation, les champs identifiants d'un dépôt ne sont écrits que dans la zone nominative.
+  test: null
+- id: nominative-on-separate-host
+  scope: deployment
+  claim: >-
+    La base nominative et la base de l'entrepôt sont hébergées sur des serveurs distincts.
+  test: null

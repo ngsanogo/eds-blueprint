@@ -1,0 +1,363 @@
+# Deployment's way into the provider, then the realm people sign in to.
+#
+# Deployment holds no secret of the provider: a key made on the provider's
+# host, which never leaves it, signs each request for a token. The first time,
+# and whenever that key is no longer the one the provider knows, an account
+# that lives the time of these tasks lets deployment register it.
+
+- name: Make the deployment key, on the provider's host
+  ansible.builtin.command:
+    argv:
+      - step
+      - crypto
+      - jwk
+      - create
+      - "{{ identity_public_key }}"
+      - "{{ identity_key }}"
+      - --kty=EC
+      - --curve=P-256
+      - --use=sig
+      - --no-password
+      - --insecure
+    creates: "{{ identity_key }}"
+
+- name: Wait for the provider to answer
+  ansible.builtin.uri:
+    url: "{{ identity_issuer }}/.well-known/openid-configuration"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+  register: identity_answer
+  retries: 60
+  delay: 2
+  until: identity_answer.status == 200
+
+- name: Ask for a token with the deployment key
+  ansible.builtin.import_tasks: token.yml
+
+- name: Register the deployment key with the provider
+  when: identity_token.status != 200
+  vars:
+    identity_first: "eds-blueprint-first-{{ identity_clock.stdout }}"
+    identity_first_token: "Bearer {{ identity_first_way.json.access_token }}"
+    identity_master: "{{ identity_admin }}/master"
+  block:
+    - name: Stop the provider
+      ansible.builtin.systemd_service:
+        name: keycloak.service
+        state: stopped
+
+    - name: Draw the secret of an account that lives the time of these tasks
+      ansible.builtin.command:
+        argv: [openssl, rand, -hex, "32"]
+      register: identity_first_secret
+      changed_when: false
+      no_log: true
+
+    # The provider reads the secret from its environment. Ansible would write
+    # an environment it is given in the command sudo runs, which sudo logs:
+    # the secret comes in on standard input, and the shell exports it.
+    - name: Make that account, the provider being stopped
+      ansible.builtin.command:
+        argv:
+          - sh
+          - -c
+          - >-
+            IFS= read -r IDENTITY_FIRST_SECRET && export IDENTITY_FIRST_SECRET &&
+            exec runuser --user="$0" -- "$1/bin/kc.sh" --config-file="$2/keycloak.conf"
+            bootstrap-admin service --client-id="$3"
+            --client-secret:env=IDENTITY_FIRST_SECRET --optimized
+          - "{{ identity_account }}"
+          - "{{ identity_home }}"
+          - "{{ identity_etc }}"
+          - "{{ identity_first }}"
+        stdin: "{{ identity_first_secret.stdout }}"
+      changed_when: true
+      no_log: true
+
+    - name: Start the provider
+      ansible.builtin.systemd_service:
+        name: keycloak.service
+        state: started
+
+    - name: Sign in with that account
+      ansible.builtin.uri:
+        url: "{{ identity_issuer }}/protocol/openid-connect/token"
+        ca_path: "{{ identity_certificate }}/root_ca.crt"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          grant_type: client_credentials
+          client_id: "{{ identity_first }}"
+          client_secret: "{{ identity_first_secret.stdout }}"
+      register: identity_first_way
+      retries: 60
+      delay: 2
+      until: identity_first_way.status == 200
+      no_log: true
+
+    - name: Look for a deployment client that knows another key
+      ansible.builtin.uri:
+        url: "{{ identity_master }}/clients?clientId={{ identity_client }}"
+        ca_path: "{{ identity_certificate }}/root_ca.crt"
+        headers:
+          Authorization: "{{ identity_first_token }}"
+      register: identity_stale
+      no_log: true
+
+    - name: Remove it
+      ansible.builtin.uri:
+        url: "{{ identity_master }}/clients/{{ item.id }}"
+        ca_path: "{{ identity_certificate }}/root_ca.crt"
+        method: DELETE
+        headers:
+          Authorization: "{{ identity_first_token }}"
+        status_code: 204
+      loop: "{{ identity_stale.json }}"
+      loop_control:
+        label: "{{ identity_client }}"
+      changed_when: true
+      no_log: true
+
+    - name: Read the public half of the deployment key
+      ansible.builtin.slurp:
+        src: "{{ identity_public_key }}"
+      register: identity_public
+
+    - name: Create the deployment client, known by its key alone
+      ansible.builtin.uri:
+        url: "{{ identity_master }}/clients"
+        ca_path: "{{ identity_certificate }}/root_ca.crt"
+        method: POST
+        headers:
+          Authorization: "{{ identity_first_token }}"
+        body_format: json
+        body:
+          clientId: "{{ identity_client }}"
+          name: Deployment of the platform
+          publicClient: false
+          serviceAccountsEnabled: true
+          standardFlowEnabled: false
+          implicitFlowEnabled: false
+          directAccessGrantsEnabled: false
+          clientAuthenticatorType: client-jwt
+          defaultClientScopes: [service_account, kc-admin-api, roles, basic]
+          optionalClientScopes: []
+          attributes:
+            client.use.lightweight.access.token.enabled: "true"
+            token.endpoint.auth.signing.alg: ES256
+            use.jwks.string: "true"
+            jwks.string: "{{ {'keys': [identity_public.content | b64decode | from_json]} | to_json }}"
+        status_code: 201
+      changed_when: true
+      no_log: true
+
+    - name: Find the deployment client, the account it acts as, and the administrator's role
+      ansible.builtin.uri:
+        url: "{{ identity_master }}/{{ item }}"
+        ca_path: "{{ identity_certificate }}/root_ca.crt"
+        headers:
+          Authorization: "{{ identity_first_token }}"
+      loop:
+        - "clients?clientId={{ identity_client }}"
+        - "users?username=service-account-{{ identity_client }}&exact=true"
+        - roles/admin
+      register: identity_found
+      no_log: true
+
+    - name: Let the deployment client administer the provider
+      ansible.builtin.uri:
+        url: "{{ identity_master }}/users/{{ identity_found.results[1].json[0].id }}/role-mappings/realm"
+        ca_path: "{{ identity_certificate }}/root_ca.crt"
+        method: POST
+        headers:
+          Authorization: "{{ identity_first_token }}"
+        body_format: json
+        body: ["{{ identity_found.results[2].json }}"]
+        status_code: 204
+      changed_when: true
+      no_log: true
+
+    - name: Find every account made for a first way in
+      ansible.builtin.uri:
+        url: "{{ identity_master }}/clients?clientId=eds-blueprint-first-&search=true"
+        ca_path: "{{ identity_certificate }}/root_ca.crt"
+        headers:
+          Authorization: "{{ identity_first_token }}"
+      register: identity_firsts
+      no_log: true
+
+    - name: Remove them, this one last
+      ansible.builtin.uri:
+        url: "{{ identity_master }}/clients/{{ item.id }}"
+        ca_path: "{{ identity_certificate }}/root_ca.crt"
+        method: DELETE
+        headers:
+          Authorization: "{{ identity_first_token }}"
+        status_code: 204
+      loop: "{{ identity_firsts.json | sort(attribute='clientId') }}"
+      loop_control:
+        label: "{{ item.clientId }}"
+      changed_when: true
+      no_log: true
+
+    - name: Ask for a token with the deployment key again
+      ansible.builtin.include_tasks: token.yml
+
+- name: Check that the provider knows the deployment key
+  ansible.builtin.assert:
+    that: identity_token.status == 200
+    fail_msg: >-
+      The identity provider refuses the deployment key
+      ({{ identity_token.json.error_description | default('no reason given') }}).
+    quiet: true
+
+- name: Read the realm the product defines
+  ansible.builtin.set_fact:
+    identity_realm: "{{ lookup('ansible.builtin.pipe', 'eds identity realm') | from_json }}"
+
+- name: Look for the realm
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+    status_code: [200, 404]
+  register: identity_held
+  no_log: true
+
+- name: Create the realm, with the flows people sign in through
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+    body_format: json
+    body: "{{ identity_realm.create }}"
+    status_code: 201
+  when: identity_held.status == 404
+  changed_when: true
+  no_log: true
+
+- name: Bring the realm's settings back to what the product defines
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+    body_format: json
+    body: "{{ identity_realm.settings }}"
+    status_code: 204
+  when: identity_held.status == 200 and identity_drift | length > 0
+  vars:
+    identity_drift: >-
+      {%- set drift = [] -%}
+      {%- for key, wanted in identity_realm.settings.items() -%}
+      {%- set held = identity_held.json[key] | default(none) -%}
+      {%- set same = (held | sort == wanted | sort)
+          if wanted is sequence and wanted is not string and held is not none
+          else held == wanted -%}
+      {%- if not same -%}{{- drift.append(key) -}}{%- endif -%}
+      {%- endfor -%}
+      {{ drift }}
+  changed_when: true
+  no_log: true
+
+- name: List the realm's groups
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/groups?max=1000"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+  register: identity_groups
+  no_log: true
+
+- name: Add the group of each entitlement profile the realm lacks
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/groups"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+    body_format: json
+    body:
+      name: "{{ item }}"
+    status_code: 201
+  loop: "{{ identity_realm.groups | difference(identity_groups.json | map(attribute='name')) }}"
+  changed_when: true
+  no_log: true
+
+- name: Take the realm's privileged groups and renewal schedule from the product
+  ansible.builtin.set_fact:
+    identity_realm_name: "{{ identity_realm.name }}"
+    identity_renew_groups: "{{ identity_realm.privileged_groups }}"
+    identity_renew_days: "{{ identity_realm.administrator_password_days }}"
+
+- name: List the realm's groups again, for the identity managers' roles
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/groups?max=1000"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+  register: identity_groups
+  no_log: true
+
+- name: Find the realm-management client and the identity managers' group
+  ansible.builtin.set_fact:
+    identity_managers_group: >-
+      {{ identity_groups.json | selectattr('name', 'equalto', identity_realm.identity_manager)
+         | first }}
+  no_log: true
+
+- name: Look up the realm-management client
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/clients?clientId=realm-management&max=1"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+  register: identity_management_client
+  no_log: true
+
+- name: List the roles of the realm-management client
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/clients/{{ identity_management_client.json[0].id }}/roles"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+  register: identity_management_roles
+  no_log: true
+
+- name: List the roles the identity managers' group already holds
+  ansible.builtin.uri:
+    url: >-
+      {{ identity_admin }}/{{ identity_realm.name }}/groups/{{ identity_managers_group.id
+      }}/role-mappings/clients/{{ identity_management_client.json[0].id }}
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+  register: identity_managers_held
+  no_log: true
+
+- name: Give identity managers the roles that create accounts and assign profiles
+  ansible.builtin.uri:
+    url: >-
+      {{ identity_admin }}/{{ identity_realm.name }}/groups/{{ identity_managers_group.id
+      }}/role-mappings/clients/{{ identity_management_client.json[0].id }}
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+    body_format: json
+    body: >-
+      {{ identity_management_roles.json
+         | selectattr('name', 'in', identity_realm.manager_roles)
+         | list
+         | rejectattr('name', 'in', identity_managers_held.json | map(attribute='name') | list)
+         | list }}
+    status_code: [204, 400]
+  when: >-
+    identity_realm.manager_roles
+    | difference(identity_managers_held.json | map(attribute='name') | list)
+    | length > 0
+  changed_when: true
+  no_log: true

@@ -1,0 +1,116 @@
+# The lab: the smallest installation format, five hosts for seven zones, on
+# one machine, next to what a hospital provides around the platform.
+#
+# Hosts are containers running systemd. That is enough for everything a host
+# does in its own network namespace; what needs a kernel of its own (disk
+# encryption, kernel hardening) is not proven here.
+name: eds-blueprint-lab
+
+x-machine: &machine
+  cgroup: private
+  security_opt:
+    - writable-cgroups=true
+  tmpfs:
+    - /run
+    - /run/lock
+    - /tmp
+  stop_signal: SIGRTMIN+3
+  healthcheck:
+    test: ["CMD", "systemctl", "is-active", "--quiet", "ssh.service"]
+    interval: 30s
+    start_period: 30s
+    start_interval: 1s
+
+x-host: &host
+  <<: *machine
+  image: eds-blueprint-lab-host
+  build:
+    context: image
+    target: host
+  cap_add:
+    - NET_ADMIN
+  # The only resolver a host may use is the hospital's.
+  dns:
+    - 10.213.7.5
+  volumes:
+    - ../.lab/id_ed25519.pub:/etc/lab/authorized_keys:ro
+    - ./apt-proxy.conf:/etc/apt/apt.conf.d/90lab-proxy.conf:ro
+
+services:
+  # admin zone: the bastion, the only way in for administrators.
+  adm:
+    <<: *host
+    hostname: adm
+    networks:
+      platform:
+        ipv4_address: 10.213.7.10
+    ports:
+      - 127.0.0.1:2210:22
+
+  # services zone: where administrators sign in and get their certificates.
+  svc:
+    <<: *host
+    hostname: svc
+    networks:
+      platform:
+        ipv4_address: 10.213.7.11
+    ports:
+      - 127.0.0.1:2443:443
+      - 127.0.0.1:2843:8443
+
+  # intake and nominative zones
+  nom:
+    <<: *host
+    hostname: nom
+    networks:
+      platform:
+        ipv4_address: 10.213.7.12
+
+  # warehouse zone
+  eds:
+    <<: *host
+    hostname: eds
+    networks:
+      platform:
+        ipv4_address: 10.213.7.13
+
+  # workspaces and airlock zones
+  esp:
+    <<: *host
+    hostname: esp
+    networks:
+      platform:
+        ipv4_address: 10.213.7.14
+
+  # The hospital's side: its package proxy, its backup storage and its
+  # directory, on a machine outside the platform from which the proofs also
+  # try to get in.
+  site:
+    <<: *machine
+    # Ready once its directory serves TLS, whose root the lab then copies out.
+    healthcheck:
+      test: ["CMD", "systemctl", "is-active", "--quiet", "ssh.service", "lab-directory-setup.service"]
+      interval: 30s
+      start_period: 60s
+      start_interval: 1s
+    image: eds-blueprint-lab-site
+    build:
+      context: image
+      target: site
+    hostname: site
+    networks:
+      platform:
+        ipv4_address: 10.213.7.5
+    ports:
+      - 127.0.0.1:2219:22
+    volumes:
+      - ../.lab/id_ed25519.pub:/etc/lab/authorized_keys:ro
+      # The hosts' public keys the deployment hands the storage.
+      - ../.lab/backup-storage:/etc/lab/backups:ro
+
+networks:
+  platform:
+    ipam:
+      config:
+        - subnet: 10.213.7.0/24
+          gateway: 10.213.7.1

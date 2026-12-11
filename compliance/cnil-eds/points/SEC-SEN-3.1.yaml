@@ -1,0 +1,18 @@
+id: SEC-SEN-3.1
+row: 94
+section: 10.SEC-SEN
+title: Sécurité des postes de travail
+criterion: >-
+  Postes (y compris externes) : comptes nominatifs, auth adéquate, verrouillage, chiffrement supports,
+  filtrage.
+checklist_page: 20
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : les postes de travail des personnes habilitées, y compris externes,
+  sont sécurisés (comptes nominatifs, verrouillage, chiffrement, filtrage).
+evidence:
+- kind: site-document
+  description: Politique de sécurité des postes de travail

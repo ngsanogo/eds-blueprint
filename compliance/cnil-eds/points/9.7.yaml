@@ -1,0 +1,29 @@
+id: '9.7'
+row: 52
+section: '9'
+title: Opposition pérenne à l'alimentation
+criterion: >-
+  Les mécanismes d'alimentation permettent une opposition durable et aident à retrouver les données
+  pour les autres droits.
+checklist_page: 13
+allows_na: false
+type: technical
+component: opposition
+phase: 2
+response: >-
+  Le registre des oppositions est appliqué à chaque chargement : les données d'un patient opposé sont
+  écartées durablement, et celles déjà chargées sont retirées.
+proofs:
+- id: opposed-excluded-at-load
+  scope: product
+  claim: Les données d'un patient opposé sont écartées à chaque chargement.
+  test: null
+- id: opposition-removes-loaded-data
+  scope: product
+  claim: >-
+    L'enregistrement d'une opposition retire de l'entrepôt les données déjà chargées du patient.
+  test: null
+- id: opposition-survives-replay
+  scope: product
+  claim: Rejouer un chargement ne réintroduit pas les données d'un patient opposé.
+  test: null

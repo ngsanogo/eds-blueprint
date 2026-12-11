@@ -1,0 +1,71 @@
+# The entitlement profiles: every way a person is let into the platform.
+#
+# The list is closed: an entitlement names one of these profiles. A new
+# profile is a reviewed change of this file, which the rules of `profiles.py`
+# hold to: identities and pseudonymised data never meet in one profile.
+#
+#   zones         the zones whose services a holder uses
+#   data          the levels of patient data the profile opens; none when empty
+#   per_project   an entitlement to it names one approved project
+#   validated_by  who validates an entitlement to it
+profiles:
+  - id: administrator
+    label: Administrateur système et réseau
+    scope: >-
+      Administre les serveurs de la plateforme depuis le bastion, où ses sessions sont
+      enregistrées. Le profil ne donne aucun droit de consulter les données.
+    zones: [admin]
+    data: []
+    validated_by: line-manager
+
+  - id: identity-manager
+    label: Gestionnaire des comptes
+    scope: >-
+      Crée et ferme les comptes des personnes, et leur attribue un profil d'habilitation.
+      Le profil ne donne aucun droit de consulter les données.
+    zones: [services]
+    data: []
+    validated_by: governance
+
+  - id: trace-reviewer
+    label: Contrôleur des traces
+    scope: Relit les traces de la plateforme et le rapport de contrôle périodique.
+    zones: [services]
+    data: []
+    validated_by: governance
+
+  - id: warehouse-steward
+    label: Équipe de l'entrepôt
+    scope: >-
+      Contrôle la qualité des données de l'entrepôt et prépare les extractions des projets
+      approuvés.
+    zones: [warehouse]
+    data: [aggregated, pseudonymised]
+    validated_by: governance
+
+  - id: reidentification
+    label: Équipe restreinte de ré-identification
+    scope: >-
+      Exécute les procédures de ré-identification (exercice des droits, recontact, urgence
+      médicale), chacune à partir d'une demande enregistrée.
+    zones: [nominative]
+    data: [identifying]
+    validated_by: governance
+
+  - id: project-member
+    label: Membre d'un projet approuvé
+    scope: >-
+      Travaille dans l'espace de travail de son projet, sur les seules données pseudonymisées
+      préparées pour ce projet.
+    zones: [workspaces]
+    data: [aggregated, pseudonymised]
+    per_project: true
+    validated_by: governance
+
+  - id: export-verifier
+    label: Vérificateur du sas d'export
+    scope: >-
+      Contrôle les demandes d'export, et libère ou refuse ce que le sas a mis en quarantaine.
+    zones: [airlock]
+    data: [aggregated, pseudonymised]
+    validated_by: governance

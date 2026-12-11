@@ -1,0 +1,46 @@
+# Written by deployment (ADR 15). sshd keeps the first value it reads for a
+# setting: this file is read before any other.
+
+# Declared administrators alone, each with a certificate signed for their own
+# name by the platform's authority or, in an emergency, the offline one.
+AllowGroups {{ administration_access.group }}
+PermitRootLogin no
+AuthenticationMethods publickey
+PubkeyAuthentication yes
+TrustedUserCAKeys {{ administration_trusted }}
+AuthorizedKeysFile none
+AuthorizedPrincipalsFile none
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+HostbasedAuthentication no
+GSSAPIAuthentication no
+PermitEmptyPasswords no
+
+# The journal says who came in, from where, with which certificate: its
+# identifier names the person, and says when it is an emergency one.
+LogLevel VERBOSE
+
+# Nothing travels with a session but its terminal.
+AllowAgentForwarding no
+X11Forwarding no
+PermitTunnel no
+AllowStreamLocalForwarding no
+GatewayPorts no
+PermitUserEnvironment no
+PermitUserRC no
+{% if administration_bastion %}
+
+# Administrators come in from their workstations, and from nowhere else.
+AllowUsers {{ administration_access.workstations | map('regex_replace', '^', '*@') | join(' ') }}
+
+# The bastion lets an administrator hop to the SSH port of a platform host, and nowhere else.
+AllowTcpForwarding local
+PermitOpen {{ administration_platform | map('extract', hostvars, 'eds_blueprint_address')
+              | map('regex_replace', '^(.*:.*)$', '[\\1]') | map('regex_replace', '$', ':22')
+              | join(' ') }}
+{% else %}
+
+# Whoever does not come through the bastion is refused, with a certificate or not.
+AllowUsers {{ administration_access.bastions | map('regex_replace', '^', '*@') | join(' ') }}
+DisableForwarding yes
+{% endif %}

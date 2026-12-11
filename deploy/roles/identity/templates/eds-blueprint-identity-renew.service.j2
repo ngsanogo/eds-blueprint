@@ -1,0 +1,8 @@
+[Unit]
+Description=Renew the passwords of administration accounts that are too old
+After=keycloak.service
+Requires=keycloak.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/eds-blueprint-identity-renew

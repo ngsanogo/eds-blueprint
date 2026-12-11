@@ -1,0 +1,120 @@
+# Run by the deployment proofs, limited to the machines they observe: each one
+# reports what it can reach, the filtering it has loaded, what listens on it,
+# the certificate it holds, where its traces go, how its secrets are kept, how
+# people sign in, who administers it and how it saves. Leaves nothing on the
+# machines, but one line each host writes in its own journal, one request the
+# secrets store refuses, what the identity provider records of two made-up
+# people who are gone by the end, and one more backup of the hosts that save.
+# The administrator's tries, made before, are in their traces too.
+
+- name: Observe each machine
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Find where a host of the platform keeps its certificate
+      ansible.builtin.import_role:
+        name: pki
+        tasks_from: describe
+      when: inventory_hostname in platform
+
+    - name: Find where a host of the platform sends its traces
+      ansible.builtin.import_role:
+        name: traces
+        tasks_from: describe
+      when: inventory_hostname in platform
+
+    - name: Find where the secrets store is
+      ansible.builtin.import_role:
+        name: secrets
+        tasks_from: describe
+      when: inventory_hostname in platform
+
+    - name: Find where people sign in
+      ansible.builtin.import_role:
+        name: identity
+        tasks_from: describe
+      when: inventory_hostname in platform
+
+    - name: Find who may administer the servers
+      ansible.builtin.import_role:
+        name: administration
+        tasks_from: describe
+      when: inventory_hostname in platform
+
+    - name: Find what a host of the platform saves
+      ansible.builtin.import_role:
+        name: backup
+        tasks_from: describe
+      when: inventory_hostname in platform
+
+    - name: Ask the secrets store for what it refuses, for the collector to show
+      ansible.builtin.uri:
+        unix_socket: "{{ secrets_observed.socket }}"
+        url: "{{ secrets_observed.api }}/{{ secrets_observed.mount }}/data/{{ refused }}"
+      when: inventory_hostname in platform and secrets_observed.host
+      changed_when: false
+      failed_when: false
+
+    - name: Write one line in the journal of each host, for the collector to show
+      ansible.builtin.command:
+        argv: [logger, --tag, eds-blueprint-proof, --, "{{ marker }}"]
+      when: inventory_hostname in platform
+      changed_when: false
+
+    - name: Try the connections, read the loaded ruleset, question what listens
+      ansible.builtin.script:
+        cmd: "observe.py {{ request | to_json | quote }}"
+        executable: python3
+      vars:
+        on_the_platform: "{{ inventory_hostname in platform }}"
+        calls:
+          stranger: "{{ stranger }}"
+          sessions: "{{ sessions[inventory_hostname] | default([]) }}"
+        kept:
+          marker: "{{ marker }}"
+          senders: "{{ senders }}"
+          refused: "{{ refused }}"
+          refused_by: ["{{ hostvars[secrets_host].eds_blueprint_address }}"]
+          wait: "{{ wait }}"
+        request:
+          targets: "{{ targets[inventory_hostname] }}"
+          timeout: "{{ timeout }}"
+          tls: "{{ tls }}"
+          pki: "{{ pki_observed | combine(calls) if on_the_platform else none }}"
+          secrets: "{{ secrets_observed if on_the_platform else none }}"
+          traces: "{{ traces_observed | combine(kept) if on_the_platform else none }}"
+          identity: "{{ identity_observed | combine(identity) if on_the_platform else none }}"
+          administration: >-
+            {{ administration_observed | combine({'access': access}) if on_the_platform else none }}
+          backups: "{{ backup_observed if on_the_platform else none }}"
+      register: observation
+      changed_when: false
+
+    # After the run the observation made: it restores what that run saved.
+    - name: Rehearse a restore of what was just saved
+      ansible.builtin.import_role:
+        name: backup
+        tasks_from: rehearse
+      when: inventory_hostname in platform
+
+    - name: Hand the observation over
+      ansible.builtin.copy:
+        content: >-
+          {{ observation.stdout | from_json
+             | combine({'rehearsal': backup_rehearsed | default(none)}) | to_json }}
+        dest: "{{ out }}/{{ inventory_hostname }}.json"
+        mode: "0600"
+      delegate_to: localhost
+      become: false
+      changed_when: false
+
+    - name: Hand over the root certificate the site trusts
+      ansible.builtin.copy:
+        src: "{{ pki_root_dir }}/root_ca.crt"
+        dest: "{{ out }}/root_ca.crt"
+        mode: "0600"
+      delegate_to: localhost
+      become: false
+      run_once: true
+      changed_when: false

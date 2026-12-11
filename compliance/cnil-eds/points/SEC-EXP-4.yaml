@@ -1,0 +1,28 @@
+id: SEC-EXP-4
+row: 90
+section: 10.SEC-EXP
+title: Restitutions d'indicateurs anonymes
+criterion: >-
+  Pilotage / indicateurs : restitutions anonymes même avec filtres ; conformité G29/CEPD documentée.
+checklist_page: 19
+allows_na: true
+type: mixed
+component: indicators
+phase: 4
+response: >-
+  Les restitutions d'indicateurs masquent les petits effectifs, y compris quand des filtres sont combinés.
+  La conformité aux critères d'anonymisation reste à documenter par l'établissement.
+proofs:
+- id: small-counts-masked
+  scope: product
+  claim: Tout effectif inférieur au seuil est masqué dans les restitutions.
+  test: null
+- id: filters-cannot-rebuild-masked-count
+  scope: product
+  claim: >-
+    La combinaison de filtres ne permet pas de reconstituer par différence un effectif masqué.
+  test: null
+evidence:
+- kind: site-attestation
+  description: >-
+    Documentation de la conformité des restitutions aux critères d'anonymisation, ou étude de risque

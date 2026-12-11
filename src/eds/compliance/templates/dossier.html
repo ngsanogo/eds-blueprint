@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dossier de conformité{% if site %}, {{ site }}{% endif %}</title>
+<style>
+:root {
+  --papier: #fdfdfb;
+  --bief: #eef3f1;
+  --trait: #cbd6d3;
+  --vide: #dbe4e1;
+  --encre: #15262b;
+  --encre-douce: #4a5b61;
+  --vrai: #1d6b4f;
+  --faux: #a3262c;
+  --a-etablir: #8a5a00;
+  --na: #5d6a70;
+  --texte: Charter, "Bitstream Charter", "Sitka Text", Cambria, "Noto Serif", serif;
+  --interface: Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", "Noto Sans", sans-serif;
+  --code: ui-monospace, "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--papier);
+  color: var(--encre);
+  font: 1.0625rem/1.6 var(--texte);
+}
+.page { max-width: 64rem; margin: 0 auto; padding: 3rem 1.5rem 5rem; }
+h1, h2, h3, h4, p, ul, dl, dd, figure { margin: 0; }
+ul { padding: 0; list-style: none; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; border-radius: 2px; }
+code { font: 0.8125rem/1.4 var(--code); overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+
+/* En-tête */
+h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.01em; }
+.referentiel { max-width: 44rem; margin-top: 0.75rem; font-size: 1.1875rem; line-height: 1.45; }
+.identite {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem 2rem;
+  margin-top: 2rem; padding-top: 1rem; border-top: 2px solid var(--encre);
+  font: 0.9375rem/1.4 var(--interface);
+}
+.identite dt { color: var(--encre-douce); }
+.identite dd { font-weight: 600; overflow-wrap: anywhere; }
+.reserve {
+  max-width: 44rem; margin-top: 1.5rem; padding-left: 1rem;
+  border-left: 4px solid var(--a-etablir); font-size: 1rem;
+}
+
+/* Synthèse : l'échelle de la check-list */
+.synthese { margin-top: 3.5rem; }
+.constat { font-size: 1.75rem; line-height: 1.2; font-weight: 600; }
+.echelle { display: flex; gap: 6px; margin-top: 1.25rem; height: 2.25rem; }
+.echelle .groupe { display: flex; gap: 1px; min-width: 0; }
+.echelle a { flex: 1 1 0; min-width: 2px; border-radius: 1px; }
+.echelle a:hover, .echelle a:focus-visible { outline: 2px solid var(--encre); outline-offset: 1px; }
+.vrai { background: var(--vrai); }
+.faux { background: var(--faux); }
+.na { background: repeating-linear-gradient(135deg, var(--na) 0 2px, transparent 2px 4px); box-shadow: inset 0 0 0 1px var(--na); }
+.a-etablir { background: var(--vide); }
+.lecture { max-width: 44rem; margin-top: 1.25rem; color: var(--encre-douce); font-size: 1rem; }
+
+/* Filtres : la légende de l'échelle sert de filtre */
+.filtres {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.5rem;
+  margin-top: 1.5rem; font: 0.9375rem/1.2 var(--interface);
+}
+.filtres .separateur { flex-basis: 100%; height: 0; }
+.filtres button {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.45rem 0.75rem; border: 1px solid var(--trait); border-radius: 3px;
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.filtres button:hover { border-color: var(--encre); }
+.filtres button[aria-pressed="true"] { background: var(--encre); border-color: var(--encre); color: var(--papier); }
+.filtres .pastille { width: 0.7rem; height: 1rem; border-radius: 1px; flex: none; }
+.filtres .nombre { font-variant-numeric: tabular-nums; opacity: 0.75; }
+.filtres input {
+  flex: 1 1 14rem; max-width: 22rem; padding: 0.45rem 0.75rem;
+  border: 1px solid var(--trait); border-radius: 3px; background: #fff; color: inherit; font: inherit;
+}
+.filtres input:hover { border-color: var(--encre); }
+.affiches { margin-top: 0.75rem; color: var(--encre-douce); font: 0.9375rem/1.4 var(--interface); }
+
+/* La check-list */
+.section { margin-top: 3rem; }
+.section > header {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+  padding-bottom: 0.5rem; border-bottom: 2px solid var(--encre);
+}
+.section h2 { font-size: 1.375rem; line-height: 1.25; font-weight: 600; }
+.section .avancement { flex: none; color: var(--encre-douce); font: 0.9375rem/1.2 var(--interface); font-variant-numeric: tabular-nums; }
+.point { border-bottom: 1px solid var(--trait); scroll-margin-top: 1rem; }
+.point > summary {
+  display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 8.5rem 7rem; gap: 1rem; align-items: baseline;
+  padding: 0.7rem 0.5rem; cursor: pointer; list-style: none;
+}
+.point > summary::-webkit-details-marker { display: none; }
+.point > summary:hover, .point[open] > summary { background: var(--bief); }
+.point .repere { font: 600 0.9375rem/1.4 var(--interface); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.point .titre { font-size: 1.0625rem; line-height: 1.4; }
+.point .type { color: var(--encre-douce); font: 0.9375rem/1.4 var(--interface); }
+.reponse { display: inline-flex; align-items: center; gap: 0.45rem; font: 600 0.9375rem/1.4 var(--interface); white-space: nowrap; }
+.reponse .pastille { width: 0.55rem; height: 1rem; border-radius: 1px; flex: none; }
+.reponse.vrai, .reponse.faux, .reponse.na, .reponse.a-etablir { background: none; box-shadow: none; }
+.reponse.vrai { color: var(--vrai); }
+.reponse.faux { color: var(--faux); }
+.reponse.a-etablir { color: var(--encre-douce); font-weight: 400; }
+.reponse.na { color: var(--na); }
+
+.fiche { display: grid; gap: 1.25rem; padding: 0.5rem 0.5rem 1.75rem 9rem; }
+.fiche h3 { margin-bottom: 0.25rem; color: var(--encre-douce); font: 600 0.875rem/1.4 var(--interface); }
+.fiche p, .fiche li { max-width: 40rem; }
+.fiche .critere { font-size: 1.125rem; line-height: 1.5; }
+.fiche ul.liste li { padding-left: 1rem; text-indent: -1rem; }
+.fiche ul.liste li::before { content: "–"; display: inline-block; width: 1rem; text-indent: 0; color: var(--encre-douce); }
+.fiche .manque li { color: var(--a-etablir); }
+.fiche .manque li::before { color: inherit; }
+.preuves { width: 100%; border-collapse: collapse; font: 0.9375rem/1.45 var(--interface); }
+.preuves th { padding: 0.35rem 0.75rem 0.35rem 0; border-bottom: 1px solid var(--encre); color: var(--encre-douce); font-weight: 600; font-size: 0.875rem; text-align: left; }
+.preuves td { padding: 0.55rem 0.75rem 0.55rem 0; border-bottom: 1px solid var(--trait); vertical-align: top; }
+.preuves td:first-child { font-family: var(--texte); font-size: 1rem; }
+.preuves .test { display: block; margin-top: 0.2rem; color: var(--encre-douce); }
+.etat { font-weight: 600; white-space: nowrap; }
+.etat.reussie { color: var(--vrai); }
+.etat.echec { color: var(--faux); }
+.etat.attente { color: var(--a-etablir); }
+.etat.a-venir { color: var(--na); font-weight: 400; }
+.fiche .absente { color: var(--a-etablir); }
+.fiche .reperes { color: var(--encre-douce); font: 0.9375rem/1.4 var(--interface); }
+
+/* Relevés et fichiers */
+.annexe { margin-top: 4rem; }
+.annexe h2 { padding-bottom: 0.5rem; border-bottom: 2px solid var(--encre); font-size: 1.375rem; font-weight: 600; }
+.annexe p { max-width: 44rem; margin-top: 1rem; }
+.annexe .preuves { margin-top: 0.5rem; }
+.annexe .preuves td:first-child { font: inherit; white-space: nowrap; }
+.annexe ul { margin-top: 1rem; }
+.annexe li { margin-top: 0.4rem; }
+.defilement { overflow-x: auto; }
+
+@media (max-width: 46rem) {
+  .page { padding: 2rem 1rem 4rem; }
+  h1 { font-size: 2rem; }
+  .constat { font-size: 1.375rem; }
+  .point > summary { grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 1rem; }
+  .point .titre { grid-column: 1 / -1; grid-row: 2; }
+  .point .type { display: none; }
+  .fiche { padding-left: 0.5rem; }
+}
+@media print {
+  body { font-size: 10.5pt; }
+  .page { max-width: none; padding: 0; }
+  .filtres, .affiches { display: none; }
+  .point { break-inside: avoid; }
+  .point > summary { background: none !important; }
+  .echelle a, .pastille { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  a { text-decoration: none; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <h1>Dossier de conformité</h1>
+  <p class="referentiel">{{ framework.title }} ({{ framework.publisher }}, {{ framework.version }})</p>
+  <dl class="identite">
+    <div><dt>Établissement</dt><dd>{{ site or "non renseigné" }}</dd></div>
+    <div><dt>Généré le</dt><dd><time datetime="{{ generated.iso }}">{{ generated.text }}</time></dd></div>
+    <div><dt>Version d'EDS Blueprint</dt><dd>{{ version }}</dd></div>
+    <div><dt>Check-list</dt><dd><a href="{{ framework.checklist_url }}">publiée par la {{ framework.publisher }}</a></dd></div>
+  </dl>
+  <p class="reserve">{{ disclaimer }}</p>
+</header>
+
+<main>
+<section class="synthese" aria-labelledby="constat">
+  <h2 class="constat" id="constat">{{ statement }}</h2>
+  <nav class="echelle" aria-label="Les {{ total }} points de la check-list, dans son ordre">
+    {% for section in sections %}
+    <div class="groupe" style="flex: {{ section.points | length }} 1 0">
+      {% for point in section.points %}
+      <a class="{{ point.answer_key }}" href="#{{ point.anchor }}" title="{{ point.id }}, {{ point.title }} : {{ point.answer }}" aria-label="{{ point.id }}, {{ point.title }} : {{ point.answer }}"></a>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </nav>
+  <p class="lecture">Chaque case est un point de la check-list, dans son ordre. Un point n'est conforme que s'il est « Vrai » ou « N/A ». « À établir » signale un point que ni les preuves ni les déclarations fournies n'établissent encore.</p>
+
+  <div class="filtres" role="group" aria-label="Filtrer les points">
+    {% for answer in answers %}
+    <button type="button" data-filtre="reponse" data-valeur="{{ answer.key }}" aria-pressed="false"><span class="pastille {{ answer.key }}"></span>{{ answer.label }} <span class="nombre">{{ answer.count }}</span></button>
+    {% endfor %}
+    <span class="separateur"></span>
+    {% for type in types %}
+    <button type="button" data-filtre="type" data-valeur="{{ type.key }}" aria-pressed="false">{{ type.label }} <span class="nombre">{{ type.count }}</span></button>
+    {% endfor %}
+    <input type="search" id="recherche" placeholder="Chercher un point, un mot" aria-label="Chercher un point, un mot">
+    <button type="button" id="deplier" aria-pressed="false">Tout déplier</button>
+  </div>
+  <p class="affiches" id="affiches" role="status"></p>
+</section>
+
+{% for section in sections %}
+<section class="section" aria-labelledby="section-{{ loop.index }}">
+  <header>
+    <h2 id="section-{{ loop.index }}">{{ section.title }}</h2>
+    <span class="avancement">{{ section.progress }}</span>
+  </header>
+  {% for point in section.points %}
+  <details class="point" id="{{ point.anchor }}" data-reponse="{{ point.answer_key }}" data-type="{{ point.type_key }}">
+    <summary>
+      <span class="repere">{{ point.id }}</span>
+      <span class="titre">{{ point.title }}</span>
+      <span class="type">{{ point.type }}</span>
+      <span class="reponse {{ point.answer_key }}"><span class="pastille {{ point.answer_key }}"></span>{{ point.answer }}</span>
+    </summary>
+    <div class="fiche">
+      <div>
+        <h3>Critère de la check-list</h3>
+        <p class="critere">{{ point.criterion }}</p>
+      </div>
+      <div>
+        <h3>Ce que fait la plateforme</h3>
+        <p>{{ point.response }}</p>
+      </div>
+      {% if point.reasons %}
+      <div>
+        <h3>{{ point.reasons_heading }}</h3>
+        <ul class="liste{% if point.answer_key != 'na' %} manque{% endif %}">
+          {% for reason in point.reasons %}<li>{{ reason }}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+      {% if point.proofs %}
+      <div class="defilement">
+        <h3>Preuves</h3>
+        <table class="preuves">
+          <thead><tr><th scope="col">Ce qui est prouvé</th><th scope="col">Portée</th><th scope="col">État</th><th scope="col">Relevé</th></tr></thead>
+          <tbody>
+            {% for proof in point.proofs %}
+            <tr>
+              <td>{{ proof.claim }}{% if proof.test %}<code class="test">{{ proof.test }}</code>{% endif %}</td>
+              <td>{{ proof.scope }}</td>
+              <td><span class="etat {{ proof.status_key }}">{{ proof.status }}</span></td>
+              <td>{% if proof.run %}<a href="{{ proof.run }}">{{ proof.run_label }}</a>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+      {% if point.evidence %}
+      <div>
+        <h3>Pièces attendues</h3>
+        <ul class="liste">
+          {% for item in point.evidence %}
+          <li>{{ item.kind }} : {{ item.description }}{% if item.files %}. Jointe : {% for file in item.files %}<a href="{{ file.path }}">{{ file.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% elif item.origin == 'proofs' %}. <span class="absente">Non jointe : elle vient des preuves de déploiement du site (<code>--evidence</code>).</span>{% elif item.origin == 'inventory' %}. <span class="absente">Non jointe : relancez <code>eds audit</code> avec l'inventaire du site (<code>--inventory</code>).</span>{% endif %}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+      {% if point.declaration %}
+      <div>
+        <h3>Déclaration de l'établissement</h3>
+        <ul class="liste">
+          <li>Réponse déclarée : {{ point.declaration.answer }}</li>
+          {% if point.declaration.justification %}<li>Justification : {{ point.declaration.justification }}</li>{% endif %}
+          {% if point.declaration.attested_by %}<li>Attestée par {{ point.declaration.attested_by }}, le {{ point.declaration.attested_on }}</li>{% endif %}
+          {% for document in point.declaration.documents %}<li>Pièce : {{ document }}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+      <p class="reperes">{{ point.component }}. Check-list, page {{ point.page }}.</p>
+    </div>
+  </details>
+  {% endfor %}
+</section>
+{% endfor %}
+
+<section class="annexe" aria-labelledby="releves">
+  <h2 id="releves">Relevés de preuves pris en compte</h2>
+  {% if runs %}
+  <div class="defilement">
+  <table class="preuves">
+    <thead><tr><th scope="col">Fichier</th><th scope="col">Portée</th><th scope="col">Cible</th><th scope="col">Version</th><th scope="col">Révision</th><th scope="col">Fin d'exécution</th><th scope="col">Tests</th></tr></thead>
+    <tbody>
+      {% for run in runs %}
+      <tr>
+        <td><a href="{{ run.file }}">{{ run.file }}</a></td>
+        <td>{{ run.scope }}</td>
+        <td>{{ run.target }}</td>
+        <td>{{ run.version }}</td>
+        <td><code title="{{ run.revision }}">{{ run.revision_short }}</code></td>
+        <td>{{ run.finished }}</td>
+        <td>{{ run.tests }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p>Aucun relevé de preuves n'a été fourni : seules les déclarations de l'établissement peuvent établir un point.</p>
+  {% endif %}
+</section>
+
+<section class="annexe" aria-labelledby="fichiers">
+  <h2 id="fichiers">Les autres fichiers du dossier</h2>
+  <ul>
+    <li><a href="matrice.csv">matrice.csv</a>, la check-list point par point, pour un tableur</li>
+    <li><a href="dossier.json">dossier.json</a>, l'ensemble, lisible par un programme</li>
+    <li><a href="index.md">index.md</a>, <a href="matrice.md">matrice.md</a>, <a href="ecarts.md">ecarts.md</a> et <a href="fiches.md">fiches.md</a>, le même contenu en texte</li>
+    <li><a href="MANIFEST.sha256">MANIFEST.sha256</a>, l'empreinte de chaque fichier, pour vérifier que rien n'a changé</li>
+  </ul>
+</section>
+</main>
+
+</div>
+<script>
+(function () {
+  "use strict";
+  var points = Array.prototype.slice.call(document.querySelectorAll(".point"));
+  var sections = Array.prototype.slice.call(document.querySelectorAll(".section"));
+  var boutons = Array.prototype.slice.call(document.querySelectorAll(".filtres button[data-filtre]"));
+  var recherche = document.getElementById("recherche");
+  var deplier = document.getElementById("deplier");
+  var affiches = document.getElementById("affiches");
+  var total = points.length;
+
+  function sansAccent(texte) {
+    return texte.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  }
+  points.forEach(function (point) { point.texte = sansAccent(point.textContent); });
+
+  function choisis(filtre) {
+    return boutons
+      .filter(function (b) { return b.dataset.filtre === filtre && b.getAttribute("aria-pressed") === "true"; })
+      .map(function (b) { return b.dataset.valeur; });
+  }
+
+  function filtrer() {
+    var reponses = choisis("reponse");
+    var types = choisis("type");
+    var mots = sansAccent(recherche.value).split(/\s+/).filter(Boolean);
+    var visibles = 0;
+    points.forEach(function (point) {
+      var garde =
+        (reponses.length === 0 || reponses.indexOf(point.dataset.reponse) !== -1) &&
+        (types.length === 0 || types.indexOf(point.dataset.type) !== -1) &&
+        mots.every(function (mot) { return point.texte.indexOf(mot) !== -1; });
+      point.hidden = !garde;
+      if (garde) { visibles += 1; }
+    });
+    sections.forEach(function (section) {
+      section.hidden = !section.querySelector(".point:not([hidden])");
+    });
+    if (visibles === total) {
+      affiches.textContent = "";
+    } else if (visibles === 0) {
+      affiches.textContent = "Aucun point ne correspond. Retirez un filtre ou un mot.";
+    } else {
+      affiches.textContent = visibles + (visibles > 1 ? " points affichés" : " point affiché") + " sur " + total + ".";
+    }
+  }
+
+  boutons.forEach(function (bouton) {
+    bouton.addEventListener("click", function () {
+      bouton.setAttribute("aria-pressed", bouton.getAttribute("aria-pressed") === "true" ? "false" : "true");
+      filtrer();
+    });
+  });
+  recherche.addEventListener("input", filtrer);
+
+  function toutOuvrir(ouvert) {
+    points.forEach(function (point) { point.open = ouvert; });
+    deplier.setAttribute("aria-pressed", ouvert ? "true" : "false");
+    deplier.textContent = ouvert ? "Tout replier" : "Tout déplier";
+  }
+  deplier.addEventListener("click", function () {
+    toutOuvrir(deplier.getAttribute("aria-pressed") !== "true");
+  });
+
+  // Arriver sur un point, depuis l'échelle ou un lien, l'ouvre.
+  function ouvrirLaCible() {
+    var cible = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+    if (cible && cible.classList.contains("point")) {
+      cible.hidden = false;
+      cible.closest(".section").hidden = false;
+      cible.open = true;
+      cible.scrollIntoView();
+    }
+  }
+  window.addEventListener("hashchange", ouvrirLaCible);
+  ouvrirLaCible();
+
+  // Sur papier, tout le dossier est déplié.
+  var avantImpression = [];
+  window.addEventListener("beforeprint", function () {
+    avantImpression = points.map(function (point) { return point.open; });
+    points.forEach(function (point) { point.open = true; });
+  });
+  window.addEventListener("afterprint", function () {
+    points.forEach(function (point, rang) { point.open = avantImpression[rang]; });
+  });
+})();
+</script>
+</body>
+</html>

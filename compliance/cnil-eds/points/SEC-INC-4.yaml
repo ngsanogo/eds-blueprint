@@ -1,0 +1,16 @@
+id: SEC-INC-4
+row: 108
+section: 10.SEC-INC
+title: Communication aux personnes (art. 34)
+criterion: Si risque élevé, communication aux personnes concernées selon l'article 34.
+checklist_page: 23
+allows_na: false
+type: organisational
+component: incidents
+phase: 5
+response: >-
+  À établir par l'établissement : en cas de risque élevé, la violation est communiquée aux personnes
+  concernées.
+evidence:
+- kind: site-document
+  description: Communications adressées aux personnes concernées

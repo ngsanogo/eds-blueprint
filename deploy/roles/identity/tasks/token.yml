@@ -1,0 +1,43 @@
+# Asks the provider for a token to administer it, in `identity_token`. The
+# request is signed with the deployment key, on the provider's host: an
+# assertion that holds one minute and is taken once.
+
+- name: Read the clock of the provider's host
+  ansible.builtin.command:
+    argv: [date, +%s]
+  register: identity_clock
+  changed_when: false
+
+- name: Sign the request with the deployment key
+  ansible.builtin.command:
+    argv:
+      - step
+      - crypto
+      - jwt
+      - sign
+      - --key={{ identity_key }}
+      - --iss={{ identity_client }}
+      - --sub={{ identity_client }}
+      - --aud={{ identity_issuer }}
+      - --exp={{ identity_clock.stdout | int + 60 }}
+      - --jti={{ identity_clock.stdout }}-{{ 999999 | random }}
+      - --subtle
+    stdin: "{}"
+  register: identity_assertion
+  changed_when: false
+  no_log: true
+
+- name: Exchange it for a token
+  ansible.builtin.uri:
+    url: "{{ identity_issuer }}/protocol/openid-connect/token"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      grant_type: client_credentials
+      client_id: "{{ identity_client }}"
+      client_assertion_type: urn:ietf:params:oauth:client-assertion-type:jwt-bearer
+      client_assertion: "{{ identity_assertion.stdout }}"
+    status_code: [200, 400, 401]
+  register: identity_token
+  no_log: true

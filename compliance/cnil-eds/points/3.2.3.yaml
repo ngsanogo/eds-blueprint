@@ -1,0 +1,30 @@
+id: 3.2.3
+row: 7
+section: '3.2'
+title: Comité scientifique et éthique
+criterion: >-
+  Une seconde instance rend un avis préalable motivé sur chaque projet ; liste annuelle au DPO.
+checklist_page: 4
+allows_na: false
+type: mixed
+component: projects
+phase: 5
+response: >-
+  Aucun espace de travail n'est ouvert sans avis motivé du comité scientifique et éthique enregistré
+  pour le projet ; la liste annuelle des avis est produite pour le délégué à la protection des données.
+proofs:
+- id: opinion-required
+  scope: product
+  claim: >-
+    Un projet sans avis favorable enregistré ne peut pas obtenir d'espace de travail.
+  test: null
+- id: annual-opinion-list
+  scope: product
+  claim: >-
+    La liste annuelle des avis rendus est produite à destination du délégué à la protection des données.
+  test: null
+evidence:
+- kind: generated-report
+  description: Liste annuelle des avis du comité scientifique et éthique
+- kind: site-attestation
+  description: Réception de la liste annuelle par le délégué à la protection des données

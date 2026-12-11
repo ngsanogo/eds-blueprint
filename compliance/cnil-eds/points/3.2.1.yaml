@@ -1,0 +1,15 @@
+id: 3.2.1
+row: 5
+section: '3.2'
+title: Gouvernance de l'entrepôt
+criterion: Une gouvernance organise et encadre le fonctionnement de l'entrepôt.
+checklist_page: 4
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : une gouvernance organise et encadre le fonctionnement de l'entrepôt.
+evidence:
+- kind: site-document
+  description: Décision instituant la gouvernance de l'entrepôt

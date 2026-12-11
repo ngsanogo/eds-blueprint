@@ -1,0 +1,29 @@
+id: SEC-ESP-1
+row: 83
+section: 10.SEC-ESP
+title: Espaces de travail étanches
+criterion: >-
+  Chercheurs manipulent les données uniquement dans des espaces par projet, étanches à l'entrepôt
+  et entre eux.
+checklist_page: 18
+allows_na: false
+type: technical
+component: workspaces
+phase: 3
+response: >-
+  Chaque projet travaille dans un espace qui lui est propre, sans accès à la base de l'entrepôt, aux
+  autres espaces ni à Internet.
+proofs:
+- id: workspace-cannot-reach-warehouse
+  scope: deployment
+  claim: Depuis un espace de travail, la base de l'entrepôt n'est pas joignable.
+  test: null
+- id: workspaces-isolated-from-each-other
+  scope: deployment
+  claim: >-
+    Depuis un espace de travail, les données d'un autre espace ne sont pas accessibles.
+  test: null
+- id: workspace-has-no-internet
+  scope: deployment
+  claim: Un espace de travail n'a aucun accès à Internet.
+  test: null

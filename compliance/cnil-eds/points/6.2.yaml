@@ -1,0 +1,24 @@
+id: '6.2'
+row: 23
+section: '6'
+title: Accès restreint aux données identifiantes
+criterion: >-
+  Accès et usage des identifiants limités aux finalités 5.5 et aux personnes chargées de ces opérations.
+checklist_page: 7
+allows_na: true
+type: technical
+component: nominative
+phase: 2
+response: >-
+  Seuls les comptes du profil restreint de ré-identification peuvent se connecter à la zone nominative.
+proofs:
+- id: nominative-login-restricted
+  scope: deployment
+  claim: >-
+    Un compte hors du profil de ré-identification ne peut pas se connecter à la base nominative.
+  test: null
+- id: no-role-spans-both-zones
+  scope: product
+  claim: >-
+    Aucun rôle de base de données ne donne accès à la fois à la zone nominative et à l'entrepôt.
+  test: null

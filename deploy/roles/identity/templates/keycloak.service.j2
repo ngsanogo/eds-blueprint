@@ -1,0 +1,51 @@
+[Unit]
+Description=Identity provider
+After=network-online.target {{ identity_database_service }}
+Wants=network-online.target
+# It starts with its database and restarts with it: a session the database
+# closed under it would fail the next person who signs in.
+Requires={{ identity_database_service }}
+StartLimitIntervalSec=0
+
+[Service]
+User={{ identity_account }}
+Group={{ identity_account }}
+Environment=JAVA_OPTS_KC_HEAP=-Xmx{{ identity_heap }}
+# What it offers, as a client, a server it connects to (the directory, its
+# database): the protocols and suites of the policy, on its groups.
+Environment="JAVA_OPTS_APPEND=-Djdk.tls.namedGroups={{ identity_tls_groups | join(',') }} -Djdk.tls.client.protocols={{ identity_directory.protocols | join(',') }} -Djdk.tls.client.cipherSuites={{ identity_directory.suites | join(',') }}"
+ExecStart={{ identity_home }}/bin/kc.sh --config-file={{ identity_etc }}/keycloak.conf start --optimized
+# Started means ready: what starts after it finds it answering.
+ExecStartPost=/usr/local/sbin/eds-blueprint-identity-ready
+TimeoutStartSec={{ identity_ready_seconds + 30 }}
+# The Java machine ends with this status when it is asked to stop.
+SuccessExitStatus=143
+TimeoutStopSec=60
+Restart=on-failure
+RestartSec=5
+# What it holds in memory, people's second factors among it, is never written to disk.
+LimitCORE=0
+MemorySwapMax=0
+
+NoNewPrivileges=true
+# It listens on the port people expect, and has no other privilege.
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+ProtectSystem=strict
+ReadWritePaths={{ identity_state }}
+ProtectHome=true
+PrivateTmp=true
+ProtectControlGroups=true
+{% if eds_blueprint_confine_system_calls | default(true) %}
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+SystemCallArchitectures=native
+{% endif %}
+
+[Install]
+WantedBy=multi-user.target

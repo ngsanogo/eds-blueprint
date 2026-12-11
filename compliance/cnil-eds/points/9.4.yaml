@@ -1,0 +1,23 @@
+id: '9.4'
+row: 49
+section: '9'
+title: Opposition par tout moyen
+criterion: Le droit d'opposition s'exerce par tout moyen, dès l'information.
+checklist_page: 13
+allows_na: false
+type: mixed
+component: opposition
+phase: 2
+response: >-
+  Une opposition est enregistrable quel que soit le canal (courrier, guichet, formulaire, case cochée
+  par le professionnel), avec sa date et son canal, dès l'information de la personne.
+proofs:
+- id: opposition-by-any-channel
+  scope: product
+  claim: >-
+    Le registre des oppositions accepte une opposition pour chacun des canaux prévus et en conserve
+    la date.
+  test: null
+evidence:
+- kind: site-document
+  description: Supports d'information indiquant comment s'opposer

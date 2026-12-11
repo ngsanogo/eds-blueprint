@@ -1,0 +1,25 @@
+id: SEC-LOG-1
+row: 56
+section: 10.SEC-LOG
+title: Systèmes distincts du soin
+criterion: >-
+  Collecte et stockage de l'entrepôt sur des systèmes distincts de la prise en charge.
+checklist_page: 14
+allows_na: false
+type: technical
+component: network
+phase: 1
+response: >-
+  La plateforme fonctionne sur des serveurs et des bases qui lui sont propres ; le seul échange avec
+  le système de soins est le dépôt de fichiers dans la zone d'alimentation.
+proofs:
+- id: only-deposit-flow-from-care-system
+  scope: deployment
+  claim: >-
+    Le seul flux accepté depuis le système d'information de soins est le dépôt vers la zone d'alimentation.
+  test: null
+- id: no-database-link-to-care-system
+  scope: deployment
+  claim: >-
+    Les bases de la plateforme n'ont aucun lien de base à base vers le système d'information de soins.
+  test: null

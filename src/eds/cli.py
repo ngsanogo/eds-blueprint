@@ -1,0 +1,564 @@
+"""The `eds` command.
+
+Exit status: 0 when the command succeeded, 1 when it ran and found a problem
+(an invalid registry, a refused gate), 2 when it could not run (bad usage, an
+unreadable input).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections import Counter
+from collections.abc import Sequence
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+
+from eds import __version__
+from eds.administration.administrators import (
+    AdministrationError,
+    administration,
+    render_administration,
+    sources,
+)
+from eds.compliance.assessment import gate
+from eds.compliance.dossier import DossierError, build_dossier, write_dossier
+from eds.compliance.evidence import EvidenceError, EvidenceRun, now, read_run
+from eds.compliance.model import LAST_PHASE, Export, PointType, ProofScope
+from eds.compliance.registry import (
+    DEFAULT_FRAMEWORK,
+    Registry,
+    RegistryError,
+    check_test_references,
+    load_registry,
+)
+from eds.compliance.site import SiteError, load_site
+from eds.entitlements.profiles import platform_profiles, render_profiles
+from eds.identity.accounts import hand_over, temporary_password
+from eds.identity.directory import DirectoryError, drift, render_directory
+from eds.identity.realm import REALM, administrators_client, client_drift, render_realm
+from eds.network.filtering import render_flow_table, render_nftables
+from eds.network.inventory import InventoryError, read_inventory, read_topology
+from eds.network.matrix import platform_matrix
+from eds.network.topology import Topology, TopologyError, from_inventory
+from eds.pki.authority import ROOT_KEY, PkiError, create_root, read_passphrase, sign_issuer
+from eds.pki.emergency import (
+    EMERGENCY_LIFETIME,
+    LONGEST_EMERGENCY,
+    create_emergency_key,
+    emergency_certificate,
+)
+
+OK, FOUND_PROBLEMS, CANNOT_RUN = 0, 1, 2
+
+
+class _CannotRunError(Exception):
+    pass
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="eds",
+        description="EDS Blueprint: a health-data warehouse platform with compliance as code.",
+    )
+    parser.add_argument("--version", action="version", version=f"eds {__version__}")
+    commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+
+    def with_registry(command: argparse.ArgumentParser) -> None:
+        command.add_argument(
+            "--registry",
+            type=Path,
+            default=Path("compliance"),
+            help="registry root (default: ./compliance)",
+        )
+        command.add_argument(
+            "--framework",
+            default=DEFAULT_FRAMEWORK,
+            help=f"check-list to use (default: {DEFAULT_FRAMEWORK})",
+        )
+
+    registry = commands.add_parser("registry", help="inspect the compliance registry")
+    registry_commands = registry.add_subparsers(dest="action", required=True, metavar="ACTION")
+    check = registry_commands.add_parser(
+        "check", help="validate the registry and the tests it names"
+    )
+    with_registry(check)
+    check.add_argument(
+        "--project-root",
+        type=Path,
+        default=Path(),
+        help="directory the test paths are relative to (default: .)",
+    )
+    stats = registry_commands.add_parser("stats", help="count points by type, phase and proof")
+    with_registry(stats)
+
+    gate_command = commands.add_parser(
+        "gate", help="refuse a change, or a release, whose proofs are not green"
+    )
+    with_registry(gate_command)
+    gate_command.add_argument(
+        "--evidence",
+        type=Path,
+        action="append",
+        default=[],
+        metavar="FILE",
+        help="evidence run to take into account (repeatable)",
+    )
+    gate_command.add_argument(
+        "--release",
+        action="store_true",
+        help="also refuse any technical or mixed point left without a test",
+    )
+
+    audit = commands.add_parser("audit", help="generate the compliance dossier")
+    with_registry(audit)
+    audit.add_argument(
+        "--evidence",
+        type=Path,
+        action="append",
+        default=[],
+        metavar="FILE",
+        help="evidence run to take into account (repeatable)",
+    )
+    audit.add_argument("--site", type=Path, help="the site's declarations file")
+    audit.add_argument(
+        "--inventory",
+        type=Path,
+        help="the site's Ansible inventory, to attach its flow matrix and filtering rules",
+    )
+    audit.add_argument("--out", type=Path, required=True, help="directory to write the dossier to")
+
+    network = commands.add_parser("network", help="derive a site's filtering from the flow matrix")
+    network_commands = network.add_subparsers(dest="action", required=True, metavar="ACTION")
+
+    def with_inventory(command: argparse.ArgumentParser) -> None:
+        command.add_argument(
+            "--inventory", type=Path, required=True, help="the site's Ansible inventory"
+        )
+
+    rules = network_commands.add_parser("rules", help="print a host's nftables configuration")
+    with_inventory(rules)
+    rules.add_argument("--host", required=True, help="inventory name of the host")
+    flows = network_commands.add_parser(
+        "flows", help="print the flow matrix as deployed on the site, for the dossier"
+    )
+    with_inventory(flows)
+
+    entitlements = commands.add_parser("entitlements", help="see how people are let in")
+    entitlements_commands = entitlements.add_subparsers(
+        dest="action", required=True, metavar="ACTION"
+    )
+    entitlements_commands.add_parser(
+        "profiles", help="print the entitlement profiles, as the dossier attaches them"
+    )
+
+    identity = commands.add_parser("identity", help="see how people sign in")
+    identity_commands = identity.add_subparsers(dest="action", required=True, metavar="ACTION")
+    identity_commands.add_parser(
+        "realm", help="print what deployment hands the identity provider, as JSON"
+    )
+    identity_commands.add_parser(
+        "client-drift",
+        help="read the administrators' client as the provider holds it (JSON, standard input); "
+        "print what differs from its definition",
+    )
+    directory = identity_commands.add_parser(
+        "directory",
+        help="print how the identity provider reads the site's directory, as JSON",
+    )
+    with_inventory(directory)
+    directory_drift = identity_commands.add_parser(
+        "directory-drift",
+        help="read the directory's component as the provider holds it (JSON, standard input); "
+        "print what differs from the site's declaration",
+    )
+    with_inventory(directory_drift)
+    temporary = identity_commands.add_parser(
+        "temporary-password",
+        help="write a first password the provider accepts, to be changed, in a file only you read",
+    )
+    temporary.add_argument("--out", type=Path, required=True, help="the file to write it to")
+
+    administration_command = commands.add_parser(
+        "administration", help="see who administers the servers and how they get in"
+    )
+    administration_commands = administration_command.add_subparsers(
+        dest="action", required=True, metavar="ACTION"
+    )
+    access = administration_commands.add_parser(
+        "access", help="print who may administer the servers and how they get in, as JSON"
+    )
+    with_inventory(access)
+
+    pki = commands.add_parser("pki", help="keep a site's root certificate authority")
+    pki_commands = pki.add_subparsers(dest="action", required=True, metavar="ACTION")
+
+    def with_root(command: argparse.ArgumentParser) -> None:
+        command.add_argument(
+            "--dir", type=Path, required=True, help="directory that holds the root authority"
+        )
+        command.add_argument(
+            "--passphrase-file",
+            type=Path,
+            required=True,
+            help="file whose content seals the root key",
+        )
+
+    root = pki_commands.add_parser(
+        "root", help="create the site's root authority, on the administrators' side"
+    )
+    with_root(root)
+    root.add_argument("--site", required=True, help="short name of the site, for the certificate")
+    issuer = pki_commands.add_parser(
+        "issuer", help="sign the issuing authority's certificate request with the root"
+    )
+    with_root(issuer)
+    issuer.add_argument(
+        "--request",
+        type=Path,
+        required=True,
+        help="the certificate request, in PEM; `-` reads it from standard input",
+    )
+    emergency_key = pki_commands.add_parser(
+        "emergency-key",
+        help="make the emergency SSH authority beside the root, once; print its public key",
+    )
+    with_root(emergency_key)
+    emergency = pki_commands.add_parser(
+        "emergency",
+        help="sign an emergency SSH certificate for a declared administrator, offline",
+    )
+    with_root(emergency)
+    with_inventory(emergency)
+    emergency.add_argument("--name", required=True, help="the administrator's account name")
+    emergency.add_argument(
+        "--public-key",
+        type=Path,
+        required=True,
+        help="the administrator's OpenSSH public key",
+    )
+    emergency.add_argument(
+        "--out",
+        type=Path,
+        help="where to write the certificate (default: beside the key, where ssh looks for it)",
+    )
+    emergency.add_argument(
+        "--minutes",
+        type=int,
+        default=int(EMERGENCY_LIFETIME.total_seconds() // 60),
+        help="how long the certificate lives "
+        f"(default {int(EMERGENCY_LIFETIME.total_seconds() // 60)}, "
+        f"at most {int(LONGEST_EMERGENCY.total_seconds() // 60)})",
+    )
+    return parser
+
+
+def _load(arguments: argparse.Namespace) -> Registry:
+    try:
+        return load_registry(arguments.registry, arguments.framework)
+    except RegistryError as error:
+        for problem in error.problems:
+            print(problem, file=sys.stderr)
+        raise _CannotRunError from error
+
+
+def _read_runs(paths: list[Path]) -> list[EvidenceRun]:
+    try:
+        return [read_run(path) for path in paths]
+    except EvidenceError as error:
+        print(error, file=sys.stderr)
+        raise _CannotRunError from error
+
+
+def _registry_check(arguments: argparse.Namespace) -> int:
+    try:
+        registry = load_registry(arguments.registry, arguments.framework)
+    except RegistryError as error:
+        for problem in error.problems:
+            print(problem, file=sys.stderr)
+        return FOUND_PROBLEMS
+    problems = check_test_references(registry, arguments.project_root)
+    for problem in problems:
+        print(problem, file=sys.stderr)
+    if problems:
+        return FOUND_PROBLEMS
+    print(f"{registry.framework.id}: {len(registry.points)} points, registry is valid")
+    return OK
+
+
+def _registry_stats(arguments: argparse.Namespace) -> int:
+    registry = _load(arguments)
+    points = registry.points
+    print(f"{registry.framework.title} ({registry.framework.version}): {len(points)} points")
+
+    print("\nBy type")
+    by_type = Counter(point.type for point in points)
+    for point_type in PointType:
+        print(f"  {point_type.value:<16}{by_type[point_type]:>4}")
+
+    print("\nBy phase (points / proofs with a test / proofs declared)")
+    for phase in range(LAST_PHASE + 1):
+        in_phase = [point for point in points if point.phase == phase]
+        if not in_phase:
+            continue
+        proofs = [proof for point in in_phase for proof in point.proofs]
+        written = sum(proof.test is not None for proof in proofs)
+        print(f"  phase {phase}{len(in_phase):>10}{written:>6} /{len(proofs):>4}")
+
+    proofs = [proof for point in points for proof in point.proofs]
+    print("\nProofs by scope (with a test / declared)")
+    for scope in ProofScope:
+        in_scope = [proof for proof in proofs if proof.scope is scope]
+        written = sum(proof.test is not None for proof in in_scope)
+        print(f"  {scope.value:<16}{written:>4} /{len(in_scope):>4}")
+    return OK
+
+
+def _gate(arguments: argparse.Namespace) -> int:
+    registry = _load(arguments)
+    runs = _read_runs(arguments.evidence)
+    scopes = frozenset(ProofScope) if arguments.release else frozenset(run.scope for run in runs)
+    violations = gate(registry, runs, scopes=scopes, release=arguments.release)
+    for violation in violations:
+        print(violation, file=sys.stderr)
+    kind = "release" if arguments.release else "change"
+    if violations:
+        print(f"gate refused the {kind}: {len(violations)} violation(s)", file=sys.stderr)
+        return FOUND_PROBLEMS
+    print(f"gate passed for the {kind}")
+    return OK
+
+
+def _audit(arguments: argparse.Namespace) -> int:
+    registry = _load(arguments)
+    runs = _read_runs(arguments.evidence)
+    site = None
+    if arguments.site is not None:
+        try:
+            site = load_site(arguments.site, registry)
+        except SiteError as error:
+            for problem in error.problems:
+                print(problem, file=sys.stderr)
+            return CANNOT_RUN
+    dossier = build_dossier(
+        registry,
+        runs,
+        site,
+        generated_at=now(),
+        product_version=__version__,
+        exports=_exports(arguments),
+    )
+    try:
+        written = write_dossier(dossier, arguments.out)
+    except DossierError as error:
+        print(error, file=sys.stderr)
+        return CANNOT_RUN
+    summary = Counter(item.answer for item in dossier.assessments)
+    counts = ", ".join(f"{answer.value}: {count}" for answer, count in summary.most_common())
+    print(f"{len(written)} files written to {arguments.out} ({counts})")
+    return OK
+
+
+def _topology(arguments: argparse.Namespace) -> Topology:
+    try:
+        return read_topology(arguments.inventory)
+    except InventoryError as error:
+        print(error, file=sys.stderr)
+        raise _CannotRunError from error
+
+
+def _exports(arguments: argparse.Namespace) -> dict[Export, dict[str, str]]:
+    """What the platform attaches to a dossier by itself, and from the site's inventory."""
+    exports = {
+        Export.ENTITLEMENT_PROFILES: {
+            "profils-d-habilitation.md": render_profiles(platform_profiles())
+        }
+    }
+    if arguments.inventory is not None:
+        matrix, topology = platform_matrix(), _topology(arguments)
+        exports[Export.FLOW_MATRIX] = {"matrice-de-flux.md": render_flow_table(matrix, topology)}
+        exports[Export.HOST_RULESETS] = {
+            f"{host.name}.nft": render_nftables(matrix, topology, host.name)
+            for host in topology.hosts
+        }
+    return exports
+
+
+def _network_rules(arguments: argparse.Namespace) -> int:
+    topology = _topology(arguments)
+    try:
+        ruleset = render_nftables(platform_matrix(), topology, arguments.host)
+    except KeyError:
+        print(f"`{arguments.host}` is not a host of the platform", file=sys.stderr)
+        return CANNOT_RUN
+    print(ruleset, end="")
+    return OK
+
+
+def _network_flows(arguments: argparse.Namespace) -> int:
+    print(render_flow_table(platform_matrix(), _topology(arguments)), end="")
+    return OK
+
+
+def _entitlements_profiles(_arguments: argparse.Namespace) -> int:
+    print(render_profiles(platform_profiles()), end="")
+    return OK
+
+
+def _identity_realm(_arguments: argparse.Namespace) -> int:
+    # The realm holds the password policy, rules about passwords, and never a password.
+    print(render_realm(platform_profiles()), end="")
+    return OK
+
+
+def _identity_client_drift(_arguments: argparse.Namespace) -> int:
+    try:
+        held = json.load(sys.stdin)
+    except ValueError:
+        print(
+            "standard input is not the provider's JSON representation of a client", file=sys.stderr
+        )
+        return CANNOT_RUN
+    print(json.dumps(client_drift(administrators_client(), held if isinstance(held, dict) else {})))
+    return OK
+
+
+def _identity_directory(arguments: argparse.Namespace) -> int:
+    print(render_directory(*_site(arguments), REALM), end="")
+    return OK
+
+
+def _identity_directory_drift(arguments: argparse.Namespace) -> int:
+    inventory, topology = _site(arguments)
+    try:
+        held = json.load(sys.stdin)
+    except ValueError:
+        print(
+            "standard input is not the provider's JSON representation of a component",
+            file=sys.stderr,
+        )
+        return CANNOT_RUN
+    print(json.dumps(drift(inventory, topology, held)))
+    return OK
+
+
+def _identity_temporary_password(arguments: argparse.Namespace) -> int:
+    try:
+        hand_over(arguments.out, temporary_password())
+    except OSError as error:
+        print(f"cannot write {arguments.out}: {error.strerror}", file=sys.stderr)
+        return CANNOT_RUN
+    print(f"temporary password written to {arguments.out}, readable by you alone")
+    return OK
+
+
+def _site(arguments: argparse.Namespace) -> tuple[dict[str, Any], Topology]:
+    """The site's inventory as Ansible reads it, and its checked topology."""
+    try:
+        inventory = read_inventory(arguments.inventory)
+    except InventoryError as error:
+        print(error, file=sys.stderr)
+        raise _CannotRunError from error
+    return inventory, from_inventory(inventory, platform_matrix())
+
+
+def _administration_access(arguments: argparse.Namespace) -> int:
+    print(render_administration(*_site(arguments)), end="")
+    return OK
+
+
+def _pki_emergency_key(arguments: argparse.Namespace) -> int:
+    passphrase = read_passphrase(arguments.passphrase_file)
+    print(create_emergency_key(arguments.dir, passphrase).read_text(encoding="ascii"), end="")
+    return OK
+
+
+def _pki_emergency(arguments: argparse.Namespace) -> int:
+    passphrase = read_passphrase(arguments.passphrase_file)
+    inventory, topology = _site(arguments)
+    declared = {entry["name"] for entry in administration(inventory, topology)["administrators"]}
+    if arguments.name not in declared:
+        raise PkiError(f"`{arguments.name}` is not an administrator the site declares")
+    try:
+        public_key = arguments.public_key.read_bytes()
+    except OSError as error:
+        raise PkiError(f"cannot read {arguments.public_key}: {error.strerror}") from error
+    certificate = emergency_certificate(
+        arguments.dir,
+        passphrase,
+        principal=arguments.name,
+        public_key=public_key,
+        allowed_from=sources(topology),
+        lifetime=timedelta(minutes=arguments.minutes),
+        now=now(),
+    )
+    stem = arguments.public_key.name.removesuffix(".pub")
+    written = arguments.out or arguments.public_key.with_name(f"{stem}-cert.pub")
+    try:
+        written.write_bytes(certificate)
+    except OSError as error:
+        raise PkiError(f"cannot write {written}: {error.strerror}") from error
+    print(f"emergency certificate for `{arguments.name}`: {written}")
+    print(f"it lives {arguments.minutes} minutes; every server logs its use as an emergency")
+    return OK
+
+
+def _pki_root(arguments: argparse.Namespace) -> int:
+    passphrase = read_passphrase(arguments.passphrase_file)
+    certificate = create_root(arguments.dir, passphrase, arguments.site, now=now())
+    print(f"root authority created: {certificate}")
+    print(f"keep {arguments.dir / ROOT_KEY} and its passphrase offline once the site is deployed")
+    return OK
+
+
+def _pki_issuer(arguments: argparse.Namespace) -> int:
+    passphrase = read_passphrase(arguments.passphrase_file)
+    try:
+        from_stdin = str(arguments.request) == "-"
+        request = sys.stdin.buffer.read() if from_stdin else arguments.request.read_bytes()
+    except OSError as error:
+        raise PkiError(f"cannot read the request {arguments.request}: {error.strerror}") from error
+    certificate = sign_issuer(arguments.dir, passphrase, request, now=now())
+    print(certificate.decode("ascii"), end="")
+    return OK
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    arguments = _parser().parse_args(argv)
+    handlers = {
+        ("registry", "check"): _registry_check,
+        ("registry", "stats"): _registry_stats,
+        ("gate", None): _gate,
+        ("audit", None): _audit,
+        ("network", "rules"): _network_rules,
+        ("network", "flows"): _network_flows,
+        ("entitlements", "profiles"): _entitlements_profiles,
+        ("identity", "realm"): _identity_realm,
+        ("identity", "client-drift"): _identity_client_drift,
+        ("identity", "directory"): _identity_directory,
+        ("identity", "directory-drift"): _identity_directory_drift,
+        ("identity", "temporary-password"): _identity_temporary_password,
+        ("administration", "access"): _administration_access,
+        ("pki", "root"): _pki_root,
+        ("pki", "issuer"): _pki_issuer,
+        ("pki", "emergency-key"): _pki_emergency_key,
+        ("pki", "emergency"): _pki_emergency,
+    }
+    handler = handlers[(arguments.command, getattr(arguments, "action", None))]
+    try:
+        return handler(arguments)
+    except TopologyError as error:
+        for problem in error.problems:
+            print(problem, file=sys.stderr)
+        return FOUND_PROBLEMS
+    except PkiError as error:
+        print(error, file=sys.stderr)
+        return CANNOT_RUN
+    except (AdministrationError, DirectoryError) as error:
+        for problem in error.problems:
+            print(problem, file=sys.stderr)
+        return FOUND_PROBLEMS
+    except _CannotRunError:
+        return CANNOT_RUN

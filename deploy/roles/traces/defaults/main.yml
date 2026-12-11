@@ -1,0 +1,53 @@
+# Every host sends its journal to one collector, over TLS, each side proving
+# who it is with its certificate. The collector keeps one file per sending
+# host and per day, and drops the days older than the retention.
+
+# The host that collects and keeps the traces.
+traces_collector: "{{ groups['services'] | first }}"
+# The port of the flow `traces` in the flow matrix.
+traces_port: 2514
+# How long the collector keeps a trace it received, in days: six months to a
+# year, its copies in the backups included; the purge refuses anything else.
+# Each host's own journal is held to it too. With the backups' 63 days, the
+# default leaves a month for a trace that waited on its host while the
+# collector was away.
+traces_retention_days: 270
+# How long a copy of a trace, in a backup of the store, may outlive the trace:
+# the longest a backup stays on the site's storage (ADR 16).
+traces_copies_days: 63
+
+traces_store: /var/log/eds-blueprint/traces
+traces_tool: /usr/local/lib/eds-blueprint/purge_traces.py
+# The purge, as the product ships it.
+traces_tool_source: "{{ playbook_dir }}/../src/eds/traces/purge.py"
+traces_collector_address: "{{ hostvars[traces_collector].eds_blueprint_address }}"
+# The hosts whose certificates the collector lets in.
+traces_senders: >-
+  {{ ['admin', 'services', 'intake', 'nominative', 'warehouse', 'workspaces', 'airlock']
+     | map('extract', groups) | flatten | unique | sort }}
+# What both ends negotiate, within the platform's TLS policy (OpenSSL's names).
+traces_tls:
+  MinProtocol: TLSv1.2
+  CipherString: ECDHE+AESGCM:ECDHE+CHACHA20
+  Groups: P-256:P-384:P-521:X25519
+traces_certificate: /etc/eds-blueprint/tls
+
+# Administrators' sessions (ADR 15): what the terminal shows of every session
+# run as another account, recorded by sudo and sent to a store on the
+# collector, beside the traces. Over TLS, each side proving who it is.
+traces_sessions_port: 30344
+traces_sessions_store: /var/log/eds-blueprint/sessions
+# A host keeps here the sessions it records while that store cannot be
+# reached: no administration waits for the collector. Kept as long.
+traces_held_port: 30343
+traces_held_store: /var/log/eds-blueprint/sessions-held
+# sudo shows the store its own certificate without the issuing authority's:
+# the store trusts both the root and that authority.
+traces_sessions_authorities: /etc/eds-blueprint/sessions-authorities.crt
+# What the store negotiates, within the platform's TLS policy (OpenSSL's names).
+traces_sessions_tls12: [ECDHE-ECDSA-AES256-GCM-SHA384, ECDHE-ECDSA-AES128-GCM-SHA256]
+traces_sessions_tls13: [TLS_AES_256_GCM_SHA384, TLS_AES_128_GCM_SHA256, TLS_CHACHA20_POLY1305_SHA256]
+# Every store this host keeps, purged with the same retention.
+traces_stores: >-
+  {{ ([traces_store, traces_sessions_store] if inventory_hostname == traces_collector else [])
+     + [traces_held_store] }}

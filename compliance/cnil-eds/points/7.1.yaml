@@ -1,0 +1,27 @@
+id: '7.1'
+row: 26
+section: '7'
+title: Durée de conservation RGPD
+criterion: >-
+  La conservation respecte l'article 5.1.e du RGPD (limitation et archivage encadré).
+checklist_page: 7
+allows_na: false
+type: mixed
+component: retention
+phase: 2
+response: >-
+  Chaque enregistrement porte sa date de collecte ; la durée de conservation est un paramètre borné
+  à vingt ans, appliqué par une purge planifiée.
+proofs:
+- id: collection-date-mandatory
+  scope: product
+  claim: Un enregistrement sans date de collecte est rejeté à l'alimentation.
+  test: null
+- id: retention-bounded
+  scope: product
+  claim: >-
+    Une durée de conservation supérieure à vingt ans est refusée par la configuration.
+  test: null
+evidence:
+- kind: site-attestation
+  description: Durées de conservation arrêtées par le responsable de traitement

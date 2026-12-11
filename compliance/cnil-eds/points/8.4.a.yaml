@@ -1,0 +1,24 @@
+id: 8.4.a
+row: 43
+section: '8'
+title: Portail de transparence
+criterion: >-
+  Un portail de transparence informe des projets de réutilisation ; les notes y renvoient.
+checklist_page: 12
+allows_na: false
+type: mixed
+component: transparency
+phase: 5
+response: >-
+  Le portail de transparence publie la liste des projets qui réutilisent les données de l'entrepôt
+  ; les notes d'information y renvoient.
+proofs:
+- id: approved-project-published
+  scope: product
+  claim: >-
+    Tout projet approuvé apparaît sur le portail de transparence avant l'ouverture de son espace de
+    travail.
+  test: null
+evidence:
+- kind: site-document
+  description: Notes d'information mentionnant l'adresse du portail de transparence

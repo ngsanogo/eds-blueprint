@@ -1,0 +1,142 @@
+# The flow matrix: every network flow the platform needs, and no other.
+#
+# Each host's filtering rules are generated from this file and from the site's
+# inventory, with default deny in both directions. A flow that is not here
+# does not exist; adding one is a reviewed change to this file.
+#
+# A party is a zone, `platform` (every host of the platform), or one of the
+# `externals` below, whose addresses the site declares in its inventory.
+# `channel` says what protects the flow on the wire: `ssh`, `tls`, or
+# `cleartext`. A cleartext flow goes only to one of the site's own services
+# and says why in `cleartext_reason`.
+# `purpose`, `label` and `cleartext_reason` are in French: they are exported
+# as audit evidence.
+
+externals:
+  - id: admin-workstations
+    label: Postes des administrateurs
+  - id: backup-storage
+    label: Stockage des sauvegardes de l'établissement
+    # The port is the site's: the SSH server that offers its storage.
+    site_port: true
+  - id: directory
+    label: Annuaire de l'établissement
+    # The port is the site's: LDAP over TLS, on the port its servers offer it.
+    site_port: true
+  - id: dns
+    label: Serveurs de noms de l'établissement
+  - id: ntp
+    label: Serveurs de temps de l'établissement
+  - id: package-mirror
+    label: Miroir de paquets de l'établissement
+    # The port is the site's: an internal mirror or a caching proxy.
+    site_port: true
+  - id: workstations
+    label: Postes des personnes habilitées
+
+flows:
+  - id: bastion-entry
+    source: admin-workstations
+    destination: admin
+    protocol: tcp
+    port: 22
+    channel: ssh
+    purpose: Accès des administrateurs au bastion
+  - id: administration
+    source: admin
+    destination: platform
+    protocol: tcp
+    port: 22
+    channel: ssh
+    purpose: Administration des serveurs depuis le bastion
+  - id: certificate-authority
+    source: platform
+    destination: services
+    protocol: tcp
+    port: 8443
+    channel: tls
+    purpose: Délivrance et renouvellement des certificats des serveurs
+  - id: traces
+    source: platform
+    destination: services
+    protocol: tcp
+    port: 2514
+    channel: tls
+    purpose: Envoi des traces de chaque serveur au collecteur
+  - id: sessions
+    source: platform
+    destination: services
+    protocol: tcp
+    port: 30344
+    channel: tls
+    purpose: Enregistrement des sessions d'administration au magasin des traces
+  - id: identity
+    source: workstations
+    destination: services
+    protocol: tcp
+    port: 443
+    channel: tls
+    purpose: Authentification des personnes auprès du fournisseur d'identité
+  - id: administrator-sign-in
+    source: admin-workstations
+    destination: services
+    protocol: tcp
+    port: 443
+    channel: tls
+    purpose: Authentification des administrateurs auprès du fournisseur d'identité
+  - id: administrator-certificates
+    source: admin-workstations
+    destination: services
+    protocol: tcp
+    port: 8443
+    channel: tls
+    purpose: Délivrance aux administrateurs authentifiés de leur certificat SSH du jour
+  - id: directory
+    source: services
+    destination: directory
+    protocol: tcp
+    channel: tls
+    purpose: >-
+      Vérification auprès de l'annuaire de l'établissement de l'identité et du mot de passe des
+      personnes qui s'authentifient
+  - id: backups
+    source: services
+    destination: backup-storage
+    protocol: tcp
+    channel: ssh
+    purpose: Envoi des sauvegardes, chiffrées sur le serveur, au stockage de l'établissement
+  - id: name-resolution-udp
+    source: platform
+    destination: dns
+    protocol: udp
+    port: 53
+    channel: cleartext
+    purpose: Résolution de noms
+    cleartext_reason: &names >-
+      Noms de machines seulement, aucune donnée de l'entrepôt ; le service est celui de
+      l'établissement
+  - id: name-resolution-tcp
+    source: platform
+    destination: dns
+    protocol: tcp
+    port: 53
+    channel: cleartext
+    purpose: Résolution de noms (réponses longues)
+    cleartext_reason: *names
+  - id: time
+    source: platform
+    destination: ntp
+    protocol: udp
+    port: 123
+    channel: cleartext
+    purpose: Synchronisation de l'heure
+    cleartext_reason: >-
+      Heure seulement, aucune donnée de l'entrepôt ; le service est celui de l'établissement
+  - id: packages
+    source: platform
+    destination: package-mirror
+    protocol: tcp
+    channel: cleartext
+    purpose: Installation et mises à jour de sécurité des paquets
+    cleartext_reason: >-
+      Paquets publics, aucune donnée de l'entrepôt ; leur signature est vérifiée à l'installation

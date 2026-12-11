@@ -1,0 +1,24 @@
+# Changes nothing. Tells the deployment proofs where the identity provider is.
+
+- name: Describe where people sign in
+  ansible.builtin.set_fact:
+    identity_observed:
+      host: "{{ inventory_hostname == identity_host }}"
+      address: "{{ eds_blueprint_address }}"
+      service: keycloak.service
+      url: "{{ identity_url }}"
+      root: "{{ identity_certificate }}/root_ca.crt"
+      client: "{{ identity_client }}"
+      key: "{{ identity_key }}"
+      account: "{{ identity_account }}"
+      database: "{{ identity_database }}"
+      passwords_file: "{{ identity_passwords_dir }}/{{ identity_passwords_file }}"
+      renew_tool: "{{ identity_renew_tool }}"
+      renew_wrapper: /usr/local/sbin/eds-blueprint-identity-renew
+      renew_timer: eds-blueprint-identity-renew.timer
+      renew_service: eds-blueprint-identity-renew.service
+      renew_days: "{{ identity_renew_days }}"
+      renew_groups: "{{ identity_renew_groups }}"
+      identity_manager: identity-manager
+      directory_vault: "{{ identity_vault }}"
+      directory_trusted: "{{ identity_directory_trusted }}"

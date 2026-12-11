@@ -1,0 +1,18 @@
+id: SEC-EXP-5
+row: 91
+section: 10.SEC-EXP
+title: Export des restitutions sous contrôle
+criterion: Restitutions SEC-EXP-4 exportées selon SEC-EXP-2 et SEC-EXP-3.
+checklist_page: 20
+allows_na: true
+type: technical
+component: indicators
+phase: 4
+response: >-
+  L'export d'une restitution suit le même contrôle et la même validation que tout autre export.
+proofs:
+- id: indicator-export-through-airlock
+  scope: product
+  claim: >-
+    L'export d'une restitution suit le même contrôle et la même validation que tout autre export.
+  test: null

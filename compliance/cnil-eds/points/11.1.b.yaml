@@ -1,0 +1,17 @@
+id: 11.1.b
+row: 110
+section: '11'
+title: Répartition sécurité / violations
+criterion: >-
+  Le contrat répartit les responsabilités de sécurité et de gestion des violations.
+checklist_page: 23
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : le contrat répartit les responsabilités en matière de sécurité et
+  de gestion des violations de données.
+evidence:
+- kind: site-document
+  description: Clauses du contrat sur la sécurité et la gestion des violations

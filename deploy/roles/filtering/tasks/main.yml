@@ -1,0 +1,62 @@
+# Default deny on every host, in and out; the only flows accepted are those
+# the flow matrix declares. The ruleset is generated, never written by hand.
+
+- name: Install nftables
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Look for the platform's table
+  ansible.builtin.command:
+    argv: [nft, list, table, inet, eds_blueprint]
+  register: filtering_table
+  changed_when: false
+  failed_when: false
+
+# A connection opened before the kernel tracked connections is not
+# "established" for a ruleset loaded later: its session would freeze as soon as
+# the host answers. So tracking starts first, and the session that loads the
+# ruleset is opened after it.
+- name: Start tracking connections before filtering them
+  ansible.builtin.command:
+    argv: [nft, -f, "-"]
+    stdin: |
+      table inet eds_blueprint {
+          chain track {
+              type filter hook input priority filter; policy accept;
+              ct state established accept
+          }
+      }
+  when: filtering_table.rc != 0
+  changed_when: true
+
+- name: Reconnect, on a tracked connection
+  ansible.builtin.meta: reset_connection
+
+- name: Write the ruleset derived from the flow matrix
+  ansible.builtin.copy:
+    content: "{{ lookup('ansible.builtin.pipe', filtering_render) }}\n"
+    dest: /etc/nftables.conf
+    owner: root
+    group: root
+    mode: "0600"
+    validate: nft -c -f %s
+  vars:
+    filtering_render: >-
+      eds network rules
+      --inventory {{ inventory_dir | quote }}
+      --host {{ inventory_hostname | quote }}
+  register: filtering_ruleset
+
+- name: Load the ruleset
+  ansible.builtin.command:
+    argv: [nft, -f, /etc/nftables.conf]
+  changed_when: filtering_ruleset is changed or filtering_table.rc != 0
+
+- name: Load the ruleset at boot
+  ansible.builtin.systemd_service:
+    name: nftables.service
+    enabled: true

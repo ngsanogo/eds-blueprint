@@ -1,0 +1,17 @@
+id: '13.4'
+row: 116
+section: '13'
+title: AIPD revue régulièrement
+criterion: >-
+  AIPD réexaminée et mise à jour en cas de changement substantiel ou nouveaux risques.
+checklist_page: 24
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : l'analyse d'impact est réexaminée régulièrement et à chaque changement
+  important.
+evidence:
+- kind: site-document
+  description: Historique des révisions de l'analyse d'impact

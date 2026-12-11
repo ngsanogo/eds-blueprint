@@ -1,0 +1,27 @@
+id: 7.2.a
+row: 27
+section: '7'
+title: Suppression des données sensibles à 20 ans
+criterion: Données sensibles (5.2.1.2) supprimées au plus tard 20 ans après collecte.
+checklist_page: 8
+allows_na: false
+type: technical
+component: retention
+phase: 2
+response: >-
+  Une purge planifiée supprime de l'entrepôt toute donnée collectée depuis plus de vingt ans et en
+  dresse le procès-verbal.
+proofs:
+- id: purge-after-retention
+  scope: product
+  claim: >-
+    La purge supprime de l'entrepôt toute donnée dont la collecte remonte à plus de vingt ans.
+  test: null
+- id: purge-scheduled
+  scope: deployment
+  claim: >-
+    La purge est planifiée et sa dernière exécution date de moins de trente-cinq jours.
+  test: null
+evidence:
+- kind: generated-report
+  description: Procès-verbal de chaque purge (volumes par table, sans donnée individuelle)

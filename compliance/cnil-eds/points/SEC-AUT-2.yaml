@@ -1,0 +1,28 @@
+id: SEC-AUT-2
+row: 81
+section: 10.SEC-AUT
+title: MFA interne et externe
+criterion: Authentification forte pour les accès internes et externes.
+checklist_page: 18
+allows_na: false
+type: technical
+component: identity
+phase: 1
+response: >-
+  Tous les points d'entrée, internes comme externes, délèguent l'authentification au fournisseur
+  d'identité. L'accès d'administration le fait déjà : seul un certificat délivré après une connexion
+  à deux facteurs ouvre les serveurs, hors certificat d'urgence, signé hors ligne et nommé comme tel.
+  Les espaces de travail et le portail suivront.
+proofs:
+- id: administration-delegates
+  scope: deployment
+  claim: >-
+    L'accès d'administration aux serveurs n'est ouvert que par un certificat que l'autorité délivre
+    après une connexion à deux facteurs auprès du fournisseur d'identité.
+  test: tests/deployment/test_administration.py::test_only_a_certificate_the_platform_signed_for_the_person_opens_the_servers
+- id: every-entry-point-delegates
+  scope: deployment
+  claim: >-
+    Tous les points d'entrée, internes comme externes, délèguent l'authentification au fournisseur
+    d'identité avec second facteur.
+  test: null

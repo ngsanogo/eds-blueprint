@@ -1,0 +1,67 @@
+id: SEC-LOG-2
+row: 57
+section: 10.SEC-LOG
+title: Chiffrement au repos et gestion des clés
+criterion: >-
+  Données chiffrées au repos (RGS B1) avec procédure opérationnelle de gestion des clés.
+checklist_page: 14
+allows_na: false
+type: mixed
+component: storage-encryption
+phase: 1
+response: >-
+  Les volumes de données sont chiffrés (LUKS2, AES-256) avec une clé par zone ; les clés suivent une
+  procédure de création, de rotation et de révocation. Les mots de passe et les clés de la plateforme
+  sont gardés dans un coffre à secrets que seules ouvrent les parts de sa clé, détenues par les
+  administrateurs ; il n'est joignable que depuis son propre serveur et trace chaque demande.
+proofs:
+- id: data-volumes-encrypted
+  scope: deployment
+  claim: >-
+    Chaque volume de données est chiffré avec un algorithme et une taille de clé conformes à l'annexe
+    B1 du RGS.
+  test: null
+- id: one-key-per-zone
+  scope: deployment
+  claim: Deux zones n'utilisent jamais la même clé de chiffrement.
+  test: null
+- id: key-rotation-keeps-data
+  scope: deployment
+  claim: La rotation d'une clé de zone s'exécute sans perte de données.
+  test: null
+- id: secrets-store-shipped-closed
+  scope: product
+  claim: >-
+    Le coffre à secrets est livré sans accès par le réseau, sans moyen de s'ouvrir seul, et avec
+    l'enregistrement de chaque demande.
+  test: tests/secrets_store/test_role.py::test_the_store_answers_on_a_socket_of_its_host_and_records_requests
+- id: secrets-store-opened-by-shares
+  scope: deployment
+  claim: >-
+    Le coffre à secrets ne s'ouvre qu'avec plusieurs parts de sa clé, détenues par les
+    administrateurs ; il n'écoute sur aucune adresse du réseau et seul son propre compte accède à ce
+    qu'il conserve.
+  test: tests/deployment/test_secrets.py::test_the_secrets_store_opens_only_with_the_administrators_shares
+- id: authority-key-password-in-memory
+  scope: deployment
+  claim: >-
+    Le mot de passe qui ouvre la clé de l'autorité de certification n'est écrit sur aucun disque de
+    son serveur : le coffre à secrets le garde, et l'autorité le reçoit en mémoire.
+  test: tests/deployment/test_secrets.py::test_the_password_of_the_authority_key_is_kept_in_memory_only
+- id: directory-password-in-memory
+  scope: deployment
+  claim: >-
+    Le mot de passe avec lequel le fournisseur d'identité lit l'annuaire de l'établissement n'est écrit
+    sur aucun disque de son serveur : le coffre à secrets le garde, et le fournisseur le reçoit en
+    mémoire.
+  test: tests/deployment/test_directory.py::test_the_directory_password_is_kept_in_memory_only
+- id: secrets-store-requests-traced
+  scope: deployment
+  claim: >-
+    Une demande faite au coffre à secrets, même refusée, se retrouve dans l'entrepôt de traces.
+  test: tests/deployment/test_secrets.py::test_requests_to_the_secrets_store_are_traced
+evidence:
+- kind: generated-report
+  description: Procédure de gestion des clés (création, rotation, révocation, séquestre)
+- kind: site-attestation
+  description: Validation de la procédure et désignation des détenteurs de clés

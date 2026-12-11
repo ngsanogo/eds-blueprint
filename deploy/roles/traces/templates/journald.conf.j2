@@ -1,0 +1,8 @@
+# Written by the deployment; changes made here are lost.
+[Journal]
+# The host's own journal is kept no longer than the traces it sends.
+MaxRetentionSec={{ traces_retention_days }}day
+# One journal for the host: a journal per user, once idle, is never dropped.
+SplitMode=none
+# The trace service reads the journal itself.
+ForwardToSyslog=no

@@ -1,0 +1,6 @@
+name: EDS Blueprint
+paths-ignore:
+  - build/**
+  - .lab/**
+  - deploy/.software/**
+  - "**/.venv/**"

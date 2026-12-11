@@ -1,0 +1,19 @@
+id: 8.2.3.4
+row: 37
+section: '8'
+title: Dérogation pour effort disproportionné
+criterion: >-
+  Toute exception à l'information individuelle est fondée sur un effort disproportionné, limitée aux
+  catégories concernées.
+checklist_page: 10
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : toute exception à l'information individuelle repose sur un effort
+  disproportionné, justifié et limité aux catégories de personnes concernées.
+evidence:
+- kind: site-document
+  description: >-
+    Justification de l'effort disproportionné inscrite au registre des activités de traitement

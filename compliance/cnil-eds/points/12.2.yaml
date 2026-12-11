@@ -1,0 +1,23 @@
+id: '12.2'
+row: 114
+section: '12'
+title: Pas de transfert hors protection adéquate
+criterion: Aucun transfert de données identifiantes hors UE / pays non adéquat.
+checklist_page: 24
+allows_na: false
+type: mixed
+component: network
+phase: 1
+response: >-
+  Les serveurs des zones de données n'ont aucune sortie vers Internet. L'absence d'accès distant depuis
+  l'extérieur de l'Union européenne reste à attester par l'établissement.
+proofs:
+- id: no-internet-egress
+  scope: deployment
+  claim: Aucun serveur des zones de données n'a de sortie vers Internet.
+  test: tests/deployment/test_filtering.py::test_no_host_reaches_the_internet
+evidence:
+- kind: site-attestation
+  description: >-
+    Attestation sur la localisation de l'hébergement et l'absence d'accès distant hors de l'Union
+    européenne

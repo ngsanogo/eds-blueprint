@@ -1,0 +1,26 @@
+id: SEC-REI-3
+row: 102
+section: 10.SEC-REI
+title: Ré-identification en urgence médicale
+criterion: >-
+  Procédure sécurisée pour ré-identifier en urgence médicale via la table de correspondance.
+checklist_page: 22
+allows_na: true
+type: mixed
+component: rights
+phase: 5
+response: >-
+  Une procédure d'urgence restitue l'identité d'un patient à partir de son pseudonyme, avec un motif
+  obligatoire et une alerte au délégué à la protection des données.
+proofs:
+- id: emergency-reidentification
+  scope: product
+  claim: >-
+    La procédure d'urgence restitue l'identité à partir du pseudonyme, exige un motif et alerte le
+    délégué à la protection des données.
+  test: null
+evidence:
+- kind: generated-report
+  description: Trace de chaque ré-identification d'urgence
+- kind: site-document
+  description: Procédure de ré-identification d'urgence validée

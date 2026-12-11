@@ -1,0 +1,125 @@
+# Every host sends its journal to the collector; the collector keeps it, by
+# sending host and by day, for a bounded time. Administrators' sessions are
+# kept the same way and as long.
+
+# Asked of the purge itself, before any host is touched.
+- name: Check that traces and their copies are kept six months to a year
+  ansible.builtin.command:
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ traces_tool_source }}"
+      - --days={{ traces_retention_days }}
+      - --copies={{ traces_copies_days }}
+  delegate_to: localhost
+  become: false
+  run_once: true
+  changed_when: false
+
+- name: Install the trace service
+  ansible.builtin.apt:
+    name: [rsyslog, rsyslog-relp]
+    state: present
+    install_recommends: false
+
+- name: Create the trace store, on the collector
+  ansible.builtin.file:
+    path: "{{ traces_store }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  when: inventory_hostname == traces_collector
+
+- name: Record administrators' sessions, and keep them beside the traces
+  ansible.builtin.import_tasks: sessions.yml
+
+- name: Create the directory of the platform's tools
+  ansible.builtin.file:
+    path: "{{ traces_tool | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install the purge of the stores
+  ansible.builtin.copy:
+    src: "{{ traces_tool_source }}"
+    dest: "{{ traces_tool }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Install the daily purge
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+  loop: [eds-blueprint-traces-purge.service, eds-blueprint-traces-purge.timer]
+  register: traces_purge
+
+- name: Purge every day, from now on and after a boot
+  ansible.builtin.systemd_service:
+    name: eds-blueprint-traces-purge.timer
+    enabled: true
+    state: "{{ 'restarted' if traces_purge is changed else 'started' }}"
+    daemon_reload: "{{ traces_purge is changed }}"
+
+- name: Create the directory of the journal's settings
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"  # NOSONAR - systemd's own directory; the file the platform puts in it is root's alone
+
+- name: Keep the host's own journal no longer than the traces
+  ansible.builtin.template:
+    src: journald.conf.j2
+    # Settings are read in the order of their names: this one after Debian's `syslog.conf`.
+    dest: /etc/systemd/journald.conf.d/traces.conf
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Apply the journal's settings
+
+- name: Configure where the host's journal goes
+  ansible.builtin.template:
+    src: rsyslog.conf.j2
+    dest: /etc/rsyslog.conf
+    owner: root
+    group: root
+    mode: "0600"
+    validate: rsyslogd -N1 -f %s
+  notify: Restart the trace service
+
+# A sending host shows its certificate each time it connects, and reads it
+# then. The collector reads its own once, when it starts listening.
+- name: Restart the collector when its certificate is renewed
+  when: inventory_hostname == traces_collector
+  block:
+    - name: Create the directory of what follows a renewed certificate
+      ansible.builtin.file:
+        path: /etc/systemd/system/eds-blueprint-certificate.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"  # NOSONAR - holds units, which systemd shows to anyone
+
+    - name: Restart the trace service after a renewal
+      ansible.builtin.copy:
+        content: |
+          [Service]
+          ExecStartPost=/usr/bin/systemctl try-restart rsyslog.service
+        dest: /etc/systemd/system/eds-blueprint-certificate.service.d/traces.conf
+        owner: root
+        group: root
+        mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+      notify: Restart the trace service
+
+- name: Send the journal, from now on and after a boot
+  ansible.builtin.systemd_service:
+    name: rsyslog.service
+    enabled: true
+    state: started

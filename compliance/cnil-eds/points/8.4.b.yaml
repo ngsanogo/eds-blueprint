@@ -1,0 +1,23 @@
+id: 8.4.b
+row: 44
+section: '8'
+title: Information de chaque réutilisation
+criterion: >-
+  Les personnes sont informées de chaque réutilisation (via le portail le cas échéant).
+checklist_page: 12
+allows_na: false
+type: mixed
+component: transparency
+phase: 5
+response: >-
+  Chaque réutilisation fait l'objet d'une fiche publique sur le portail de transparence.
+proofs:
+- id: project-notice-complete
+  scope: product
+  claim: >-
+    La fiche publique d'un projet contient les mentions prévues (responsable, finalité, données, durée,
+    droits).
+  test: null
+evidence:
+- kind: site-attestation
+  description: Relecture des fiches publiées par le délégué à la protection des données

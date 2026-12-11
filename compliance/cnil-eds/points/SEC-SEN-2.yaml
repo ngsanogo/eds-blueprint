@@ -1,0 +1,18 @@
+id: SEC-SEN-2
+row: 93
+section: 10.SEC-SEN
+title: Charte de confidentialité signée
+criterion: Chaque personne habilitée signe une charte (obligations, mesures, sanctions).
+checklist_page: 20
+allows_na: false
+type: organisational
+component: entitlements
+phase: 5
+response: >-
+  À établir par l'établissement : chaque personne habilitée signe la charte de confidentialité. Le
+  registre des habilitations en garde la date.
+evidence:
+- kind: generated-report
+  description: État des chartes signées par personne habilitée
+- kind: site-document
+  description: Charte de confidentialité signée par chaque personne habilitée

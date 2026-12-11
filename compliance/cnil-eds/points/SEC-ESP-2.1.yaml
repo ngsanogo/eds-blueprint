@@ -1,0 +1,20 @@
+id: SEC-ESP-2.1
+row: 84
+section: 10.SEC-ESP
+title: Minimisation des jeux importés
+criterion: Jeux importés dans un espace limités aux seules données nécessaires au projet.
+checklist_page: 18
+allows_na: false
+type: technical
+component: workspaces
+phase: 3
+response: >-
+  L'extraction livrée à un espace de travail se limite aux tables, colonnes et patients du périmètre
+  approuvé pour le projet.
+proofs:
+- id: extraction-limited-to-approved-scope
+  scope: product
+  claim: >-
+    Une extraction ne contient que les tables, colonnes et patients du périmètre approuvé pour le
+    projet.
+  test: null

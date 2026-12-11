@@ -1,0 +1,10 @@
+# Where the deploying machine keeps the files of `software_lock`. A site whose
+# deploying machine has no Internet either puts the files there by hand: they
+# are checked against the same checksums.
+software_dir: "{{ playbook_dir }}/.software"
+
+software_entry: "{{ software_lock[software_name] }}"
+# An entry with `archive` is unpacked in that directory; any other is a package.
+software_unpacked: "{{ software_entry.archive is defined }}"
+# What the role leaves in an unpacked directory: the version it holds.
+software_marker: .version

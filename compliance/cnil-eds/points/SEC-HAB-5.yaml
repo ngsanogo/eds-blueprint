@@ -1,0 +1,28 @@
+id: SEC-HAB-5
+row: 77
+section: 10.SEC-HAB
+title: Revue des habilitations
+criterion: Revue au moins annuelle et à la fin de chaque projet de recherche.
+checklist_page: 17
+allows_na: false
+type: mixed
+component: entitlements
+phase: 5
+response: >-
+  Une campagne de revue des habilitations est ouverte chaque année et à la clôture de chaque projet
+  ; une habilitation non confirmée est suspendue.
+proofs:
+- id: review-campaign-opened
+  scope: product
+  claim: >-
+    Une campagne de revue est ouverte au moins une fois par an et à la clôture de chaque projet.
+  test: null
+- id: unconfirmed-entitlement-suspended
+  scope: product
+  claim: Une habilitation non confirmée à l'issue de la campagne est suspendue.
+  test: null
+evidence:
+- kind: generated-report
+  description: Rapport de chaque campagne de revue des habilitations
+- kind: site-attestation
+  description: Signature du rapport par le responsable de la revue

@@ -1,0 +1,20 @@
+id: SEC-PSE-2
+row: 69
+section: 10.SEC-PSE
+title: Re-pseudonymisation des jeux préexistants
+criterion: >-
+  Jeux déjà pseudonymisés reçoivent un nouveau pseudonyme conforme à SEC-PSE-1 à l'alimentation.
+checklist_page: 16
+allows_na: true
+type: technical
+component: pseudonymisation
+phase: 2
+response: >-
+  Tout identifiant reçu, y compris un pseudonyme attribué par la source, est remplacé par un nouveau
+  pseudonyme propre à l'entrepôt.
+proofs:
+- id: existing-pseudonym-replaced
+  scope: product
+  claim: >-
+    Un identifiant déjà pseudonymisé à la source est remplacé par un nouveau pseudonyme propre à l'entrepôt.
+  test: null

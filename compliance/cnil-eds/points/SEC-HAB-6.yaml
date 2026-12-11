@@ -1,0 +1,31 @@
+id: SEC-HAB-6
+row: 78
+section: 10.SEC-HAB
+title: Retrait immédiat des permissions
+criterion: >-
+  Permissions retirées dès le retrait d'habilitation (départ, changement de mission).
+checklist_page: 17
+allows_na: false
+type: technical
+component: entitlements
+phase: 5
+response: >-
+  Le retrait d'une habilitation supprime aussitôt les droits correspondants et ferme les sessions
+  ouvertes ; une habilitation arrivée à échéance est retirée automatiquement.
+proofs:
+- id: revocation-immediate
+  scope: product
+  claim: >-
+    Le retrait d'une habilitation supprime immédiatement les droits correspondants et ferme les sessions
+    ouvertes.
+  test: null
+- id: departure-closes-sign-in
+  scope: deployment
+  claim: >-
+    Une personne retirée de l'annuaire de l'établissement ne peut plus s'authentifier auprès de la
+    plateforme, même après s'y être déjà connectée.
+  test: tests/deployment/test_directory.py::test_only_people_the_directory_lets_in_may_sign_in
+- id: expiry-automatic
+  scope: product
+  claim: Une habilitation arrivée à échéance est retirée automatiquement.
+  test: null

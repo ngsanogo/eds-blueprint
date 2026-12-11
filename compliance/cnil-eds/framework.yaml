@@ -1,0 +1,60 @@
+id: cnil-eds
+title: >-
+  Référentiel relatif aux traitements de données à caractère personnel mis en œuvre à des fins de
+  création d'entrepôts de données dans le domaine de la santé
+publisher: CNIL
+version: '2021'
+checklist_url: >-
+  https://www.cnil.fr/sites/default/files/atoms/files/check-list_de_conformite_referentiel-donnes-sante.pdf
+reference_url: https://www.cnil.fr/sites/cnil/files/atoms/files/referentiel_entrepot.pdf
+sections:
+- id: '1'
+  title: 1. Champ d'application
+- id: '3.1'
+  title: 3.1 Finalités
+- id: '3.2'
+  title: 3.2 Gouvernance
+- id: '4'
+  title: 4. Base légale
+- id: '5'
+  title: 5. Données pouvant être incluses dans l'entrepôt
+- id: '6'
+  title: 6. Accès aux informations
+- id: '7'
+  title: 7. Durées de conservation
+- id: '8'
+  title: 8. Information des personnes
+- id: '9'
+  title: 9. Droits des personnes
+- id: 10.SEC-RES
+  title: 10. Sécurité — Cloisonnement réseau
+- id: 10.SEC-LOG
+  title: 10. Sécurité — Cloisonnement logique et cryptographique
+- id: 10.SEC-ALI
+  title: 10. Sécurité — Constitution et alimentation de l'entrepôt
+- id: 10.SEC-PSE
+  title: 10. Sécurité — Pseudonymisation des données
+- id: 10.SEC-PHY
+  title: 10. Sécurité — Accès physique aux données
+- id: 10.SEC-HAB
+  title: 10. Sécurité — Habilitations et accès logique
+- id: 10.SEC-AUT
+  title: 10. Sécurité — Authentification
+- id: 10.SEC-ESP
+  title: 10. Sécurité — Espaces de travail
+- id: 10.SEC-EXP
+  title: 10. Sécurité — Exportation de données
+- id: 10.SEC-SEN
+  title: 10. Sécurité — Sensibilisation et postes de travail
+- id: 10.SEC-JOU
+  title: 10. Sécurité — Journalisation
+- id: 10.SEC-REI
+  title: 10. Sécurité — Procédures de ré-identification
+- id: 10.SEC-INC
+  title: 10. Sécurité — Incidents et violations de données
+- id: '11'
+  title: 11. Sous-traitants
+- id: '12'
+  title: 12. Transferts hors de l'Union européenne
+- id: '13'
+  title: 13. Analyse d'impact relative à la protection des données

@@ -1,0 +1,24 @@
+id: '9.6'
+row: 51
+section: '9'
+title: Droits sans conservation d'identité claire
+criterion: >-
+  Des mécanismes garantissent les droits même sans conservation des moyens d'identité ; art. 11 non
+  invoqué pour les écarter.
+checklist_page: 13
+allows_na: false
+type: mixed
+component: rights
+phase: 5
+response: >-
+  La recherche d'une personne se fait à partir des éléments d'identité qu'elle fournit, par la zone
+  nominative ; aucune demande n'est écartée au motif de la pseudonymisation.
+proofs:
+- id: identity-to-pseudonym
+  scope: product
+  claim: >-
+    À partir des éléments d'identité fournis, la procédure retrouve le pseudonyme de la personne.
+  test: null
+evidence:
+- kind: site-document
+  description: Note d'information précisant les éléments à fournir pour exercer ses droits

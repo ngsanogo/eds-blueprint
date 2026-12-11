@@ -1,0 +1,25 @@
+id: '5.8'
+row: 21
+section: '5'
+title: Stockage séparé des catégories sensibles
+criterion: >-
+  Identifiants, tables de correspondance, génétique et localisation stockés séparément (SEC-LOG-4
+  à 6).
+checklist_page: 7
+allows_na: true
+type: technical
+component: nominative
+phase: 2
+response: >-
+  Les identifiants et la table de correspondance sont stockés dans la zone nominative, séparée de
+  l'entrepôt. Les données génétiques et de localisation ne sont pas collectées dans cette version.
+proofs:
+- id: correspondence-only-in-nominative
+  scope: product
+  claim: La table de correspondance n'existe que dans la base nominative.
+  test: null
+- id: nominative-on-separate-host
+  scope: deployment
+  claim: >-
+    La base nominative et la base de l'entrepôt sont hébergées sur des serveurs distincts.
+  test: null

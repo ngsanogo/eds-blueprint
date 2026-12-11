@@ -1,0 +1,25 @@
+id: '5.1'
+row: 10
+section: '5'
+title: Sources de données autorisées
+criterion: >-
+  Uniquement dossier de prise en charge justifié et/ou données de recherches antérieures non expirées.
+checklist_page: 5
+allows_na: false
+type: mixed
+component: intake
+phase: 2
+response: >-
+  Chaque source de données est déclarée dans le catalogue des sources, avec sa nature (dossier de
+  prise en charge ou recherche antérieure) et sa justification ; un dépôt provenant d'une source non
+  déclarée est rejeté.
+proofs:
+- id: undeclared-source-rejected
+  scope: product
+  claim: Un dépôt provenant d'une source absente du catalogue des sources est rejeté.
+  test: null
+evidence:
+- kind: generated-report
+  description: Catalogue des sources alimentant l'entrepôt
+- kind: site-attestation
+  description: Validation du catalogue des sources par le comité de pilotage

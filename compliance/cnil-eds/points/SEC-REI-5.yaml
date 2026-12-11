@@ -1,0 +1,30 @@
+id: SEC-REI-5
+row: 104
+section: 10.SEC-REI
+title: Contrôle d'usage des procédures REI
+criterion: >-
+  Mesures pour que les procédures ne soient utilisables que sur demande réelle d'une personne concernée
+  ou d'un professionnel habilité.
+checklist_page: 22
+allows_na: false
+type: mixed
+component: rights
+phase: 5
+response: >-
+  Une procédure de ré-identification ne s'exécute qu'en référence à une demande enregistrée et après
+  validation par une seconde personne habilitée.
+proofs:
+- id: request-reference-required
+  scope: product
+  claim: >-
+    Une procédure de ré-identification ne s'exécute pas sans référence à une demande enregistrée.
+  test: null
+- id: second-person-validates
+  scope: product
+  claim: L'exécution exige la validation d'une seconde personne habilitée.
+  test: null
+evidence:
+- kind: generated-report
+  description: Journal des procédures de ré-identification
+- kind: site-attestation
+  description: Contrôle périodique de ce journal par le délégué à la protection des données

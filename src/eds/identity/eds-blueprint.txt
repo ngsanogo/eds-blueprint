@@ -1,0 +1,18 @@
+# Commonly used passwords the identity provider refuses.
+# Authored for EDS Blueprint: each line would pass the length and character-class
+# rules on its own. Compared case-insensitively by the provider.
+Password123456
+Azertyuiop1234
+MotDePasse1234
+Welcome1234567
+ChangeMe123456
+AdminAdmin1234
+Qwertyuiop1234
+Winter20241234
+Summer20241234
+Hospital123456
+Patient1234567
+Exemple1234567
+DefaultPass1234
+Bienvenue12345
+Authentifier12

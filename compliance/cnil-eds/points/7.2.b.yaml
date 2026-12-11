@@ -1,0 +1,22 @@
+id: 7.2.b
+row: 28
+section: '7'
+title: Suppression des données identifiantes
+criterion: >-
+  Données identifiantes (5.2.1.1) supprimées quand expire le délai des sensibles, au plus tard 20
+  ans.
+checklist_page: 8
+allows_na: false
+type: technical
+component: retention
+phase: 2
+response: >-
+  Quand les données d'un patient ont toutes été purgées, ses données identifiantes et sa ligne de
+  correspondance sont supprimées de la zone nominative.
+proofs:
+- id: identifiers-purged-with-data
+  scope: product
+  claim: >-
+    Quand toutes les données d'un patient sont purgées, ses données identifiantes et sa ligne de correspondance
+    le sont aussi.
+  test: null

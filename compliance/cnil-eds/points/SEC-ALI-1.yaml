@@ -1,0 +1,32 @@
+id: SEC-ALI-1
+row: 63
+section: 10.SEC-ALI
+title: Sécurité des circuits de collecte
+criterion: >-
+  Circuits de collecte sécurisés (purge des répertoires de transit, contrôle d'accès).
+checklist_page: 15
+allows_na: false
+type: technical
+component: intake
+phase: 2
+response: >-
+  Un fichier déposé est supprimé du répertoire de transit dès son traitement ; le dépôt n'est accessible
+  qu'au compte du système source et au service d'alimentation.
+proofs:
+- id: transit-purged-after-processing
+  scope: product
+  claim: >-
+    Un fichier déposé est supprimé du répertoire de transit dès son traitement, qu'il soit accepté
+    ou rejeté.
+  test: null
+- id: transit-max-age
+  scope: deployment
+  claim: >-
+    Aucun fichier de plus de vingt-quatre heures ne subsiste dans les répertoires de transit.
+  test: null
+- id: transit-access-restricted
+  scope: deployment
+  claim: >-
+    Le répertoire de dépôt n'est accessible qu'au compte de dépôt du système source et au service
+    d'alimentation.
+  test: null

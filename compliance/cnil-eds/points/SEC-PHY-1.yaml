@@ -1,0 +1,17 @@
+id: SEC-PHY-1
+row: 72
+section: 10.SEC-PHY
+title: Accès physique sécurisé
+criterion: Accès physique aux serveurs et locaux protégé, notamment par contrôle d'accès.
+checklist_page: 17
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : l'accès physique aux serveurs et aux locaux qui hébergent la plateforme
+  est contrôlé. Le chiffrement des volumes (SEC-LOG-2) en limite l'enjeu sans le remplacer.
+evidence:
+- kind: site-document
+  description: >-
+    Description des mesures de contrôle d'accès physique, ou attestation de l'hébergeur

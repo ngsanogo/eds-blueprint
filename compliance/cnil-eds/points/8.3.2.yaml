@@ -1,0 +1,23 @@
+id: 8.3.2
+row: 42
+section: '8'
+title: Durée de conservation des données de recherche
+criterion: La durée de conservation des données issues de la recherche n'a pas expiré.
+checklist_page: 11
+allows_na: true
+type: mixed
+component: intake
+phase: 2
+response: >-
+  Une source issue d'une recherche est déclarée avec la date de fin de conservation de ses données
+  ; passé cette date, ses dépôts sont rejetés.
+proofs:
+- id: expired-research-source-rejected
+  scope: product
+  claim: >-
+    Un dépôt provenant d'une source de recherche dont la durée de conservation a expiré est rejeté.
+  test: null
+evidence:
+- kind: site-attestation
+  description: >-
+    Durée de conservation de chaque recherche source, validée par le délégué à la protection des données

@@ -1,0 +1,104 @@
+# Installs `software_name`, one entry of `software_lock`, on the host: as a
+# Debian package when its publisher makes one, else from an archive unpacked
+# where the entry says.
+
+- name: Read the host's architecture
+  ansible.builtin.command:
+    argv: [dpkg, --print-architecture]
+  register: software_architecture
+  changed_when: false
+
+- name: Read the installed version of {{ software_name }}
+  ansible.builtin.command:
+    argv: "{{ software_unpacked | ternary(software_marked, software_packaged) }}"
+  vars:
+    software_marked: [cat, "{{ software_entry.archive | default('') }}/{{ software_marker }}"]
+    software_packaged: [dpkg-query, --show, --showformat, "${Version}", "{{ software_name }}"]
+  register: software_installed
+  changed_when: false
+  failed_when: false
+
+- name: Install {{ software_name }}
+  when: software_installed.stdout != software_entry.version | string
+  vars:
+    software_file: >-
+      {{ software_entry.files[software_architecture.stdout] | default(software_entry.files.all) }}
+    software_filename: "{{ software_file.url | basename }}"
+    software_handed: "/var/cache/apt/archives/{{ software_filename }}"
+  block:
+    - name: Keep the deploying machine's copy of the software
+      ansible.builtin.file:
+        path: "{{ software_dir }}"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+      become: false
+
+    # One host at a time: they all ask for the same file. A publisher slow for
+    # a moment is asked again, rather than leave a site deployed halfway.
+    - name: Fetch on the deploying machine, and check, {{ software_name }}
+      ansible.builtin.get_url:
+        url: "{{ software_file.url }}"
+        dest: "{{ software_dir }}/{{ software_filename }}"
+        checksum: "sha256:{{ software_file.sha256 }}"
+        mode: "0600"
+        timeout: 60
+      register: software_fetched
+      until: software_fetched is succeeded
+      retries: 4
+      delay: 15
+      delegate_to: localhost
+      become: false
+      throttle: 1
+
+    - name: Hand the host {{ software_name }}
+      ansible.builtin.copy:
+        src: "{{ software_dir }}/{{ software_filename }}"
+        dest: "{{ software_handed }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Install the checked package
+      ansible.builtin.apt:
+        deb: "{{ software_handed }}"
+        state: present
+      when: not software_unpacked
+
+    - name: Unpack the checked archive in place of any earlier version
+      when: software_unpacked
+      block:
+        - name: Remove the earlier version
+          ansible.builtin.file:
+            path: "{{ software_entry.archive }}"
+            state: absent
+
+        - name: Create the directory of {{ software_name }}
+          ansible.builtin.file:
+            path: "{{ software_entry.archive }}"
+            state: directory
+            owner: root
+            group: root
+            mode: "0755"  # NOSONAR - software, read by the account that runs it, like /usr
+
+        - name: Unpack the archive, owned by root
+          ansible.builtin.unarchive:
+            src: "{{ software_handed }}"
+            dest: "{{ software_entry.archive }}"
+            remote_src: true
+            owner: root
+            group: root
+            extra_opts: [--strip-components=1, --no-same-owner]
+
+        - name: Write down the version unpacked
+          ansible.builtin.copy:
+            content: "{{ software_entry.version }}"
+            dest: "{{ software_entry.archive }}/{{ software_marker }}"
+            owner: root
+            group: root
+            mode: "0600"
+
+        - name: Drop the archive
+          ansible.builtin.file:
+            path: "{{ software_handed }}"
+            state: absent

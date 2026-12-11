@@ -1,0 +1,1 @@
+{{ ('[' ~ backup_storage_address ~ ']:' ~ backup_storage_port) if backup_storage_port | int != 22 else backup_storage_address }} {{ backup_storage_host_key }}

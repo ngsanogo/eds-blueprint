@@ -1,0 +1,32 @@
+id: '7.3'
+row: 29
+section: '7'
+title: Anonymisation ou destruction en fin de délai
+criterion: À l'issue des durées, les données sont anonymisées ou détruites.
+checklist_page: 8
+allows_na: false
+type: technical
+component: retention
+phase: 2
+response: >-
+  Passé la durée de conservation, les données sont détruites dans l'entrepôt et dans la zone nominative
+  ; la rétention des sauvegardes est bornée pour qu'elles n'y survivent pas.
+proofs:
+- id: nothing-past-retention
+  scope: product
+  claim: >-
+    Après la purge, aucune ligne dépassant la durée de conservation ne subsiste dans l'entrepôt ni
+    dans la zone nominative.
+  test: null
+- id: backup-retention-bound
+  scope: product
+  claim: >-
+    Une sauvegarde n'est gardée que le mois civil où elle est prise et le suivant : 63 jours au plus.
+  test: tests/backup/test_save.py::test_nothing_stays_on_the_storage_longer_than_the_bound
+- id: backup-retention-bounded
+  scope: deployment
+  claim: >-
+    La rétention des sauvegardes est bornée, de sorte qu'une donnée purgée disparaît aussi des
+    sauvegardes : le stockage ne garde de chaque serveur que les dépôts du mois et du mois précédent,
+    et un dépôt plus ancien y est supprimé à la sauvegarde suivante.
+  test: tests/deployment/test_backups.py::test_the_storage_keeps_no_backup_older_than_the_month_before

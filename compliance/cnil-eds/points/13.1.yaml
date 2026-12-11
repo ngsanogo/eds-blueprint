@@ -1,0 +1,18 @@
+id: '13.1'
+row: 115
+section: '13'
+title: AIPD réalisée
+criterion: Analyse d'impact complète conforme à l'article 35 du RGPD.
+checklist_page: 24
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : une analyse d'impact relative à la protection des données est réalisée
+  et documentée.
+evidence:
+- kind: site-document
+  description: >-
+    Analyse d'impact relative à la protection des données, avec l'avis du délégué à la protection
+    des données

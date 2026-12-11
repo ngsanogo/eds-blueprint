@@ -1,0 +1,19 @@
+id: 3.1.4
+row: 4
+section: '3.1'
+title: Interdictions promotion et assurance
+criterion: >-
+  Aucune exploitation à des fins de promotion de produits de santé ni d'exclusion / tarification d'assurance.
+checklist_page: 3
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : il s'engage à n'exploiter les données ni pour la promotion de produits
+  de santé ni pour un usage assurantiel, et le rappelle aux personnes habilitées.
+evidence:
+- kind: site-attestation
+  description: Engagement du responsable de traitement sur les usages interdits
+- kind: site-document
+  description: Charte de confidentialité reprenant ces interdictions

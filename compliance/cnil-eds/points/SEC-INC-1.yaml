@@ -1,0 +1,17 @@
+id: SEC-INC-1
+row: 105
+section: 10.SEC-INC
+title: Procédure de gestion des incidents
+criterion: >-
+  Procédure de gestion des incidents de sécurité et violations, avec rôles et actions.
+checklist_page: 22
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : une procédure de gestion des incidents de sécurité et des violations
+  de données précise les rôles et les actions.
+evidence:
+- kind: site-document
+  description: Procédure de gestion des incidents et des violations de données

@@ -1,0 +1,18 @@
+id: 8.3.1.a
+row: 40
+section: '8'
+title: Information des personnes issues de recherches
+criterion: >-
+  Personnes dont les données de recherche alimentent l'entrepôt informées individuellement (art. 14).
+checklist_page: 11
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : les personnes dont les données de recherche alimentent l'entrepôt
+  sont informées individuellement.
+evidence:
+- kind: site-document
+  description: >-
+    Modèle de l'information individuelle des participants aux recherches et preuve de sa diffusion

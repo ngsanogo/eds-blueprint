@@ -1,0 +1,27 @@
+id: '5.5'
+row: 17
+section: '5'
+title: Finalités des données identifiantes
+criterion: >-
+  Les données identifiantes ne sont réunies que pour les finalités listées (recontact, urgences sanitaires,
+  etc.).
+checklist_page: 6
+allows_na: true
+type: mixed
+component: nominative
+phase: 2
+response: >-
+  L'accès à la zone nominative passe uniquement par des procédures dont le motif appartient à la liste
+  fermée du référentiel ; chaque accès est journalisé avec son motif.
+proofs:
+- id: nominative-access-needs-purpose
+  scope: product
+  claim: >-
+    Toute opération sur la zone nominative est refusée sans motif appartenant à la liste fermée du
+    référentiel.
+  test: null
+evidence:
+- kind: generated-report
+  description: Journal des accès à la zone nominative, avec leur motif
+- kind: site-attestation
+  description: Revue des motifs d'accès par le délégué à la protection des données

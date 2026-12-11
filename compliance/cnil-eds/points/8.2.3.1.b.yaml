@@ -1,0 +1,18 @@
+id: 8.2.3.1.b
+row: 35
+section: '8'
+title: Note d'information article 14 RGPD
+criterion: >-
+  La note destinée aux patients antérieurs contient toutes les mentions de l'article 14.
+checklist_page: 9
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : la note d'information destinée aux patients antérieurs contient
+  toutes les mentions de l'article 14 du RGPD.
+evidence:
+- kind: site-document
+  description: >-
+    Note d'information des patients antérieurs, relue par le délégué à la protection des données

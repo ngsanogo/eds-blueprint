@@ -1,0 +1,48 @@
+# From here on, sshd lets in declared administrators only, each with a
+# certificate. The hosts behind the bastion close first, the bastion last, so
+# that this deployment keeps its way to them until the end.
+
+- name: Check that someone can still get in once the door is closed
+  ansible.builtin.assert:
+    that:
+      - administration_access.administrators | length > 0
+      - lookup('ansible.builtin.file', administration_emergency_key) is search('^ssh-ed25519 ')
+      - administration_authority_public.content | b64decode is search('^ssh-ed25519 ')
+    fail_msg: >-
+      Closing the door now would let nobody in: the site must declare an
+      administrator, and both the authority's key and the emergency one must be trusted.
+    quiet: true
+
+- name: Say who this deployment ran as, when the door closes to it
+  ansible.builtin.debug:
+    msg: >-
+      This deployment ran as `{{ ansible_user | default('the current account') }}`, which is not a
+      declared administrator: the servers no longer let it in over SSH. Deploy next as a
+      declared administrator, with the certificate the authority signs after you sign in.
+  when: ansible_user | default('') not in administration_access.administrators | map(attribute='name')
+  run_once: true
+
+- name: Close the door behind the bastion
+  ansible.builtin.template:
+    src: sshd.conf.j2
+    dest: "{{ administration_sshd }}"
+    owner: root
+    group: root
+    mode: "0600"
+    validate: /usr/sbin/sshd -t -f %s
+  when: not administration_bastion
+  notify: Reload the SSH service
+
+- name: Apply it there
+  ansible.builtin.meta: flush_handlers
+
+- name: Close the bastion's door
+  ansible.builtin.template:
+    src: sshd.conf.j2
+    dest: "{{ administration_sshd }}"
+    owner: root
+    group: root
+    mode: "0600"
+    validate: /usr/sbin/sshd -t -f %s
+  when: administration_bastion
+  notify: Reload the SSH service

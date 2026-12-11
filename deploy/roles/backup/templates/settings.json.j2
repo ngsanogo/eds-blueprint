@@ -1,0 +1,20 @@
+{{ {
+  'kopia': '/usr/bin/kopia',
+  'ssh': '/usr/bin/ssh',
+  'sftp': '/usr/bin/sftp',
+  'storage': {
+    'host': backup_storage_address,
+    'port': backup_storage_port | int,
+    'account': backup_storage_account,
+    'path': backup_storage_path,
+  },
+  'key': backup_etc ~ '/storage-key',
+  'known_hosts': backup_etc ~ '/known_hosts',
+  'password': backup_etc ~ '/password',
+  'state': backup_state,
+  'cache': backup_cache,
+  'rehearsal': backup_rehearsal,
+  'verify_percent': backup_verify_percent | int,
+  'sources': backup_sources,
+  'dumps': backup_dumps,
+} | to_nice_json }}

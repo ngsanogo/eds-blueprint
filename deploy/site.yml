@@ -1,0 +1,88 @@
+# Deploys the platform on the hosts of an inventory. A failure on any host stops
+# it on every host: plays depend on each other across hosts, and the last one
+# closes the servers to the account that deploys, which must not happen to
+# some of them only.
+#
+#   cd deploy && uv run ansible-playbook --inventory inventories/<site> site.yml
+
+- name: Filter every host's flows down to the flow matrix
+  hosts: admin:services:intake:nominative:warehouse:workspaces:airlock
+  any_errors_fatal: true
+  become: true
+  pre_tasks:
+    - name: Check the site's topology against the flow matrix
+      ansible.builtin.command:
+        argv: [eds, network, flows, --inventory, "{{ inventory_dir }}"]
+      delegate_to: localhost
+      become: false
+      run_once: true
+      changed_when: false
+  roles:
+    - filtering
+
+- name: Run the secrets store, opened with the administrators' shares
+  hosts: services[0]
+  any_errors_fatal: true
+  become: true
+  roles:
+    - secrets
+
+- name: Run the internal certificate authority
+  hosts: services[0]
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Set up the issuing authority
+      ansible.builtin.import_role:
+        name: pki
+        tasks_from: authority
+
+- name: Give every host a certificate of that authority
+  hosts: admin:services:intake:nominative:warehouse:workspaces:airlock
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Enrol the host and have it renew its certificate
+      ansible.builtin.import_role:
+        name: pki
+        tasks_from: host
+
+- name: Send every host's traces to one collector, which keeps them a bounded time
+  hosts: admin:services:intake:nominative:warehouse:workspaces:airlock
+  any_errors_fatal: true
+  become: true
+  roles:
+    - traces
+
+- name: Run the identity provider, where people sign in with a second factor
+  hosts: services[0]
+  any_errors_fatal: true
+  become: true
+  roles:
+    - identity
+
+- name: Have the authority ask the identity provider who signed in
+  hosts: services[0]
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Start the authority again if it started before the provider answered
+      ansible.builtin.import_role:
+        name: pki
+        tasks_from: provider
+
+# Before the administrators' play: on a first deployment, that one closes the
+# servers to the account deploying.
+- name: Save every night what each host holds, encrypted, to the site's storage
+  hosts: admin:services:intake:nominative:warehouse:workspaces:airlock
+  any_errors_fatal: true
+  become: true
+  roles:
+    - backup
+
+- name: Let the declared administrators in, with a certificate, and record their sessions
+  hosts: admin:services:intake:nominative:warehouse:workspaces:airlock
+  any_errors_fatal: true
+  become: true
+  roles:
+    - administration

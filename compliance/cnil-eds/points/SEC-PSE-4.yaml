@@ -1,0 +1,24 @@
+id: SEC-PSE-4
+row: 71
+section: 10.SEC-PSE
+title: Masquage des documents non structurés
+criterion: >-
+  Documents non structurés : suppression/masquage des identifiants (contenu, métadonnées, attributs)
+  avant intégration.
+checklist_page: 16
+allows_na: true
+type: technical
+component: intake
+phase: 2
+response: >-
+  Sans objet dans cette version : les documents non structurés et le texte libre sont refusés à l'alimentation.
+na_by_design: >-
+  Cette version d'EDS Blueprint n'accepte aucun document non structuré ni champ de saisie libre : le format
+  de dépôt n'en comporte pas et rejette tout champ non déclaré.
+proofs:
+- id: free-text-rejected
+  scope: product
+  claim: >-
+    Le format de dépôt ne comporte aucun champ de texte libre ni de document, et un dépôt qui en contient
+    est rejeté.
+  test: null

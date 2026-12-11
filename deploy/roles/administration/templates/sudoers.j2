@@ -1,0 +1,20 @@
+# Written by deployment (ADR 15).
+#
+# Declared administrators may act as any account, without a password: their
+# certificate let them in. What their terminal shows while they do is
+# recorded and sent to the store on the collector or, while it cannot be
+# reached, to the one this host holds: no session runs unrecorded. What they
+# type is not recorded, so that a password typed in a session is not either.
+# The command each one asks sudo to run is also written in the journal.
+#
+# sudo tries its servers from the last listed to the first.
+Defaults log_servers = "{{ administration_held }} {{ administration_sessions }}(tls)"
+Defaults log_server_cabundle = {{ administration_certificate }}/root_ca.crt
+Defaults log_server_peer_cert = {{ administration_certificate }}/host.crt
+Defaults log_server_peer_key = {{ administration_certificate }}/host.key
+Defaults log_server_verify
+Defaults log_ttyout, !log_ttyin, !log_stdin, !log_stdout, !log_stderr
+Defaults log_exit_status
+Defaults use_pty
+
+%{{ administration_access.group }} ALL=(ALL:ALL) NOPASSWD: ALL

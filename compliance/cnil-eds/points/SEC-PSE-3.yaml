@@ -1,0 +1,19 @@
+id: SEC-PSE-3
+row: 70
+section: 10.SEC-PSE
+title: Pseudonymisation des professionnels
+criterion: Les données relatives aux professionnels de santé sont pseudonymisées.
+checklist_page: 16
+allows_na: true
+type: technical
+component: pseudonymisation
+phase: 2
+response: >-
+  Les identifiants des professionnels de santé sont remplacés par des pseudonymes à l'alimentation,
+  comme ceux des patients.
+proofs:
+- id: provider-pseudonymised
+  scope: product
+  claim: >-
+    Les identifiants des professionnels de santé sont remplacés par des pseudonymes avant chargement.
+  test: null

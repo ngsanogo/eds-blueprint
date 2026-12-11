@@ -1,0 +1,39 @@
+[Unit]
+Description=Internal certificate authority
+# It asks the identity provider, as it starts, how to check who signed in
+# there: it starts once the provider answers, when both start together.
+After=network-online.target nftables.service keycloak.service
+Wants=network-online.target
+# Its key opens with a password the administrators give it back after each start of the host.
+ConditionPathExists={{ pki_password }}
+StartLimitIntervalSec=0
+
+[Service]
+User=step-ca
+Group=step-ca
+ExecStart=/usr/bin/step-ca {{ pki_etc }}/ca.json --password-file {{ pki_password }}
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ReadWritePaths={{ pki_state }}/db
+ProtectHome=true
+PrivateTmp=true
+ProtectControlGroups=true
+{% if eds_blueprint_confine_system_calls | default(true) %}
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+{% endif %}
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,267 @@
+# The issuing authority: it signs the hosts' certificates. Its key is made on
+# this host and stays here, sealed by a password the secrets store keeps; the
+# site's root, which signs it, stays with the administrators.
+
+- name: Check what the site's inventory says about its authority
+  ansible.builtin.assert:
+    that:
+      - pki_site is defined
+      - pki_root_dir is defined
+      - pki_root_passphrase_file is defined
+    fail_msg: >-
+      The inventory must set `pki_site`, `pki_root_dir` and `pki_root_passphrase_file`
+      (see `roles/pki/defaults/main.yml`).
+    quiet: true
+
+- name: Read who may administer the servers, and how they get in
+  ansible.builtin.set_fact:
+    pki_access: "{{ pki_administration }}"
+
+- name: Create the site's root authority, on the administrators' side
+  ansible.builtin.command:
+    argv:
+      - eds
+      - pki
+      - root
+      - --dir={{ pki_root_dir }}
+      - --passphrase-file={{ pki_root_passphrase_file }}
+      - --site={{ pki_site }}
+    creates: "{{ pki_root_dir }}/root_ca.crt"
+  delegate_to: localhost
+  become: false
+
+- name: Install what the authority runs on
+  ansible.builtin.apt:
+    name: openssl
+    state: present
+    install_recommends: false
+
+- name: Install the authority
+  ansible.builtin.include_role:
+    name: software
+  vars:
+    software_name: "{{ pki_software }}"
+  loop: [step-cli, step-ca]
+  loop_control:
+    loop_var: pki_software
+
+- name: Create the authority's account
+  ansible.builtin.user:
+    name: step-ca
+    system: true
+    home: "{{ pki_state }}"
+    create_home: false
+    shell: /usr/sbin/nologin
+
+- name: Create the authority's directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: step-ca
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: "{{ pki_etc }}", owner: root, mode: "0750"}
+    - {path: "{{ pki_etc }}/certs", owner: root, mode: "0750"}
+    - {path: "{{ pki_state }}", owner: step-ca, mode: "0700"}
+    - {path: "{{ pki_state }}/db", owner: step-ca, mode: "0700"}
+    - {path: "{{ pki_secrets }}", owner: step-ca, mode: "0500"}
+
+- name: Read the passwords that seal the authority's keys
+  ansible.builtin.include_role:
+    name: secrets
+    tasks_from: read
+  vars:
+    secrets_path: authority
+
+- name: Look for the key of an authority this host already runs
+  ansible.builtin.stat:
+    path: "{{ pki_secrets }}/issuer.key"
+  register: pki_existing_key
+
+- name: Refuse to draw new passwords for keys that exist
+  ansible.builtin.assert:
+    that: secrets_read | length > 0 or not pki_existing_key.stat.exists
+    fail_msg: >-
+      This host holds the key of an issuing authority, and the secrets store
+      holds no password for it: the store is not the one that key was made
+      with. Bring that store back, or remove `{{ pki_state }}` and
+      `{{ pki_etc }}` to make the issuing authority again from the site's root.
+    quiet: true
+
+- name: Draw those passwords, for a new authority
+  when: secrets_read | length == 0
+  block:
+    - name: Draw a password for each key
+      ansible.builtin.command:
+        argv: [openssl, rand, -base64, "32"]
+      loop: [issuer_password, provisioner_password]
+      register: pki_drawn
+      changed_when: true
+      no_log: true
+
+    - name: File the passwords in the secrets store
+      ansible.builtin.include_role:
+        name: secrets
+        tasks_from: write
+      vars:
+        secrets_path: authority
+        secrets_data: "{{ dict(pki_drawn.results | map(attribute='item') | zip(pki_drawn.results | map(attribute='stdout'))) }}"
+
+- name: Give the authority the password of its key
+  ansible.builtin.import_tasks: password.yml
+
+- name: Create the issuing authority's key, which never leaves this host
+  ansible.builtin.command:
+    argv:
+      - step
+      - certificate
+      - create
+      - "EDS Blueprint Issuing CA ({{ pki_site }})"
+      - "{{ pki_secrets }}/issuer.csr"
+      - "{{ pki_secrets }}/issuer.key"
+      - --csr
+      - --kty=EC
+      - --curve=P-256
+      - --password-file={{ pki_password }}
+    creates: "{{ pki_secrets }}/issuer.key"
+
+- name: Create the key that signs enrolment tokens
+  ansible.builtin.command:
+    argv:
+      - step
+      - crypto
+      - jwk
+      - create
+      - "{{ pki_state }}/provisioner.pub.json"
+      - "{{ pki_secrets }}/provisioner.key.json"
+      - --kty=EC
+      - --crv=P-256
+      - --password-file=/dev/stdin
+    stdin: "{{ secrets_read.provisioner_password }}"
+    stdin_add_newline: false
+    creates: "{{ pki_secrets }}/provisioner.key.json"
+  no_log: true
+
+- name: Create the key that signs administrators' SSH certificates, which never leaves this host
+  ansible.builtin.command:
+    argv:
+      - step
+      - crypto
+      - keypair
+      - "{{ pki_ssh_user_key }}.pub"
+      - "{{ pki_ssh_user_key }}"
+      - --kty=OKP
+      - --crv=Ed25519
+      - --password-file={{ pki_password }}
+    creates: "{{ pki_ssh_user_key }}"
+
+- name: Keep the authority's secrets to its account
+  ansible.builtin.file:
+    path: "{{ pki_secrets }}/{{ item }}"
+    owner: step-ca
+    group: step-ca
+    mode: "0400"
+  loop: [issuer.key, issuer.csr, provisioner.key.json, ssh_user_ca_key, ssh_user_ca_key.pub]
+
+- name: Read the public half of that key in OpenSSH's form
+  ansible.builtin.command:
+    argv: [step, crypto, key, format, --ssh, "{{ pki_ssh_user_key }}.pub"]
+  register: pki_ssh_user_formatted
+  changed_when: false
+
+- name: Publish it beside the authority's certificates, for every server to trust
+  ansible.builtin.copy:
+    content: "{{ pki_ssh_user_formatted.stdout | trim }} EDS Blueprint administrators' SSH authority\n"
+    dest: "{{ pki_ssh_user_public_key }}"
+    owner: root
+    group: step-ca
+    mode: "0640"
+
+- name: Look for the issuing authority's certificate
+  ansible.builtin.stat:
+    path: "{{ pki_etc }}/certs/issuer.crt"
+  register: pki_issuer_certificate
+
+- name: Have the root sign the issuing authority
+  when: not pki_issuer_certificate.stat.exists
+  block:
+    - name: Read the issuing authority's request
+      ansible.builtin.slurp:
+        src: "{{ pki_secrets }}/issuer.csr"
+      register: pki_issuer_request
+
+    - name: Sign the request with the root, on the administrators' side
+      ansible.builtin.command:
+        argv:
+          - eds
+          - pki
+          - issuer
+          - --dir={{ pki_root_dir }}
+          - --passphrase-file={{ pki_root_passphrase_file }}
+          - --request=-
+        stdin: "{{ pki_issuer_request.content | b64decode }}"
+      delegate_to: localhost
+      become: false
+      register: pki_issuer_signed
+      changed_when: true
+
+    - name: Install the issuing authority's certificate
+      ansible.builtin.copy:
+        content: "{{ pki_issuer_signed.stdout }}\n"
+        dest: "{{ pki_etc }}/certs/issuer.crt"
+        owner: root
+        group: step-ca
+        mode: "0640"
+      notify: Restart the authority
+
+- name: Install the root certificate beside the authority
+  ansible.builtin.copy:
+    src: "{{ pki_root_dir }}/root_ca.crt"
+    dest: "{{ pki_etc }}/certs/root_ca.crt"
+    owner: root
+    group: step-ca
+    mode: "0640"
+  notify: Restart the authority
+
+- name: Read the public key of enrolment tokens
+  ansible.builtin.slurp:
+    src: "{{ pki_state }}/provisioner.pub.json"
+  register: pki_provisioner_key
+
+- name: Make the emergency SSH authority, on the administrators' side
+  ansible.builtin.command:
+    argv:
+      - eds
+      - pki
+      - emergency-key
+      - --dir={{ pki_root_dir }}
+      - --passphrase-file={{ pki_root_passphrase_file }}
+    creates: "{{ pki_root_dir }}/{{ pki_emergency_public_key }}"
+  delegate_to: localhost
+  become: false
+
+- name: Configure the authority
+  ansible.builtin.template:
+    src: ca.json.j2
+    dest: "{{ pki_etc }}/ca.json"
+    owner: root
+    group: step-ca
+    mode: "0640"
+  notify: Restart the authority
+
+- name: Install the authority's service
+  ansible.builtin.template:
+    src: step-ca.service.j2
+    dest: /etc/systemd/system/step-ca.service
+    owner: root
+    group: root
+    mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+  notify: Restart the authority
+
+- name: Run the authority, now and at boot
+  ansible.builtin.systemd_service:
+    name: step-ca.service
+    enabled: true
+    state: started
+    daemon_reload: true

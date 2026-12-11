@@ -1,0 +1,25 @@
+id: 5.7.b
+row: 20
+section: '5'
+title: Suppression des données devenues inutiles
+criterion: Les données n'apparaissant plus nécessaires sont supprimées.
+checklist_page: 6
+allows_na: false
+type: mixed
+component: retention
+phase: 2
+response: >-
+  Une catégorie ou une source de données que la gouvernance juge inutile est supprimée par une opération
+  dédiée, qui produit un procès-verbal de suppression.
+proofs:
+- id: category-deletion
+  scope: product
+  claim: >-
+    La suppression d'une catégorie de données retire de l'entrepôt toutes les lignes concernées et
+    produit un procès-verbal.
+  test: null
+evidence:
+- kind: generated-report
+  description: Procès-verbaux de suppression
+- kind: site-attestation
+  description: Décision de suppression prise par la gouvernance

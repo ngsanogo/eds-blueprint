@@ -1,0 +1,18 @@
+- name: Restart the journal
+  ansible.builtin.systemd_service:
+    name: systemd-journald.service
+    state: restarted
+  listen: Apply the journal's settings
+
+# Closes the journals users had of their own, so that the retention reaches them.
+- name: Close the journal's current files
+  ansible.builtin.command:
+    argv: [journalctl, --rotate]
+  changed_when: true
+  listen: Apply the journal's settings
+
+- name: Restart the trace service
+  ansible.builtin.systemd_service:
+    name: rsyslog.service
+    state: restarted
+    daemon_reload: true

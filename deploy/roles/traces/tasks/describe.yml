@@ -1,0 +1,18 @@
+# Changes nothing. Tells the deployment proofs where the traces are kept.
+
+- name: Describe where the traces go and where they are kept
+  ansible.builtin.set_fact:
+    traces_observed:
+      collector: "{{ inventory_hostname == traces_collector }}"
+      store: "{{ traces_store }}"
+      tool: "{{ traces_tool }}"
+      service: rsyslog.service
+      purge_unit: /etc/systemd/system/eds-blueprint-traces-purge.service
+      purge_timer: eds-blueprint-traces-purge.timer
+      purge_service: eds-blueprint-traces-purge.service
+      sessions:
+        store: "{{ traces_sessions_store }}"
+        service: eds-blueprint-sessions.service
+        held_store: "{{ traces_held_store }}"
+        held_service: eds-blueprint-sessions-held.service
+        held_port: "{{ traces_held_port }}"

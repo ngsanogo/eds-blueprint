@@ -1,0 +1,30 @@
+id: SEC-JOU-3
+row: 98
+section: 10.SEC-JOU
+title: Contrôle périodique des traces
+criterion: >-
+  Contrôle au moins bimestriel et en fin d'habilitation projet (auto avec alertes ou semi-auto + relecture).
+checklist_page: 21
+allows_na: false
+type: mixed
+component: logging
+phase: 1
+response: >-
+  Un rapport de contrôle des traces sélectionne les événements anormaux tous les deux mois et à chaque
+  fin d'habilitation de projet ; un opérateur habilité le relit.
+proofs:
+- id: review-report-selects-anomalies
+  scope: product
+  claim: >-
+    Le rapport de contrôle des traces sélectionne les événements anormaux de la période (volumes,
+    horaires, échecs répétés).
+  test: null
+- id: review-report-on-schedule
+  scope: deployment
+  claim: Le rapport de contrôle des traces est produit au moins tous les deux mois.
+  test: null
+evidence:
+- kind: generated-report
+  description: Rapport bimestriel de contrôle des traces
+- kind: site-attestation
+  description: Relecture du rapport signée par l'opérateur habilité

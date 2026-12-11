@@ -1,0 +1,25 @@
+id: '6.1'
+row: 22
+section: '6'
+title: Gestion des droits d'accès
+criterion: >-
+  Une attention particulière est portée à la gestion des droits d'accès des personnes habilitées.
+checklist_page: 7
+allows_na: false
+type: mixed
+component: entitlements
+phase: 5
+response: >-
+  Chaque droit d'accès est une habilitation nominative, rattachée à un profil, validée et datée ;
+  le registre des habilitations en garde la trace et déclenche les revues.
+proofs:
+- id: no-access-without-entitlement
+  scope: product
+  claim: >-
+    Aucun accès n'existe sans habilitation enregistrée (personne, profil, validation, échéance).
+  test: null
+evidence:
+- kind: generated-report
+  description: Registre des habilitations
+- kind: site-attestation
+  description: Validation de la politique d'habilitation par la gouvernance

@@ -1,0 +1,37 @@
+id: SEC-EXP-1
+row: 86
+section: 10.SEC-EXP
+title: Exports anonymes documentés
+criterion: >-
+  Hors procédures SEC-REI, seuls des jeux anonymes sortent ; conformité G29/CEPD documentée ou étude
+  de risque.
+checklist_page: 19
+allows_na: true
+type: mixed
+component: airlock
+phase: 4
+response: >-
+  Toute sortie passe par le sas, qui contrôle l'anonymat du jeu (absence d'identifiant et de ligne
+  individuelle, petits effectifs) et produit un rapport de risque de ré-identification. La conformité
+  aux critères d'anonymisation reste à documenter par l'établissement.
+proofs:
+- id: airlock-is-the-only-exit
+  scope: deployment
+  claim: >-
+    Aucun autre chemin que le sas ne permet de sortir un fichier d'un espace de travail.
+  test: null
+- id: anonymity-checks
+  scope: product
+  claim: >-
+    Un fichier contenant un identifiant, une ligne individuelle ou un effectif inférieur au seuil
+    est déclaré non conforme.
+  test: null
+- id: risk-report-attached
+  scope: product
+  claim: Chaque export est accompagné d'un rapport de risque de ré-identification.
+  test: null
+evidence:
+- kind: generated-report
+  description: Rapport de risque de ré-identification de chaque export
+- kind: site-attestation
+  description: Documentation de la conformité aux critères d'anonymisation, ou étude de risque

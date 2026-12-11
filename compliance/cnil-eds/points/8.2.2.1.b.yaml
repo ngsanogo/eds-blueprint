@@ -1,0 +1,18 @@
+id: 8.2.2.1.b
+row: 32
+section: '8'
+title: Note d'information article 13 RGPD
+criterion: >-
+  La note destinée aux patients postérieurs contient toutes les mentions de l'article 13.
+checklist_page: 9
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : la note d'information contient toutes les mentions de l'article
+  13 du RGPD.
+evidence:
+- kind: site-document
+  description: >-
+    Note d'information des patients, relue par le délégué à la protection des données

@@ -1,0 +1,19 @@
+id: SEC-SEN-1
+row: 92
+section: 10.SEC-SEN
+title: Formation secret médical et risques
+criterion: >-
+  Chaque personne habilitée est formée au secret médical et sensibilisée régulièrement.
+checklist_page: 20
+allows_na: false
+type: organisational
+component: entitlements
+phase: 5
+response: >-
+  À établir par l'établissement : chaque personne habilitée est formée au secret médical et sensibilisée
+  régulièrement. Le registre des habilitations en garde la date.
+evidence:
+- kind: generated-report
+  description: État des formations et sensibilisations par personne habilitée
+- kind: site-document
+  description: Supports de formation et feuilles de présence

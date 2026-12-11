@@ -1,0 +1,30 @@
+id: 5.2.1.2
+row: 12
+section: '5'
+title: Périmètre des données sensibles
+criterion: Aucune donnée sensible hors de celles listées au point 5.2.1.2 du référentiel.
+checklist_page: 5
+allows_na: false
+type: mixed
+component: intake
+phase: 2
+response: >-
+  Le format de dépôt est un schéma fermé : seuls les champs du dictionnaire de données, rattachés
+  aux catégories autorisées par le référentiel, sont acceptés ; toute colonne inconnue fait rejeter
+  le fichier.
+proofs:
+- id: unknown-field-rejected
+  scope: product
+  claim: Un fichier contenant un champ absent du dictionnaire de données est rejeté.
+  test: null
+- id: dictionary-maps-to-categories
+  scope: product
+  claim: >-
+    Chaque champ du dictionnaire de données est rattaché à une catégorie de données autorisée par
+    le référentiel.
+  test: null
+evidence:
+- kind: generated-report
+  description: Dictionnaire des données présentes dans l'entrepôt, par catégorie
+- kind: site-attestation
+  description: Validation du dictionnaire de données par le comité de pilotage

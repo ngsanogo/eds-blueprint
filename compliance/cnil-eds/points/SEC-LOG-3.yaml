@@ -1,0 +1,45 @@
+id: SEC-LOG-3
+row: 58
+section: 10.SEC-LOG
+title: Sauvegardes chiffrées
+criterion: Les sauvegardes sont chiffrées au repos (RGS B1).
+checklist_page: 14
+allows_na: false
+type: technical
+component: backup
+phase: 1
+response: >-
+  Chaque serveur qui détient un état le sauvegarde chaque nuit vers le stockage de l'établissement,
+  par SFTP, avec un compte et une clé SSH qui lui sont propres. Les sauvegardes sont chiffrées sur le
+  serveur, avant d'en sortir, en AES-256-GCM ; leurs contenus sont nommés par HMAC-SHA-256 et leur
+  clé est scellée par un mot de passe propre au serveur (PBKDF2-SHA-256, 600 000 itérations), distinct
+  de toute clé des volumes : le stockage ne lit rien de ce qu'il garde. Les clés de chaque serveur
+  sont créées et gardées du côté des administrateurs, comme les parts du coffre à secrets. Le coffre
+  est sauvegardé à l'arrêt, scellé, et la base du fournisseur d'identité par un export. Chaque nuit,
+  une part des fichiers sauvegardés est relue et déchiffrée ; une restauration complète se répète à
+  l'écart des services (`deploy/rehearse.yml`) et se compare à ce qui tourne.
+proofs:
+- id: backups-made-encrypted
+  scope: product
+  claim: >-
+    L'outil de sauvegarde crée chaque dépôt en AES-256-GCM, avec des empreintes HMAC-SHA-256 et une
+    clé scellée par PBKDF2-SHA-256 ; le mot de passe n'apparaît sur aucune ligne de commande.
+  test: tests/backup/test_save.py::test_a_night_makes_the_months_repository_saves_checks_and_deletes_old_months
+- id: backups-encrypted
+  scope: deployment
+  claim: >-
+    Les sauvegardes sont chiffrées sur le serveur avec un algorithme et une taille de clé conformes
+    à l'annexe B1 du RGS : une ligne que l'entrepôt de traces montre en clair ne se lit dans aucun
+    des fichiers envoyés au stockage, et se lit dans la sauvegarde une fois restaurée.
+  test: tests/deployment/test_backups.py::test_backups_are_encrypted_on_the_host_before_they_leave_it
+- id: restore-succeeds
+  scope: deployment
+  claim: >-
+    Une restauration complète à partir des sauvegardes chiffrées réussit, à l'écart des services :
+    chaque élément sauvegardé revient tel qu'il est en service, le coffre à secrets restauré
+    s'ouvre avec les parts des administrateurs et garde les mêmes secrets, la base du fournisseur
+    d'identité restaurée garde les mêmes personnes.
+  test: tests/deployment/test_backups.py::test_a_restore_rehearsed_apart_finds_what_is_live
+evidence:
+- kind: generated-report
+  description: Rapport du dernier test de restauration

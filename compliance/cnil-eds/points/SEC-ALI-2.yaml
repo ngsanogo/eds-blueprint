@@ -1,0 +1,15 @@
+id: SEC-ALI-2
+row: 64
+section: 10.SEC-ALI
+title: Saisie manuelle sous authentification forte
+criterion: >-
+  Logiciels de saisie/consultation sécurisés via authentification forte (SEC-AUT-1).
+checklist_page: 15
+allows_na: true
+type: technical
+component: intake
+phase: 2
+response: 'Sans objet : l''alimentation se fait uniquement par dépôt de fichiers.'
+na_by_design: >-
+  EDS Blueprint ne fournit aucun logiciel de saisie manuelle : l'entrepôt est alimenté uniquement par dépôt
+  de fichiers.

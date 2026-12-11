@@ -1,0 +1,16 @@
+id: '11.3'
+row: 112
+section: '11'
+title: Juridiction UE ou adéquate
+criterion: Sous-traitant exclusivement sous juridiction UE ou pays adéquat (art. 45).
+checklist_page: 24
+allows_na: true
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : le sous-traitant relève exclusivement de juridictions de l'Union
+  européenne ou d'un pays reconnu adéquat.
+evidence:
+- kind: site-document
+  description: Attestation de juridiction du sous-traitant

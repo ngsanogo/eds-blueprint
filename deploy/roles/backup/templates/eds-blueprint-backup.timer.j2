@@ -1,0 +1,10 @@
+[Unit]
+Description=Save this host's state every night
+
+[Timer]
+OnCalendar={{ backup_calendar }}
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

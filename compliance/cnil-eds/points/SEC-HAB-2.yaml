@@ -1,0 +1,42 @@
+id: SEC-HAB-2
+row: 74
+section: 10.SEC-HAB
+title: Granularité des accès
+criterion: >-
+  Granularité par profil, sans mélanger accès identifiants et pseudonymisés (SEC-LOG-5).
+checklist_page: 17
+allows_na: false
+type: technical
+component: identity
+phase: 1
+response: >-
+  Chaque profil précise le niveau de données qu'il ouvre (agrégé, pseudonymisé ou identifiant) ; aucun
+  ne combine données identifiantes et données pseudonymisées.
+proofs:
+- id: profile-declares-data-level
+  scope: product
+  claim: >-
+    Chaque profil précise le niveau de données accessible : agrégé, pseudonymisé ou identifiant.
+  test: tests/entitlements/test_profiles.py::test_each_profile_states_the_level_of_data_it_opens
+- id: profiles-never-mix-levels
+  scope: product
+  claim: >-
+    Aucun profil ne combine un accès aux données directement identifiantes et un accès aux données
+    pseudonymisées.
+  test: tests/entitlements/test_profiles.py::test_no_profile_opens_identifying_and_pseudonymised_data
+- id: deployed-rights-follow-profiles
+  scope: deployment
+  claim: >-
+    Sur le site déployé, les droits accordés au titre d'un profil sont ceux que le modèle déclare
+    pour lui, et aucun autre.
+  test: null
+- id: no-account-mixes-levels
+  scope: deployment
+  claim: >-
+    Aucun compte n'appartient à la fois à un groupe ouvrant des identités et à un groupe ouvrant
+    des données pseudonymisées ou agrégées.
+  test: tests/deployment/test_identity.py::test_no_account_holds_identifying_and_pseudonymised_profiles
+evidence:
+- kind: config-export
+  description: Niveau de données ouvert par chaque profil d'habilitation
+  export: entitlement-profiles

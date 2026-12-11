@@ -1,0 +1,7 @@
+# Written by the deployment: every way into this database, and no other.
+# No line takes a password.
+
+# Its administrator, from this host, as the system account `postgres`.
+local    all                        postgres                                   peer
+# The identity provider, from this host, by this host's certificate.
+hostssl  {{ '%-26s' | format(identity_database) }} {{ '%-26s' | format(identity_account) }} 127.0.0.1/32   cert map=eds_blueprint

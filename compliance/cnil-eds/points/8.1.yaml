@@ -1,0 +1,17 @@
+id: '8.1'
+row: 30
+section: '8'
+title: Information prévue pour les données de soins
+criterion: >-
+  Une information des personnes dont les données de prise en charge alimentent l'entrepôt est prévue.
+checklist_page: 8
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : les personnes sont informées du versement de leurs données de prise
+  en charge dans l'entrepôt.
+evidence:
+- kind: site-document
+  description: Dispositif d'information des personnes (notes, affichage, courriers)

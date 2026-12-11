@@ -1,0 +1,17 @@
+id: '4'
+row: 9
+section: '4'
+title: Mission d'intérêt public
+criterion: >-
+  L'entrepôt repose sur la mission d'intérêt public du responsable (art. 6-1-e RGPD).
+checklist_page: 5
+allows_na: false
+type: organisational
+component: document-kit
+phase: 6
+response: >-
+  À établir par l'établissement : l'entrepôt est nécessaire à l'exécution de sa mission d'intérêt
+  public.
+evidence:
+- kind: site-document
+  description: Texte ou acte fondant la mission d'intérêt public du responsable de traitement

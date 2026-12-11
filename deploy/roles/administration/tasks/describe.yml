@@ -1,0 +1,19 @@
+# Changes nothing. Tells the deployment proofs who may administer the
+# servers, what lets them in and what they may do there.
+
+- name: Read who may administer the servers
+  ansible.builtin.set_fact:
+    administration_access: "{{ administration_definition }}"
+  run_once: true
+
+- name: Describe how administrators get in and act as root
+  ansible.builtin.set_fact:
+    administration_observed:
+      administrators: "{{ administration_access.administrators | map(attribute='name') | list }}"
+      group: "{{ administration_access.group }}"
+      trusted: "{{ administration_trusted }}"
+      authority: "{{ inventory_hostname == administration_authority }}"
+      authority_key: "{{ administration_authority_key }}"
+      emergency_key: "{{ lookup('ansible.builtin.file', administration_emergency_key) | trim }}"
+      bastion: "{{ administration_bastion }}"
+      sudoers: "{{ administration_sudoers }}"

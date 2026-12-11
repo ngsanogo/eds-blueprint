@@ -1,0 +1,179 @@
+# A host that holds state saves it every night, encrypted on the host, to the
+# site's storage; the keys are made on the deploying machine and kept there.
+
+- name: Check what the site's inventory says about its backups
+  ansible.builtin.assert:
+    that:
+      - backup_keys_dir is defined
+      - backup_handover_dir is defined
+      - backup_storage_host_key is defined
+      - backup_storage_host_key.split() | length == 2
+    fail_msg: >-
+      The inventory must set `backup_keys_dir`, `backup_handover_dir` and the
+      storage's host key `backup_storage_host_key` (`<type> <base64>`; see
+      `roles/backup/defaults/main.yml`).
+    quiet: true
+  when: backup_mine | length > 0
+
+- name: Save this host's state
+  when: backup_mine | length > 0
+  block:
+    - name: Prepare the administrators' directories of keys and of public keys
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        mode: "{{ item.mode }}"
+      loop:
+        - {path: "{{ backup_keys_dir }}", mode: "0700"}
+        - {path: "{{ backup_handover_dir }}", mode: "0755"}  # NOSONAR - public keys, for the site's storage
+      delegate_to: localhost
+      become: false
+
+    - name: Make the key the storage lets this host in with
+      ansible.builtin.command:
+        argv:
+          - ssh-keygen
+          - -q
+          - -t
+          - ed25519
+          - -N
+          - ""
+          - -C
+          - "eds-blueprint backup {{ inventory_hostname }}"
+          - -f
+          - "{{ backup_keys_dir }}/{{ inventory_hostname }}"
+        creates: "{{ backup_keys_dir }}/{{ inventory_hostname }}"
+      delegate_to: localhost
+      become: false
+
+    # 43 letters and digits: 256 bits.
+    - name: Make the password of this host's repositories
+      ansible.builtin.copy:
+        content: "{{ lookup('ansible.builtin.password', '/dev/null', length=43, chars=['ascii_letters', 'digits']) }}"
+        dest: "{{ backup_keys_dir }}/{{ inventory_hostname }}.password"
+        mode: "0600"
+        force: false
+      delegate_to: localhost
+      become: false
+      no_log: true
+
+    - name: Hand the site the public key of this host
+      ansible.builtin.copy:
+        src: "{{ backup_keys_dir }}/{{ inventory_hostname }}.pub"
+        dest: "{{ backup_handover_dir }}/{{ inventory_hostname }}.pub"
+        mode: "0644"  # NOSONAR - a public key, for the site's storage
+      delegate_to: localhost
+      become: false
+
+    # The SFTP client deletes what is too old; Kopia carries its own.
+    - name: Install the SFTP client
+      ansible.builtin.apt:
+        name: openssh-client
+        state: present
+        install_recommends: false
+
+    - name: Install the backup software
+      ansible.builtin.include_role:
+        name: software
+      vars:
+        software_name: kopia
+
+    - name: Create the directories of the backups
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - "{{ backup_etc }}"
+        - "{{ backup_state }}"
+        - "{{ backup_cache }}"
+        - /var/backups/eds-blueprint
+        - "{{ backup_tool | dirname }}"
+
+    - name: Give the host its key to the storage and its repository password
+      ansible.builtin.copy:
+        src: "{{ backup_keys_dir }}/{{ inventory_hostname }}{{ item.suffix }}"
+        dest: "{{ backup_etc }}/{{ item.name }}"
+        owner: root
+        group: root
+        mode: "0600"
+      loop:
+        - {suffix: "", name: storage-key}
+        - {suffix: .password, name: password}
+      loop_control:
+        label: "{{ item.name }}"
+      no_log: true
+
+    - name: Write the storage's host key, the only one the host accepts there
+      ansible.builtin.template:
+        src: known_hosts.j2
+        dest: "{{ backup_etc }}/known_hosts"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Install the backup tool
+      ansible.builtin.copy:
+        src: "{{ backup_tool_source }}"
+        dest: "{{ backup_tool }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Say what the host saves, where, and with which keys
+      ansible.builtin.template:
+        src: settings.json.j2
+        dest: "{{ backup_settings }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Save the secrets store, stopped, if what it holds changed
+      ansible.builtin.include_role:
+        name: secrets
+        tasks_from: save
+      when: backup_mine | selectattr('id', 'equalto', 'secrets') | list | length > 0
+
+    - name: Reach this month's repository on the storage, making it if needed
+      ansible.builtin.command:
+        argv: [python3, "{{ backup_tool }}", connect]
+      register: backup_reached
+      changed_when: false
+      failed_when: false
+
+    - name: Check that the storage lets this host in
+      ansible.builtin.assert:
+        that: backup_reached.rc == 0
+        fail_msg: >-
+          {{ backup_reached.stderr | trim }}. The site's storage must let
+          `{{ backup_storage_account }}` in with the key in
+          `{{ backup_handover_dir }}/{{ inventory_hostname }}.pub`, and show
+          the host key the inventory names; then deploy again.
+        quiet: true
+
+    - name: Install the nightly backup
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+      loop: [eds-blueprint-backup.service, eds-blueprint-backup.timer]
+      register: backup_units
+
+    - name: Save every night, from now on and after a boot
+      ansible.builtin.systemd_service:
+        name: eds-blueprint-backup.timer
+        enabled: true
+        state: "{{ 'restarted' if backup_units is changed else 'started' }}"
+        daemon_reload: "{{ backup_units is changed }}"
+
+    # What the store holds now is in no backup yet.
+    - name: Save at once a secrets store saved anew
+      ansible.builtin.systemd_service:
+        name: eds-blueprint-backup.service
+        state: started
+        no_block: true
+      when: secrets_saved is defined and secrets_saved is changed

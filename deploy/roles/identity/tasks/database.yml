@@ -1,0 +1,73 @@
+# The identity provider's database: on this host, for it alone. It takes the
+# provider in by the host's certificate and holds no password.
+
+- name: Find the database cluster Debian made
+  ansible.builtin.command:
+    argv: [pg_lsclusters, --no-header]
+  register: identity_clusters
+  changed_when: false
+  failed_when: identity_clusters.stdout_lines | length != 1
+
+- name: Write the cluster's settings and every way into it
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/etc/postgresql/{{ identity_cluster }}/{{ item.dest }}"
+    owner: postgres
+    group: postgres
+    mode: "0640"
+  loop:
+    - { src: postgresql.conf.j2, dest: conf.d/eds-blueprint.conf }
+    - { src: pg_hba.conf.j2, dest: pg_hba.conf }
+    - { src: pg_ident.conf.j2, dest: pg_ident.conf }
+  loop_control:
+    label: "{{ item.dest }}"
+  register: identity_database_settings
+
+- name: Run the database with these settings, now and after a boot
+  ansible.builtin.systemd_service:
+    name: "{{ identity_database_service }}"
+    enabled: true
+    state: "{{ 'restarted' if identity_database_settings is changed else 'started' }}"
+
+- name: Look for the provider's account and database
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - --user=postgres
+      - --
+      - psql
+      - --no-psqlrc
+      - --tuples-only
+      - --no-align
+      - --command=select 'account' from pg_roles where rolname = '{{ identity_account }}'
+      - --command=select 'database' from pg_database where datname = '{{ identity_database }}'
+  register: identity_database_holds
+  changed_when: false
+
+- name: Create the provider's account, which no password opens
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - --user=postgres
+      - --
+      - psql
+      - --no-psqlrc
+      - --set=ON_ERROR_STOP=1
+      - --command=create role "{{ identity_account }}" login
+  when: "'account' not in identity_database_holds.stdout_lines"
+  changed_when: true
+
+- name: Create the provider's database
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - --user=postgres
+      - --
+      - psql
+      - --no-psqlrc
+      - --set=ON_ERROR_STOP=1
+      - >-
+        --command=create database "{{ identity_database }}" owner "{{ identity_account }}"
+        encoding 'UTF8' template template0
+  when: "'database' not in identity_database_holds.stdout_lines"
+  changed_when: true

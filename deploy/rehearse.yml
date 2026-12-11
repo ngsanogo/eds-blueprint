@@ -1,0 +1,43 @@
+# Saves every host now, restores what was saved apart from everything live,
+# checks it against what is live, and removes it (ADR 16). The restored secrets
+# store is opened with the administrators' shares: run with them in the site's
+# `secrets_keys_dir`. Changes nothing live but adding one backup.
+#
+#   cd deploy && uv run ansible-playbook --inventory inventories/<site> rehearse.yml
+
+- name: Rehearse a restore of every host's backups
+  hosts: admin:services:intake:nominative:warehouse:workspaces:airlock
+  become: true
+  tasks:
+    # What is restored is then what is live now, whatever changed since the night.
+    - name: Save now
+      ansible.builtin.systemd_service:
+        name: eds-blueprint-backup.service
+        state: started
+      when: backup_mine | length > 0
+
+    - name: Restore apart and compare
+      ansible.builtin.import_role:
+        name: backup
+        tasks_from: rehearse
+
+    - name: Check what the rehearsal found
+      ansible.builtin.assert:
+        that:
+          - >-
+            backup_rehearsed.sources | rejectattr('source', 'in', backup_rehearsed.written_while_saved)
+            | map(attribute='changed') | flatten | length == 0
+          - backup_rehearsed.sources | map(attribute='gone') | flatten | length == 0
+          - backup_rehearsed.store == {} or (backup_rehearsed.store.same and backup_rehearsed.store.listed_alike)
+          - backup_rehearsed.identity == {} or backup_rehearsed.identity.people == backup_rehearsed.identity.live
+        fail_msg: >-
+          The backups restored apart differ from what is live:
+          {{ backup_rehearsed | to_nice_json }}
+        success_msg: >-
+          {{ backup_rehearsed.sources | length }} sources restored from
+          {{ backup_rehearsed.sources | map(attribute='month') | unique | join(', ') }} and found as live
+          {{- '; the secrets store opened with the shares and holds the same secrets (' ~ backup_rehearsed.store.secrets ~ ')'
+              if backup_rehearsed.store else '' }}
+          {{- "; the identity provider's database loaded and holds the same people (" ~ backup_rehearsed.identity.people ~ ')'
+              if backup_rehearsed.identity else '' }}.
+      when: backup_rehearsed is defined

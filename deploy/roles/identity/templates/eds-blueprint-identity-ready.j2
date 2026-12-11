@@ -1,0 +1,30 @@
+#!/usr/bin/python3
+"""Waits until the identity provider serves sign-ins, for what starts after it.
+
+Its service is started once this ends well: the certificate authority, which
+asks the provider how to check who signed in, starts after it.
+"""
+
+import ssl
+import sys
+import time
+import urllib.error
+import urllib.request
+
+ANSWERS = "{{ identity_issuer }}/.well-known/openid-configuration"
+ROOT = "{{ identity_certificate }}/root_ca.crt"
+SECONDS = {{ identity_ready_seconds }}
+
+context = ssl.create_default_context(cafile=ROOT)
+deadline = time.monotonic() + SECONDS
+while True:
+    try:
+        with urllib.request.urlopen(ANSWERS, context=context, timeout=5) as answer:  # noqa: S310
+            if answer.status == 200:
+                sys.exit(0)
+    except (OSError, urllib.error.URLError):
+        pass
+    if time.monotonic() > deadline:
+        print(f"the provider did not answer within {SECONDS} seconds", file=sys.stderr)
+        sys.exit(1)
+    time.sleep(1)
