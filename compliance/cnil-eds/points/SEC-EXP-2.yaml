@@ -8,8 +8,11 @@ allows_na: true
 type: mixed
 component: airlock
 phase: 4
-response: >-
-  Aucun fichier ne quitte le sas sans la validation enregistrée d'un responsable distinct du demandeur.
+state: planned
+planned: >-
+  Aucun fichier ne quittera le sas sans la validation enregistrée d'un responsable distinct du
+  demandeur.
+establishment: L'établissement désigne les responsables de validation des exports.
 proofs:
 - id: approval-required
   scope: product

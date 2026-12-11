@@ -9,9 +9,10 @@ allows_na: false
 type: technical
 component: intake
 phase: 2
-response: >-
-  Un fichier déposé est supprimé du répertoire de transit dès son traitement ; le dépôt n'est accessible
-  qu'au compte du système source et au service d'alimentation.
+state: planned
+planned: >-
+  Un fichier déposé sera supprimé du répertoire de transit dès son traitement ; le dépôt ne sera
+  accessible qu'au compte du système source et au service d'alimentation.
 proofs:
 - id: transit-purged-after-processing
   scope: product

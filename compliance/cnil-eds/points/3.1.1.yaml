@@ -8,7 +8,8 @@ allows_na: false
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : les finalités de réutilisation des données sont décrites dans son
   registre des activités de traitement.
 evidence:

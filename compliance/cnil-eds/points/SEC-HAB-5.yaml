@@ -8,9 +8,11 @@ allows_na: false
 type: mixed
 component: entitlements
 phase: 5
-response: >-
-  Une campagne de revue des habilitations est ouverte chaque année et à la clôture de chaque projet
-  ; une habilitation non confirmée est suspendue.
+state: planned
+planned: >-
+  Une campagne de revue des habilitations sera ouverte chaque année et à la clôture de chaque projet
+  ; une habilitation non confirmée sera suspendue.
+establishment: Le responsable de la revue signe le rapport de chaque campagne.
 proofs:
 - id: review-campaign-opened
   scope: product

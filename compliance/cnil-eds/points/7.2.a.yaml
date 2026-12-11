@@ -8,9 +8,10 @@ allows_na: false
 type: technical
 component: retention
 phase: 2
-response: >-
-  Une purge planifiée supprime de l'entrepôt toute donnée collectée depuis plus de vingt ans et en
-  dresse le procès-verbal.
+state: planned
+planned: >-
+  Une purge planifiée supprimera de l'entrepôt toute donnée collectée depuis plus de vingt ans et en
+  dressera le procès-verbal.
 proofs:
 - id: purge-after-retention
   scope: product

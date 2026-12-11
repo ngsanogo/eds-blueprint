@@ -26,7 +26,7 @@ from eds.administration.administrators import (
 from eds.compliance.assessment import gate
 from eds.compliance.dossier import DossierError, build_dossier, write_dossier
 from eds.compliance.evidence import EvidenceError, EvidenceRun, now, read_run
-from eds.compliance.model import LAST_PHASE, Export, PointType, ProofScope
+from eds.compliance.model import Export, ProofScope
 from eds.compliance.registry import (
     DEFAULT_FRAMEWORK,
     Registry,
@@ -35,6 +35,7 @@ from eds.compliance.registry import (
     load_registry,
 )
 from eds.compliance.site import SiteError, load_site
+from eds.compliance.stats import count, render_markdown, render_text
 from eds.entitlements.profiles import platform_profiles, render_profiles
 from eds.identity.accounts import hand_over, temporary_password
 from eds.identity.directory import DirectoryError, drift, render_directory
@@ -61,7 +62,8 @@ class _CannotRunError(Exception):
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="eds",
-        description="EDS Blueprint: a health-data warehouse platform with compliance as code.",
+        description="EDS Blueprint: building blocks for a health-data warehouse platform, "
+        "with the regulator's check-list kept as code.",
     )
     parser.add_argument("--version", action="version", version=f"eds {__version__}")
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
@@ -91,8 +93,15 @@ def _parser() -> argparse.ArgumentParser:
         default=Path(),
         help="directory the test paths are relative to (default: .)",
     )
-    stats = registry_commands.add_parser("stats", help="count points by type, phase and proof")
+    stats = registry_commands.add_parser(
+        "stats", help="count points by type, by what is delivered, by phase and by proof"
+    )
     with_registry(stats)
+    stats.add_argument(
+        "--markdown",
+        action="store_true",
+        help="print the coverage table the README publishes, and nothing else",
+    )
 
     gate_command = commands.add_parser(
         "gate", help="refuse a change, or a release, whose proofs are not green"
@@ -112,7 +121,11 @@ def _parser() -> argparse.ArgumentParser:
         help="also refuse any technical or mixed point left without a test",
     )
 
-    audit = commands.add_parser("audit", help="generate the compliance dossier")
+    audit = commands.add_parser(
+        "audit",
+        help="write the dossier: what the proofs and a site's declarations establish, "
+        "point by point",
+    )
     with_registry(audit)
     audit.add_argument(
         "--evidence",
@@ -122,7 +135,11 @@ def _parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help="evidence run to take into account (repeatable)",
     )
-    audit.add_argument("--site", type=Path, help="the site's declarations file")
+    audit.add_argument(
+        "--site",
+        type=Path,
+        help="the site's declarations file; refused with evidence from the lab",
+    )
     audit.add_argument(
         "--inventory",
         type=Path,
@@ -289,30 +306,8 @@ def _registry_check(arguments: argparse.Namespace) -> int:
 
 
 def _registry_stats(arguments: argparse.Namespace) -> int:
-    registry = _load(arguments)
-    points = registry.points
-    print(f"{registry.framework.title} ({registry.framework.version}): {len(points)} points")
-
-    print("\nBy type")
-    by_type = Counter(point.type for point in points)
-    for point_type in PointType:
-        print(f"  {point_type.value:<16}{by_type[point_type]:>4}")
-
-    print("\nBy phase (points / proofs with a test / proofs declared)")
-    for phase in range(LAST_PHASE + 1):
-        in_phase = [point for point in points if point.phase == phase]
-        if not in_phase:
-            continue
-        proofs = [proof for point in in_phase for proof in point.proofs]
-        written = sum(proof.test is not None for proof in proofs)
-        print(f"  phase {phase}{len(in_phase):>10}{written:>6} /{len(proofs):>4}")
-
-    proofs = [proof for point in points for proof in point.proofs]
-    print("\nProofs by scope (with a test / declared)")
-    for scope in ProofScope:
-        in_scope = [proof for proof in proofs if proof.scope is scope]
-        written = sum(proof.test is not None for proof in in_scope)
-        print(f"  {scope.value:<16}{written:>4} /{len(in_scope):>4}")
+    stats = count(_load(arguments))
+    print(render_markdown(stats) if arguments.markdown else render_text(stats), end="")
     return OK
 
 
@@ -320,7 +315,11 @@ def _gate(arguments: argparse.Namespace) -> int:
     registry = _load(arguments)
     runs = _read_runs(arguments.evidence)
     scopes = frozenset(ProofScope) if arguments.release else frozenset(run.scope for run in runs)
-    violations = gate(registry, runs, scopes=scopes, release=arguments.release)
+    try:
+        violations = gate(registry, runs, scopes=scopes, release=arguments.release)
+    except EvidenceError as error:
+        print(error, file=sys.stderr)
+        return CANNOT_RUN
     for violation in violations:
         print(violation, file=sys.stderr)
     kind = "release" if arguments.release else "change"
@@ -342,22 +341,27 @@ def _audit(arguments: argparse.Namespace) -> int:
             for problem in error.problems:
                 print(problem, file=sys.stderr)
             return CANNOT_RUN
-    dossier = build_dossier(
-        registry,
-        runs,
-        site,
-        generated_at=now(),
-        product_version=__version__,
-        exports=_exports(arguments),
-    )
     try:
+        dossier = build_dossier(
+            registry,
+            runs,
+            site,
+            generated_at=now(),
+            product_version=__version__,
+            exports=_exports(arguments),
+        )
         written = write_dossier(dossier, arguments.out)
-    except DossierError as error:
+    except (EvidenceError, DossierError) as error:
         print(error, file=sys.stderr)
         return CANNOT_RUN
-    summary = Counter(item.answer for item in dossier.assessments)
-    counts = ", ".join(f"{answer.value}: {count}" for answer, count in summary.most_common())
+    summary = Counter(item.label for item in dossier.assessments)
+    counts = ", ".join(f"{label}: {number}" for label, number in summary.most_common())
     print(f"{len(written)} files written to {arguments.out} ({counts})")
+    if dossier.demonstration:
+        print(
+            "a demonstration: its deployment proofs ran on the lab, "
+            "and it says nothing about any establishment"
+        )
     return OK
 
 

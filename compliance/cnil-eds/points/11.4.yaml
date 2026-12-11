@@ -8,7 +8,8 @@ allows_na: true
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : le prestataire qui héberge, stocke ou conserve les données est un
   hébergeur de données de santé agréé ou certifié.
 evidence:

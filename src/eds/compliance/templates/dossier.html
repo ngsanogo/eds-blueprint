@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dossier de conformité{% if site %}, {{ site }}{% endif %}</title>
+<title>{{ title }}{% if site %}, {{ site }}{% endif %}</title>
 <style>
 :root {
   --papier: #fdfdfb;
@@ -51,6 +51,14 @@ h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.0
   max-width: 44rem; margin-top: 1.5rem; padding-left: 1rem;
   border-left: 4px solid var(--a-etablir); font-size: 1rem;
 }
+.reserve p + p { margin-top: 0.6rem; }
+
+/* Dossier tiré du laboratoire : le bandeau le rappelle à chaque écran */
+.bandeau {
+  position: sticky; top: 0; z-index: 1; margin: 0; padding: 0.45rem 1.5rem;
+  background: var(--encre); color: var(--papier);
+  font: 0.9375rem/1.4 var(--interface); text-align: center;
+}
 
 /* Synthèse : l'échelle de la check-list */
 .synthese { margin-top: 3.5rem; }
@@ -63,7 +71,12 @@ h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.0
 .faux { background: var(--faux); }
 .na { background: repeating-linear-gradient(135deg, var(--na) 0 2px, transparent 2px 4px); box-shadow: inset 0 0 0 1px var(--na); }
 .a-etablir { background: var(--vide); }
+/* Une réponse du laboratoire est dessinée en creux : elle n'est celle d'aucun établissement. */
+.vrai.lab { background: none; box-shadow: inset 0 0 0 2px var(--vrai); }
+.faux.lab { background: none; box-shadow: inset 0 0 0 2px var(--faux); }
+.na.lab { background: repeating-linear-gradient(135deg, var(--na) 0 1px, transparent 1px 6px); }
 .lecture { max-width: 44rem; margin-top: 1.25rem; color: var(--encre-douce); font-size: 1rem; }
+.lecture p + p { margin-top: 0.6rem; }
 
 /* Filtres : la légende de l'échelle sert de filtre */
 .filtres {
@@ -95,19 +108,21 @@ h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.0
 }
 .section h2 { font-size: 1.375rem; line-height: 1.25; font-weight: 600; }
 .section .avancement { flex: none; color: var(--encre-douce); font: 0.9375rem/1.2 var(--interface); font-variant-numeric: tabular-nums; }
-.point { border-bottom: 1px solid var(--trait); scroll-margin-top: 1rem; }
+.point { border-bottom: 1px solid var(--trait); scroll-margin-top: 3rem; }
 .point > summary {
-  display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 8.5rem 7rem; gap: 1rem; align-items: baseline;
+  display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 7.5rem 8.75rem 7rem; gap: 1rem; align-items: baseline;
   padding: 0.7rem 0.5rem; cursor: pointer; list-style: none;
 }
 .point > summary::-webkit-details-marker { display: none; }
 .point > summary:hover, .point[open] > summary { background: var(--bief); }
 .point .repere { font: 600 0.9375rem/1.4 var(--interface); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .point .titre { font-size: 1.0625rem; line-height: 1.4; }
-.point .type { color: var(--encre-douce); font: 0.9375rem/1.4 var(--interface); }
+.point .type, .point .livraison { color: var(--encre-douce); font: 0.9375rem/1.4 var(--interface); }
+.point .livraison.delivered, .point .livraison.partial { color: var(--encre); }
 .reponse { display: inline-flex; align-items: center; gap: 0.45rem; font: 600 0.9375rem/1.4 var(--interface); white-space: nowrap; }
 .reponse .pastille { width: 0.55rem; height: 1rem; border-radius: 1px; flex: none; }
-.reponse.vrai, .reponse.faux, .reponse.na, .reponse.a-etablir { background: none; box-shadow: none; }
+.reponse.vrai, .reponse.faux, .reponse.na, .reponse.a-etablir,
+.reponse.vrai.lab, .reponse.faux.lab, .reponse.na.lab { background: none; box-shadow: none; }
 .reponse.vrai { color: var(--vrai); }
 .reponse.faux { color: var(--faux); }
 .reponse.a-etablir { color: var(--encre-douce); font-weight: 400; }
@@ -119,6 +134,8 @@ h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.0
 .fiche .critere { font-size: 1.125rem; line-height: 1.5; }
 .fiche ul.liste li { padding-left: 1rem; text-indent: -1rem; }
 .fiche ul.liste li::before { content: "–"; display: inline-block; width: 1rem; text-indent: 0; color: var(--encre-douce); }
+.fiche .prevu { padding-left: 1rem; border-left: 2px dashed var(--na); color: var(--encre-douce); }
+.fiche .prevu h3 { color: var(--a-etablir); }
 .fiche .manque li { color: var(--a-etablir); }
 .fiche .manque li::before { color: inherit; }
 .preuves { width: 100%; border-collapse: collapse; font: 0.9375rem/1.45 var(--interface); }
@@ -143,6 +160,12 @@ h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.0
 .annexe ul { margin-top: 1rem; }
 .annexe li { margin-top: 0.4rem; }
 .defilement { overflow-x: auto; }
+.mentions {
+  margin-top: 4rem; padding-top: 1rem; border-top: 2px solid var(--encre);
+  color: var(--encre-douce); font: 0.9375rem/1.5 var(--interface);
+}
+.mentions p { max-width: 44rem; }
+.mentions p + p { margin-top: 0.6rem; }
 
 @media (max-width: 46rem) {
   .page { padding: 2rem 1rem 4rem; }
@@ -150,13 +173,15 @@ h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.0
   .constat { font-size: 1.375rem; }
   .point > summary { grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 1rem; }
   .point .titre { grid-column: 1 / -1; grid-row: 2; }
-  .point .type { display: none; }
+  .point .type, .point .livraison { display: none; }
   .fiche { padding-left: 0.5rem; }
+  .bandeau { padding: 0.45rem 1rem; text-align: left; }
 }
 @media print {
   body { font-size: 10.5pt; }
   .page { max-width: none; padding: 0; }
   .filtres, .affiches { display: none; }
+  .bandeau { position: static; background: none; color: inherit; padding: 0 0 6pt; border-bottom: 1pt solid; font-weight: 600; text-align: left; }
   .point { break-inside: avoid; }
   .point > summary { background: none !important; }
   .echelle a, .pastille { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
@@ -165,18 +190,25 @@ h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.0
 </style>
 </head>
 <body>
+{% if banner %}
+<p class="bandeau" role="note">{{ banner }}</p>
+{% endif %}
 <div class="page">
 
 <header>
-  <h1>Dossier de conformité</h1>
-  <p class="referentiel">{{ framework.title }} ({{ framework.publisher }}, {{ framework.version }})</p>
+  <h1>{{ title }}</h1>
+  <p class="referentiel"><a href="{{ framework.reference_url }}">{{ framework.title }}</a> ({{ adoption }})</p>
   <dl class="identite">
-    <div><dt>Établissement</dt><dd>{{ site or "non renseigné" }}</dd></div>
+    <div><dt>Établissement</dt><dd>{{ establishment }}</dd></div>
     <div><dt>Généré le</dt><dd><time datetime="{{ generated.iso }}">{{ generated.text }}</time></dd></div>
     <div><dt>Version d'EDS Blueprint</dt><dd>{{ version }}</dd></div>
-    <div><dt>Check-list</dt><dd><a href="{{ framework.checklist_url }}">publiée par la {{ framework.publisher }}</a></dd></div>
+    <div><dt>Check-list</dt><dd><a href="{{ framework.checklist_url }}" title="{{ checklist_dates }}">publiée par la {{ framework.publisher }}</a></dd></div>
   </dl>
-  <p class="reserve">{{ disclaimer }}</p>
+  <div class="reserve">
+    {% for notice in notices %}
+    <p>{{ notice }}</p>
+    {% endfor %}
+  </div>
 </header>
 
 <main>
@@ -186,21 +218,31 @@ h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.0
     {% for section in sections %}
     <div class="groupe" style="flex: {{ section.points | length }} 1 0">
       {% for point in section.points %}
-      <a class="{{ point.answer_key }}" href="#{{ point.anchor }}" title="{{ point.id }}, {{ point.title }} : {{ point.answer }}" aria-label="{{ point.id }}, {{ point.title }} : {{ point.answer }}"></a>
+      <a class="{{ point.answer.style }}" href="#{{ point.anchor }}" title="{{ point.id }}, {{ point.title }} : {{ point.answer.label }}" aria-label="{{ point.id }}, {{ point.title }} : {{ point.answer.label }}"></a>
       {% endfor %}
     </div>
     {% endfor %}
   </nav>
-  <p class="lecture">Chaque case est un point de la check-list, dans son ordre. Un point n'est conforme que s'il est « Vrai » ou « N/A ». « À établir » signale un point que ni les preuves ni les déclarations fournies n'établissent encore.</p>
+  <div class="lecture">
+    <p>Chaque case est un point de la check-list, dans son ordre.</p>
+    {% for sentence in reading %}
+    <p>{{ sentence }}</p>
+    {% endfor %}
+  </div>
 
   <div class="filtres" role="group" aria-label="Filtrer les points">
     {% for answer in answers %}
-    <button type="button" data-filtre="reponse" data-valeur="{{ answer.key }}" aria-pressed="false"><span class="pastille {{ answer.key }}"></span>{{ answer.label }} <span class="nombre">{{ answer.count }}</span></button>
+    <button type="button" data-filtre="reponse" data-valeur="{{ answer.key }}" aria-pressed="false"><span class="pastille {{ answer.style }}"></span>{{ answer.label }} <span class="nombre">{{ answer.count }}</span></button>
     {% endfor %}
     <span class="separateur"></span>
     {% for type in types %}
     <button type="button" data-filtre="type" data-valeur="{{ type.key }}" aria-pressed="false">{{ type.label }} <span class="nombre">{{ type.count }}</span></button>
     {% endfor %}
+    <span class="separateur"></span>
+    {% for state in states %}
+    <button type="button" data-filtre="livraison" data-valeur="{{ state.key }}" aria-pressed="false">{{ state.label }} <span class="nombre">{{ state.count }}</span></button>
+    {% endfor %}
+    <span class="separateur"></span>
     <input type="search" id="recherche" placeholder="Chercher un point, un mot" aria-label="Chercher un point, un mot">
     <button type="button" id="deplier" aria-pressed="false">Tout déplier</button>
   </div>
@@ -214,26 +256,29 @@ h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.0
     <span class="avancement">{{ section.progress }}</span>
   </header>
   {% for point in section.points %}
-  <details class="point" id="{{ point.anchor }}" data-reponse="{{ point.answer_key }}" data-type="{{ point.type_key }}">
+  <details class="point" id="{{ point.anchor }}" data-reponse="{{ point.answer.key }}" data-type="{{ point.type_key }}" data-livraison="{{ point.state_key }}">
     <summary>
       <span class="repere">{{ point.id }}</span>
       <span class="titre">{{ point.title }}</span>
       <span class="type">{{ point.type }}</span>
-      <span class="reponse {{ point.answer_key }}"><span class="pastille {{ point.answer_key }}"></span>{{ point.answer }}</span>
+      <span class="livraison {{ point.state_key }}">{{ point.state }}</span>
+      <span class="reponse {{ point.answer.style }}"><span class="pastille {{ point.answer.style }}"></span>{{ point.answer.label }}</span>
     </summary>
     <div class="fiche">
       <div>
         <h3>Critère de la check-list</h3>
         <p class="critere">{{ point.criterion }}</p>
       </div>
-      <div>
-        <h3>Ce que fait la plateforme</h3>
-        <p>{{ point.response }}</p>
+      {% for text in point.texts %}
+      <div{% if text.planned %} class="prevu"{% endif %}>
+        <h3>{{ text.heading }}</h3>
+        <p>{{ text.text }}</p>
       </div>
+      {% endfor %}
       {% if point.reasons %}
       <div>
         <h3>{{ point.reasons_heading }}</h3>
-        <ul class="liste{% if point.answer_key != 'na' %} manque{% endif %}">
+        <ul class="liste{% if point.reasons_missing %} manque{% endif %}">
           {% for reason in point.reasons %}<li>{{ reason }}</li>{% endfor %}
         </ul>
       </div>
@@ -242,7 +287,7 @@ h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.0
       <div class="defilement">
         <h3>Preuves</h3>
         <table class="preuves">
-          <thead><tr><th scope="col">Ce qui est prouvé</th><th scope="col">Portée</th><th scope="col">État</th><th scope="col">Relevé</th></tr></thead>
+          <thead><tr><th scope="col">Ce que la preuve doit montrer</th><th scope="col">Portée</th><th scope="col">État</th><th scope="col">Relevé</th></tr></thead>
           <tbody>
             {% for proof in point.proofs %}
             <tr>
@@ -277,7 +322,7 @@ h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.0
         </ul>
       </div>
       {% endif %}
-      <p class="reperes">{{ point.component }}. Check-list, page {{ point.page }}.</p>
+      <p class="reperes">{{ point.component }}. Check-list, page {{ point.page }}. Livraison : {{ point.delivery }}.</p>
     </div>
   </details>
   {% endfor %}
@@ -289,13 +334,12 @@ h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.0
   {% if runs %}
   <div class="defilement">
   <table class="preuves">
-    <thead><tr><th scope="col">Fichier</th><th scope="col">Portée</th><th scope="col">Cible</th><th scope="col">Version</th><th scope="col">Révision</th><th scope="col">Fin d'exécution</th><th scope="col">Tests</th></tr></thead>
+    <thead><tr><th scope="col">Fichier</th><th scope="col">Ce qui a été observé</th><th scope="col">Version</th><th scope="col">Révision</th><th scope="col">Fin d'exécution</th><th scope="col">Tests</th></tr></thead>
     <tbody>
       {% for run in runs %}
       <tr>
         <td><a href="{{ run.file }}">{{ run.file }}</a></td>
-        <td>{{ run.scope }}</td>
-        <td>{{ run.target }}</td>
+        <td>{{ run.observed }}</td>
         <td>{{ run.version }}</td>
         <td><code title="{{ run.revision }}">{{ run.revision_short }}</code></td>
         <td>{{ run.finished }}</td>
@@ -305,6 +349,7 @@ h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.0
     </tbody>
   </table>
   </div>
+  <p>{{ runs_note }}</p>
   {% else %}
   <p>Aucun relevé de preuves n'a été fourni : seules les déclarations de l'établissement peuvent établir un point.</p>
   {% endif %}
@@ -316,10 +361,16 @@ h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.0
     <li><a href="matrice.csv">matrice.csv</a>, la check-list point par point, pour un tableur</li>
     <li><a href="dossier.json">dossier.json</a>, l'ensemble, lisible par un programme</li>
     <li><a href="index.md">index.md</a>, <a href="matrice.md">matrice.md</a>, <a href="ecarts.md">ecarts.md</a> et <a href="fiches.md">fiches.md</a>, le même contenu en texte</li>
-    <li><a href="MANIFEST.sha256">MANIFEST.sha256</a>, l'empreinte de chaque fichier, pour vérifier que rien n'a changé</li>
+    <li><a href="MANIFEST.sha256">MANIFEST.sha256</a>, {{ manifest_note }}</li>
   </ul>
 </section>
 </main>
+
+<footer class="mentions">
+  {% for notice in notices %}
+  <p>{{ notice }}</p>
+  {% endfor %}
+</footer>
 
 </div>
 <script>
@@ -347,12 +398,14 @@ h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 600; letter-spacing: -0.0
   function filtrer() {
     var reponses = choisis("reponse");
     var types = choisis("type");
+    var livraisons = choisis("livraison");
     var mots = sansAccent(recherche.value).split(/\s+/).filter(Boolean);
     var visibles = 0;
     points.forEach(function (point) {
       var garde =
         (reponses.length === 0 || reponses.indexOf(point.dataset.reponse) !== -1) &&
         (types.length === 0 || types.indexOf(point.dataset.type) !== -1) &&
+        (livraisons.length === 0 || livraisons.indexOf(point.dataset.livraison) !== -1) &&
         mots.every(function (mot) { return point.texte.indexOf(mot) !== -1; });
       point.hidden = !garde;
       if (garde) { visibles += 1; }

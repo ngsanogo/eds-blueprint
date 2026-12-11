@@ -8,9 +8,10 @@ allows_na: false
 type: organisational
 component: entitlements
 phase: 5
-response: >-
-  À établir par l'établissement : chaque personne habilitée signe la charte de confidentialité. Le
-  registre des habilitations en garde la date.
+state: site
+planned: Le registre des habilitations gardera la date de cette signature.
+establishment: >-
+  À établir par l'établissement : chaque personne habilitée signe la charte de confidentialité.
 evidence:
 - kind: generated-report
   description: État des chartes signées par personne habilitée

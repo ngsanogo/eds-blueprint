@@ -8,10 +8,12 @@ allows_na: false
 type: mixed
 component: intake
 phase: 2
-response: >-
-  Le format de dépôt est un schéma fermé : seuls les champs du dictionnaire de données, rattachés
-  aux catégories autorisées par le référentiel, sont acceptés ; toute colonne inconnue fait rejeter
-  le fichier.
+state: planned
+planned: >-
+  Le format de dépôt sera un schéma fermé : seuls les champs du dictionnaire de données, rattachés
+  aux catégories autorisées par le référentiel, seront acceptés ; toute colonne inconnue fera
+  rejeter le fichier.
+establishment: Le comité de pilotage de l'établissement valide le dictionnaire de données.
 proofs:
 - id: unknown-field-rejected
   scope: product

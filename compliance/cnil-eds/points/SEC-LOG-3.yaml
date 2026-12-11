@@ -8,16 +8,23 @@ allows_na: false
 type: technical
 component: backup
 phase: 1
+state: delivered
 response: >-
   Chaque serveur qui détient un état le sauvegarde chaque nuit vers le stockage de l'établissement,
-  par SFTP, avec un compte et une clé SSH qui lui sont propres. Les sauvegardes sont chiffrées sur le
-  serveur, avant d'en sortir, en AES-256-GCM ; leurs contenus sont nommés par HMAC-SHA-256 et leur
-  clé est scellée par un mot de passe propre au serveur (PBKDF2-SHA-256, 600 000 itérations), distinct
-  de toute clé des volumes : le stockage ne lit rien de ce qu'il garde. Les clés de chaque serveur
-  sont créées et gardées du côté des administrateurs, comme les parts du coffre à secrets. Le coffre
-  est sauvegardé à l'arrêt, scellé, et la base du fournisseur d'identité par un export. Chaque nuit,
-  une part des fichiers sauvegardés est relue et déchiffrée ; une restauration complète se répète à
-  l'écart des services (`deploy/rehearse.yml`) et se compare à ce qui tourne.
+  par SFTP, avec un compte et une clé SSH qui lui sont propres. Les sauvegardes sont chiffrées sur
+  le serveur, avant d'en sortir, en AES-256-GCM ; leurs contenus sont nommés par HMAC-SHA-256 et
+  leur clé est scellée par un mot de passe propre au serveur (PBKDF2-SHA-256, 600 000 itérations) :
+  le stockage ne lit rien de ce qu'il garde. Selon la lecture du projet, AES-256-GCM et HMAC-SHA-256
+  sont des mécanismes que le guide de l'ANSSI reprenant les règles de l'annexe B1 du RGS (« Règles
+  et recommandations concernant le choix et le dimensionnement des mécanismes cryptographiques »,
+  ANSSI-PG-083) donne pour conformes à ses règles ; ce guide ne traite pas de la dérivation d'une
+  clé à partir d'un mot de passe, et le choix de PBKDF2 ne s'y appuie donc pas. Aucune autorité n'a
+  validé cette lecture : l'établissement la vérifie au regard de la version du texte qui s'impose à
+  lui. Les clés de chaque serveur sont créées et gardées du côté des administrateurs, comme les
+  parts du coffre à secrets. Le coffre est sauvegardé à l'arrêt, scellé, et la base du fournisseur
+  d'identité par un export. Chaque nuit, une part des fichiers sauvegardés est relue et déchiffrée ;
+  une restauration complète se répète à l'écart des services (`deploy/rehearse.yml`) et se compare à
+  ce qui tourne.
 proofs:
 - id: backups-made-encrypted
   scope: product
@@ -28,9 +35,10 @@ proofs:
 - id: backups-encrypted
   scope: deployment
   claim: >-
-    Les sauvegardes sont chiffrées sur le serveur avec un algorithme et une taille de clé conformes
-    à l'annexe B1 du RGS : une ligne que l'entrepôt de traces montre en clair ne se lit dans aucun
-    des fichiers envoyés au stockage, et se lit dans la sauvegarde une fois restaurée.
+    Les sauvegardes sont chiffrées sur le serveur avant d'en sortir, avec le chiffrement,
+    l'empreinte et la dérivation de clé que le produit déclare (AES-256-GCM, HMAC-SHA-256,
+    PBKDF2-SHA-256) : une ligne que l'entrepôt de traces montre en clair ne se lit dans aucun des
+    fichiers envoyés au stockage, et se lit dans la sauvegarde une fois restaurée.
   test: tests/deployment/test_backups.py::test_backups_are_encrypted_on_the_host_before_they_leave_it
 - id: restore-succeeds
   scope: deployment

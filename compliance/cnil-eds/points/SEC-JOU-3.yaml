@@ -9,9 +9,11 @@ allows_na: false
 type: mixed
 component: logging
 phase: 1
-response: >-
-  Un rapport de contrôle des traces sélectionne les événements anormaux tous les deux mois et à chaque
-  fin d'habilitation de projet ; un opérateur habilité le relit.
+state: planned
+planned: >-
+  Un rapport de contrôle des traces sélectionnera les événements anormaux tous les deux mois et à
+  chaque fin d'habilitation de projet.
+establishment: Un opérateur habilité de l'établissement relit le rapport et le signe.
 proofs:
 - id: review-report-selects-anomalies
   scope: product

@@ -145,7 +145,7 @@ def test_no_token_is_exchanged_for_a_password(site: Site) -> None:
     _none(problems)
 
 
-def test_passwords_follow_the_recommendation_in_force(site: Site) -> None:
+def test_passwords_follow_the_policy(site: Site) -> None:
     """The provider refuses a password weaker than the recommendation asks, and closes on failures.
 
     Tried: the recommendation's example of a password used alone is taken, and

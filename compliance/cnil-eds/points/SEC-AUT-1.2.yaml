@@ -1,32 +1,43 @@
 id: SEC-AUT-1.2
 row: 80
 section: 10.SEC-AUT
-title: Mots de passe conformes CNIL
+title: Politique de mots de passe
 criterion: Si un facteur est un mot de passe, il suit les recommandations CNIL en vigueur.
 checklist_page: 18
 allows_na: true
 type: mixed
 component: identity
 phase: 1
+state: delivered
 response: >-
-  Le fournisseur d'identité applique la recommandation de la CNIL en vigueur (délibération n° 2022-100)
-  : quatorze caractères au moins, avec majuscules, minuscules et chiffres ; un compte fermé un quart
-  d'heure après cinq échecs consécutifs ; un mot de passe conservé seulement sous la forme que lui
-  donne une fonction spécialisée, avec un sel ; les mots de passe couramment utilisés sont refusés
-  d'après une liste embarquée dans le produit ; le mot de passe d'un compte d'administration
-  (profils `administrator` et `identity-manager`) est à renouveler au bout d'un an. Le mot de passe
-  d'une personne de l'annuaire de l'établissement est celui de l'annuaire, qui le vérifie : sa
-  politique est celle de l'établissement, qui l'atteste. La plateforme ferme le compte après cinq
-  échecs, avant que l'annuaire n'ait vérifié plus de cinq mots de passe ; le seuil de verrouillage de
-  l'annuaire doit rester au-dessus, pour qu'une erreur sur la plateforme ne ferme pas le compte de la
-  personne dans l'établissement.
+  Le fournisseur d'identité applique une politique de mots de passe que le projet a écrite selon sa
+  lecture de la recommandation de la CNIL relative aux mots de passe (délibération n° 2022-100 du 21
+  juillet 2022) : quatorze caractères au moins, avec majuscules, minuscules et chiffres ; un compte
+  fermé un quart d'heure après cinq échecs consécutifs ; un mot de passe conservé seulement sous la
+  forme que lui donne une fonction spécialisée, avec un sel ; un mot de passe temporaire à changer
+  avant toute session ; le mot de passe d'un compte d'administration (profils `administrator` et
+  `identity-manager`) à renouveler au bout d'un an. Les mots de passe refusés comme couramment
+  utilisés sont ceux d'une liste de quinze entrées, écrite par le projet et embarquée dans le
+  produit : elle montre que le refus fonctionne et ne vaut pas une liste de référence ;
+  l'établissement peut la remplacer par la sienne (`identity_passwords_source`). Le projet ne
+  déclare pas cette politique conforme à la recommandation : l'établissement en juge. Le mot de
+  passe d'une personne de l'annuaire de l'établissement est celui de l'annuaire, qui le vérifie : sa
+  politique est celle de l'établissement. La plateforme ferme le compte après cinq échecs, avant que
+  l'annuaire n'ait vérifié plus de cinq mots de passe ; le seuil de verrouillage de l'annuaire doit
+  rester au-dessus, pour qu'une erreur sur la plateforme ne ferme pas le compte de la personne dans
+  l'établissement.
+establishment: >-
+  L'établissement atteste la politique de mots de passe de son annuaire et un seuil de verrouillage
+  de ses comptes supérieur à cinq échecs.
 proofs:
 - id: password-policy
   scope: deployment
   claim: >-
-    La politique de mots de passe applique les recommandations de la CNIL en vigueur (longueur, complexité,
-    limitation des tentatives).
-  test: tests/deployment/test_identity.py::test_passwords_follow_the_recommendation_in_force
+    Le fournisseur d'identité accepte l'exemple de mot de passe utilisé seul que donne la
+    recommandation de la CNIL (délibération n° 2022-100) et refuse chaque mot de passe essayé sous
+    ses quatre-vingts bits d'entropie ; un compte se ferme après quelques échecs consécutifs, dix au
+    plus, refuse alors le bon mot de passe, reste fermé plus d'une minute et se rouvre seul.
+  test: tests/deployment/test_identity.py::test_passwords_follow_the_policy
 - id: password-storage
   scope: deployment
   claim: >-
@@ -35,7 +46,9 @@ proofs:
   test: tests/deployment/test_identity.py::test_a_password_is_kept_only_as_its_salted_hash
 - id: common-passwords-refused
   scope: deployment
-  claim: Les mots de passe connus comme couramment utilisés sont refusés.
+  claim: >-
+    Cinq mots de passe de la liste embarquée dans le produit (quinze entrées, écrites par le projet)
+    sont essayés et refusés, alors qu'ils satisfont aux règles de longueur et de composition.
   test: tests/deployment/test_identity.py::test_common_passwords_are_refused
 - id: privileged-passwords-renewed
   scope: deployment

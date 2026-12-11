@@ -9,9 +9,13 @@ allows_na: false
 type: technical
 component: entitlements
 phase: 5
+state: partial
 response: >-
-  Le retrait d'une habilitation supprime aussitôt les droits correspondants et ferme les sessions
-  ouvertes ; une habilitation arrivée à échéance est retirée automatiquement.
+  Une personne retirée de l'annuaire de l'établissement ne peut plus s'authentifier auprès de la
+  plateforme, même après s'y être déjà connectée.
+planned: >-
+  Le retrait d'une habilitation supprimera aussitôt les droits correspondants et fermera les
+  sessions ouvertes ; une habilitation arrivée à échéance sera retirée automatiquement.
 proofs:
 - id: revocation-immediate
   scope: product

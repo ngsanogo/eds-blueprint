@@ -9,8 +9,11 @@ allows_na: false
 type: mixed
 component: transparency
 phase: 5
-response: >-
-  Chaque réutilisation fait l'objet d'une fiche publique sur le portail de transparence.
+state: planned
+planned: >-
+  Chaque réutilisation fera l'objet d'une fiche publique sur le portail de transparence.
+establishment: >-
+  Le délégué à la protection des données de l'établissement relit les fiches publiées.
 proofs:
 - id: project-notice-complete
   scope: product

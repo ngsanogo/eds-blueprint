@@ -8,7 +8,8 @@ allows_na: true
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : le prestataire tient un registre des activités de traitement en
   qualité de sous-traitant.
 evidence:

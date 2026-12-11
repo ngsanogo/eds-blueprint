@@ -8,7 +8,8 @@ allows_na: true
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : les nouveaux patients et les patients en cours de suivi sont informés
   individuellement de la constitution de l'entrepôt.
 evidence:

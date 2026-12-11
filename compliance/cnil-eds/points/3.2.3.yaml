@@ -9,9 +9,14 @@ allows_na: false
 type: mixed
 component: projects
 phase: 5
-response: >-
-  Aucun espace de travail n'est ouvert sans avis motivé du comité scientifique et éthique enregistré
-  pour le projet ; la liste annuelle des avis est produite pour le délégué à la protection des données.
+state: planned
+planned: >-
+  Aucun espace de travail ne sera ouvert sans avis motivé du comité scientifique et éthique
+  enregistré pour le projet ; la liste annuelle des avis sera produite pour le délégué à la
+  protection des données.
+establishment: >-
+  Le comité scientifique et éthique de l'établissement rend ses avis ; le délégué à la protection
+  des données atteste avoir reçu la liste annuelle.
 proofs:
 - id: opinion-required
   scope: product

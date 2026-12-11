@@ -9,9 +9,11 @@ allows_na: false
 type: mixed
 component: entitlements
 phase: 5
-response: >-
-  Une habilitation n'est active qu'après une validation enregistrée : par une instance de gouvernance,
-  ou par le responsable hiérarchique pour un administrateur.
+state: planned
+planned: >-
+  Une habilitation ne sera active qu'après une validation enregistrée : par une instance de
+  gouvernance, ou par le responsable hiérarchique pour un administrateur.
+establishment: L'établissement signe les validations des habilitations.
 proofs:
 - id: validation-required
   scope: product

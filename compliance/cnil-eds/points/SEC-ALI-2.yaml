@@ -9,7 +9,18 @@ allows_na: true
 type: technical
 component: intake
 phase: 2
-response: 'Sans objet : l''alimentation se fait uniquement par dépôt de fichiers.'
+state: planned
+planned: >-
+  L'entrepôt sera alimenté uniquement par dépôt de fichiers : la plateforme ne fournira aucun
+  logiciel de saisie ou de consultation manuelle. Tant que la preuve de cette exclusion n'est pas
+  écrite et réussie, le point reste à établir.
 na_by_design: >-
-  EDS Blueprint ne fournit aucun logiciel de saisie manuelle : l'entrepôt est alimenté uniquement par dépôt
-  de fichiers.
+  EDS Blueprint exclut de son périmètre tout logiciel de saisie manuelle ; la preuve du point montre
+  que le dépôt de fichiers est la seule entrée de l'alimentation.
+proofs:
+- id: deposit-is-the-only-intake
+  scope: product
+  claim: >-
+    L'alimentation n'a pas d'autre entrée que le dépôt de fichiers : le produit ne livre aucun écran
+    ni service de saisie manuelle.
+  test: null

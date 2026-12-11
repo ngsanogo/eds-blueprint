@@ -3,10 +3,18 @@
 A run is written by the pytest plugin at the end of a test session and read
 back by the gate and the audit. It holds test outcomes and nothing else: no
 output, no parameters, no data from the system under test.
+
+A run says what it observed: the product's code, the container lab, or an
+establishment's own installation. The lab's results never stand in for a
+site's, so the difference is a typed field, not a name someone chose.
+
+A run is unsigned: it is the word of whoever ran the proofs, recorded and
+dated. The dossier presents it as such.
 """
 
 from __future__ import annotations
 
+import json
 import subprocess
 from datetime import datetime
 from enum import StrEnum
@@ -24,11 +32,24 @@ class Outcome(StrEnum):
     SKIPPED = "skipped"
 
 
+class Target(StrEnum):
+    """What an evidence run observed."""
+
+    CODE = "code"  # the product's code: its proofs hold for every site of that release
+    LAB = "lab"  # the container lab: a demonstration, never an establishment
+    SITE = "site"  # an establishment's own installation
+
+    @property
+    def scope(self) -> ProofScope:
+        return ProofScope.PRODUCT if self is Target.CODE else ProofScope.DEPLOYMENT
+
+
+SCHEMA_VERSION: Literal[2] = 2
+
+
 class EvidenceRun(Model):
-    schema_version: Literal[1] = 1
-    scope: ProofScope
-    # What the proofs ran against: "ci", "lab", or a site's name.
-    target: Text
+    schema_version: Literal[2] = SCHEMA_VERSION
+    target: Target
     product_version: Text
     # The source revision, with a "-dirty" suffix when the tree had local changes.
     revision: str | None
@@ -45,9 +66,14 @@ class EvidenceRun(Model):
             raise ValueError("finished_at is before started_at")
         return self
 
+    @property
+    def scope(self) -> ProofScope:
+        """The scope of the proofs this run can establish: its target decides."""
+        return self.target.scope
+
 
 class EvidenceError(Exception):
-    """An evidence file could not be read as an evidence run."""
+    """An evidence file could not be read as an evidence run, or runs cannot be read together."""
 
 
 def write_run(run: EvidenceRun, path: Path) -> None:
@@ -57,13 +83,46 @@ def write_run(run: EvidenceRun, path: Path) -> None:
 
 def read_run(path: Path) -> EvidenceRun:
     try:
-        return EvidenceRun.model_validate_json(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
     except OSError as error:
         raise EvidenceError(f"{path}: {error.strerror}") from error
+    try:
+        return EvidenceRun.model_validate_json(text)
     except ValidationError as error:
+        written_as = _schema_of(text)
+        if written_as is not None and written_as != SCHEMA_VERSION:
+            # An older run names its target freely: nothing tells a lab from a site in it.
+            raise EvidenceError(
+                f"{path}: an evidence run of schema {written_as}, where this version reads "
+                f"schema {SCHEMA_VERSION}: run the proofs again"
+            ) from error
         raise EvidenceError(
             f"{path}: not an evidence run ({error.error_count()} errors)"
         ) from error
+
+
+def _schema_of(text: str) -> object:
+    """The schema version a file claims, when it is JSON that claims one."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    return data.get("schema_version") if isinstance(data, dict) else None
+
+
+def installation(runs: list[EvidenceRun]) -> Target | None:
+    """The installation these runs observed: the lab, a site, or none.
+
+    Runs from the lab and runs from a site are never read together: the most
+    recent outcome wins, so the lab's could stand in for the site's.
+    """
+    observed = {run.target for run in runs if run.target is not Target.CODE}
+    if len(observed) > 1:
+        raise EvidenceError(
+            "evidence from the lab and evidence from a site cannot be read together: "
+            "the lab's results never stand in for a site's"
+        )
+    return next(iter(observed), None)
 
 
 def merge_outcomes(runs: list[EvidenceRun]) -> dict[str, tuple[Outcome, EvidenceRun]]:

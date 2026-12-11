@@ -10,9 +10,12 @@ allows_na: false
 type: mixed
 component: rights
 phase: 5
-response: >-
-  La recherche d'une personne se fait à partir des éléments d'identité qu'elle fournit, par la zone
-  nominative ; aucune demande n'est écartée au motif de la pseudonymisation.
+state: planned
+planned: >-
+  La recherche d'une personne se fera à partir des éléments d'identité qu'elle fournit, par la zone
+  nominative ; la plateforme n'écartera aucune demande au motif de la pseudonymisation.
+establishment: >-
+  La note d'information de l'établissement précise les éléments à fournir pour exercer ses droits.
 proofs:
 - id: identity-to-pseudonym
   scope: product

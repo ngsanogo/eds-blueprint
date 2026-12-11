@@ -8,9 +8,10 @@ allows_na: false
 type: technical
 component: pseudonymisation
 phase: 2
-response: >-
-  La pseudonymisation a lieu dans la zone d'alimentation ; le chargeur de l'entrepôt ne reçoit que
-  des enregistrements déjà pseudonymisés.
+state: planned
+planned: >-
+  La pseudonymisation aura lieu dans la zone d'alimentation ; le chargeur de l'entrepôt ne recevra
+  que des enregistrements déjà pseudonymisés.
 proofs:
 - id: pseudonymised-before-load
   scope: product

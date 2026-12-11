@@ -9,6 +9,7 @@ allows_na: false
 type: technical
 component: pki
 phase: 1
+state: delivered
 response: >-
   Les serveurs s'authentifient mutuellement par des certificats de l'autorité interne du site. Chaque
   serveur reçoit le sien au déploiement contre un jeton à usage unique, puis le renouvelle seul, en

@@ -9,7 +9,8 @@ allows_na: false
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : chaque donnée versée provient d'une collecte justifiée par la prise
   en charge ou par un protocole de recherche.
 evidence:

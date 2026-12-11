@@ -8,16 +8,16 @@ The platform aims at hospital use under the CNIL référentiel. A change that
 introduces a secret, a vulnerable dependency, or a weakened workflow must not
 reach `main` unnoticed. The product already runs `make check`, Gitleaks,
 actionlint and zizmor locally ([ADR 7](0007-software-supply.md) covers what
-hosts install). GitHub Actions must say the same things once the repository
-has a remote, without inventing a second bar.
+hosts install). GitHub Actions must say the same things, without inventing a
+second bar.
 
 ## Decision
 
 - **One aggregate check from CI.** The workflow exposes `ci-ok`, which passes
   only when every job of that workflow passed. A ruleset requires `ci-ok`, not
   each job by name, so adding a job never means editing the ruleset.
-- **Required beside it, once the remote exists:** `commits` (Conventional
-  Commits on the pull-request title and every commit), `codeql` (Python,
+- **Required beside it:** `commits` (Conventional Commits on the
+  pull-request title and every commit), `codeql` (Python,
   `security-extended`), and `dependency-review` (fail on high or worse).
 - **Actions are pinned to a full commit SHA**, with the version in a comment.
   Jobs take the permissions they use and no more; checkouts keep no token.
@@ -25,16 +25,15 @@ has a remote, without inventing a second bar.
   lab's Docker files, with a seven-day cooldown (security updates skip it).
 - **Concurrency:** a pull request's newer push cancels the older run; every
   commit of `main` keeps its own run (the group is the commit SHA).
-- **SonarCloud / SonarQube** analysis layout lives in `.sonarcloud.properties`.
-  Connecting the cloud project and requiring its Quality Gate waits for the
-  owner's word after the remote exists. Until then, Ruff, mypy, the test suite
-  and CodeQL are the static bar.
+- **SonarCloud** analysis layout lives in `.sonarcloud.properties`, for its
+  automatic analysis. Its Quality Gate is not one of the required checks:
+  Ruff, mypy, the test suite and CodeQL are the static bar.
 - **Trivy** joins when the product ships a container image of its own. Lab
   images stay local and are not published.
-- **Secret scanning and push protection** are enabled on the GitHub
-  repository when available (GitHub Advanced Security on a private
-  repository, or once the repository is public). Gitleaks still runs in CI
-  over the history either way.
+- **Secret scanning and push protection** are on for the GitHub repository.
+  Gitleaks still runs in CI over the whole history.
+- **Dependabot alerts and security updates**, and private vulnerability
+  reporting, are on for the repository.
 - **Repository hygiene in tree:** `CODEOWNERS`, Contributor Covenant code of
   conduct, issue templates (bug / feature, blank issues off, security link),
   pull-request template, `.editorconfig`, and `OPEN_SOURCE_POLICY.md`.
@@ -45,9 +44,23 @@ has a remote, without inventing a second bar.
 
 ## Consequences
 
-- Opening the remote includes turning these checks into a ruleset on `main`
-  (squash only, signed commits, no force-push, empty bypass list).
+- A ruleset on `main` requires these checks, with a pull request, a code
+  owner's review, a branch up to date, squash merge only, signed commits,
+  linear history, no force-push or deletion, and an empty bypass list. A
+  second ruleset keeps a published `v*` tag from being moved or deleted.
 - A medium CodeQL alert does not block the ruleset by default: correct it on
   `main` anyway; do not dismiss.
-- The compliance dossier remains an artifact of CI; it does not replace CodeQL
-  or dependency review.
+- CI publishes a demonstration dossier built from the lab's evidence
+  (artifact `lab-demonstration-dossier`). It says nothing about any
+  establishment ([ADR 18](0018-delivered-state-and-evidence-target.md)),
+  and it does not replace CodeQL or dependency review.
+
+Note, 2026-12-11: this record was written before the repository had a
+remote, and said what would be set "once the remote exists". The repository
+is now public on GitHub, and the text above was brought to the present: the
+rulesets, the required checks, secret scanning and push protection,
+Dependabot alerts and security updates, and private vulnerability reporting
+are in place, as read on the repository on that date. Two things have not
+changed: SonarCloud's Quality Gate is not a required check, and no workflow
+builds or publishes a release, so none calls `eds gate --release`
+([ADR 1](0001-compliance-as-code.md)).

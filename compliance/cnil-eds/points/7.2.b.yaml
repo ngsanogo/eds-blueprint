@@ -10,9 +10,10 @@ allows_na: false
 type: technical
 component: retention
 phase: 2
-response: >-
-  Quand les données d'un patient ont toutes été purgées, ses données identifiantes et sa ligne de
-  correspondance sont supprimées de la zone nominative.
+state: planned
+planned: >-
+  Quand les données d'un patient auront toutes été purgées, ses données identifiantes et sa ligne de
+  correspondance seront supprimées de la zone nominative.
 proofs:
 - id: identifiers-purged-with-data
   scope: product

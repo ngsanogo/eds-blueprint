@@ -9,9 +9,15 @@ allows_na: false
 type: technical
 component: identity
 phase: 1
+state: partial
 response: >-
-  Chaque profil précise le niveau de données qu'il ouvre (agrégé, pseudonymisé ou identifiant) ; aucun
-  ne combine données identifiantes et données pseudonymisées.
+  Chaque profil précise le niveau de données qu'il ouvre (agrégé, pseudonymisé ou identifiant) ;
+  aucun ne combine données identifiantes et données pseudonymisées, et aucun compte du site
+  n'appartient à la fois à un groupe ouvrant des identités et à un groupe ouvrant des données
+  pseudonymisées ou agrégées.
+planned: >-
+  Sur le site déployé, les droits accordés au titre d'un profil seront ceux que le modèle déclare
+  pour lui, et aucun autre : la preuve viendra avec les services qui ouvrent des données.
 proofs:
 - id: profile-declares-data-level
   scope: product

@@ -9,17 +9,25 @@ allows_na: false
 type: mixed
 component: storage-encryption
 phase: 1
+state: partial
 response: >-
-  Les volumes de données sont chiffrés (LUKS2, AES-256) avec une clé par zone ; les clés suivent une
-  procédure de création, de rotation et de révocation. Les mots de passe et les clés de la plateforme
-  sont gardés dans un coffre à secrets que seules ouvrent les parts de sa clé, détenues par les
-  administrateurs ; il n'est joignable que depuis son propre serveur et trace chaque demande.
+  Les mots de passe et les clés de la plateforme sont gardés dans un coffre à secrets que seules
+  ouvrent les parts de sa clé, détenues par les administrateurs ; il n'est joignable que depuis son
+  propre serveur et trace chaque demande. Le mot de passe de la clé de l'autorité de certification,
+  et celui avec lequel le fournisseur d'identité lit l'annuaire de l'établissement, ne sont écrits
+  sur aucun disque : le coffre les garde et les remet en mémoire. La plateforme ne chiffre pas
+  encore les volumes de données.
+planned: >-
+  Les volumes de données seront chiffrés (LUKS2, AES-256) avec une clé par zone ; les clés suivront
+  une procédure de création, de rotation et de révocation.
+establishment: >-
+  L'établissement valide la procédure de gestion des clés et désigne les détenteurs de clés.
 proofs:
 - id: data-volumes-encrypted
   scope: deployment
   claim: >-
-    Chaque volume de données est chiffré avec un algorithme et une taille de clé conformes à l'annexe
-    B1 du RGS.
+    Chaque volume de données est chiffré avec un algorithme et une taille de clé que retient la
+    politique cryptographique du projet, écrite selon sa lecture de l'annexe B1 du RGS.
   test: null
 - id: one-key-per-zone
   scope: deployment

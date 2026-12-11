@@ -9,9 +9,10 @@ allows_na: true
 type: technical
 component: nominative
 phase: 2
-response: >-
-  Les accès à la zone nominative et à l'entrepôt utilisent des comptes distincts ; aucun rôle ne couvre
-  les deux.
+state: planned
+planned: >-
+  Les accès à la zone nominative et à l'entrepôt utiliseront des comptes distincts ; aucun rôle ne
+  couvrira les deux.
 proofs:
 - id: no-role-spans-both-zones
   scope: product

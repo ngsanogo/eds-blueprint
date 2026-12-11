@@ -50,7 +50,7 @@ gate: ## Refuse a change whose proofs are not green (run `make test` first)
 secrets: ## Look for secrets in the history
 	gitleaks git --no-banner --redact .
 
-audit: ## Write the compliance dossier from every evidence run in build/evidence
+audit: ## Write the dossier from every evidence run in build/evidence; with the lab's, a demonstration
 	rm -rf $(DOSSIER)
 	uv run eds audit $(addprefix --evidence ,$(sort $(wildcard $(EVIDENCE)/*.json))) \
 		$(if $(wildcard $(EVIDENCE)/lab.json),--inventory deploy/$(LAB_INVENTORY)) --out $(DOSSIER)
@@ -88,7 +88,7 @@ lab-prove: lab-sign-in ## Run the deployment proofs against the lab; records the
 	uv run pytest tests/deployment --inventory deploy/$(LAB_INVENTORY) \
 		--root .lab/pki/root_ca.crt --via svc:443=127.0.0.1:2443 --via svc:8443=127.0.0.1:2843 \
 		--internet-target deb.debian.org:80 --emergency-certificate $(LAB_KEY)-emergency-cert.pub \
-		--evidence-out=$(EVIDENCE)/lab.json --evidence-scope=deployment --evidence-target=lab
+		--evidence-out=$(EVIDENCE)/lab.json --evidence-target=lab
 	uv run eds gate --evidence $(EVIDENCE)/lab.json
 
 lab-soak: ## Outlast a lab certificate's life, then prove again: shows renewals happen

@@ -8,9 +8,13 @@ allows_na: true
 type: mixed
 component: workspaces
 phase: 3
-response: >-
+state: planned
+planned: >-
   Aucune donnée directement identifiante ou administrative fine (par exemple le jour de naissance)
-  n'est livrée par défaut à un espace de travail ; elle ne l'est que si le projet approuvé la justifie.
+  ne sera livrée par défaut à un espace de travail ; elle ne le sera que si le projet approuvé la
+  justifie.
+establishment: >-
+  Le comité scientifique et éthique de l'établissement justifie par son avis l'usage de ces données.
 proofs:
 - id: identifying-fields-excluded-by-default
   scope: product

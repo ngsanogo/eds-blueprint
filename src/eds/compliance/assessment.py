@@ -2,7 +2,13 @@
 
 The check-list knows three answers: Vrai, Faux, N/A. This adds a fourth,
 "À établir", for a point nobody has established yet: it is never rendered as
-Vrai, so that an incomplete dossier cannot be mistaken for a conforming one.
+Vrai, so that an incomplete dossier cannot be mistaken for a complete one.
+
+An answer says what the proofs and the site's declarations establish. It is
+never a statement of conformity: only the data controller makes one.
+
+An answer that rests on a proof observed on the lab is the lab's, not a
+site's: it is marked as such and rendered apart ("Vrai (lab)").
 """
 
 from __future__ import annotations
@@ -10,7 +16,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 
-from eds.compliance.evidence import EvidenceRun, Outcome, merge_outcomes
+from eds.compliance.evidence import (
+    EvidenceError,
+    EvidenceRun,
+    Outcome,
+    Target,
+    installation,
+    merge_outcomes,
+)
 from eds.compliance.model import Point, PointType, Proof, ProofScope
 from eds.compliance.registry import Registry
 from eds.compliance.site import DeclaredAnswer, Site
@@ -21,6 +34,15 @@ class Answer(StrEnum):
     FALSE = "Faux"
     NA = "N/A"
     PENDING = "À établir"
+
+    @property
+    def established(self) -> bool:
+        """Whether the proofs and the declarations settle the point in its favour."""
+        return self in (Answer.TRUE, Answer.NA)
+
+
+# What follows an answer that the lab's proofs gave, wherever it is written.
+ON_LAB = "(lab)"
 
 
 class ProofStatus(StrEnum):
@@ -55,6 +77,19 @@ class PointAssessment:
     proofs: tuple[ProofResult, ...]
     # Why the answer is not Vrai; for N/A, why the point does not apply.
     reasons: tuple[str, ...]
+    # Whether a proof behind the answer was observed on the lab: such an answer
+    # describes the lab and is never a site's.
+    on_lab: bool = False
+
+    @property
+    def label(self) -> str:
+        """The answer as every reader is shown it."""
+        return labelled(self.answer, on_lab=self.on_lab)
+
+
+def labelled(answer: Answer, *, on_lab: bool) -> str:
+    """An answer as it is written: the lab's is never written as a site's would be."""
+    return f"{answer.value} {ON_LAB}" if on_lab else answer.value
 
 
 def _proof_results(
@@ -83,6 +118,16 @@ def _proof_results(
     return tuple(results)
 
 
+def _settled(
+    point: Point, answer: Answer, proofs: tuple[ProofResult, ...], reasons: tuple[str, ...]
+) -> PointAssessment:
+    """An answer drawn from the proofs, marked when one of them was observed on the lab."""
+    on_lab = answer is not Answer.PENDING and any(
+        result.run is not None and result.run.target is Target.LAB for result in proofs
+    )
+    return PointAssessment(point, answer, proofs, reasons, on_lab)
+
+
 def _assess_point(
     point: Point, outcomes: dict[str, tuple[Outcome, EvidenceRun]], site: Site | None
 ) -> PointAssessment:
@@ -102,12 +147,13 @@ def _assess_point(
     ]
 
     if point.na_by_design is not None:
-        # The exclusion only holds while what enforces it is proven.
+        # The exclusion holds only while every proof of it is green: a proof
+        # not written, not run or skipped leaves the point to be established.
         if failed:
-            return PointAssessment(point, Answer.FALSE, proofs, tuple(reasons))
-        if unproven:
-            return PointAssessment(point, Answer.PENDING, proofs, tuple(reasons))
-        return PointAssessment(point, Answer.NA, proofs, (point.na_by_design,))
+            return _settled(point, Answer.FALSE, proofs, tuple(reasons))
+        if unproven or not proofs:
+            return _settled(point, Answer.PENDING, proofs, tuple(reasons))
+        return _settled(point, Answer.NA, proofs, (point.na_by_design,))
 
     declared_false = declaration is not None and declaration.answer is DeclaredAnswer.FALSE
     if declared_false:
@@ -123,13 +169,22 @@ def _assess_point(
         answer = Answer.PENDING
     else:
         answer = Answer.TRUE
-    return PointAssessment(point, answer, proofs, tuple(reasons))
+    return _settled(point, answer, proofs, tuple(reasons))
 
 
 def assess(
     registry: Registry, runs: list[EvidenceRun], site: Site | None
 ) -> tuple[PointAssessment, ...]:
-    """Answer every point of the registry, in check-list order."""
+    """Answer every point of the registry, in check-list order.
+
+    Refuses, with an `EvidenceError`, what would let the lab answer for a
+    site: its evidence read with a site's, or with a site's declarations.
+    """
+    if installation(runs) is Target.LAB and site is not None:
+        raise EvidenceError(
+            "evidence from the lab cannot be read with a site's declarations: "
+            "the lab's results say nothing about an establishment"
+        )
     outcomes = merge_outcomes(runs)
     return tuple(_assess_point(point, outcomes, site) for point in registry.points)
 
@@ -147,6 +202,7 @@ def gate(
     passed. For a release: no technical or mixed point may be left with a
     proof that has no test, whatever its scope.
     """
+    installation(runs)  # the lab's evidence and a site's are not read together
     outcomes = merge_outcomes(runs)
     violations = []
     for point in registry.points:

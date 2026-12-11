@@ -9,7 +9,8 @@ allows_na: true
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : des mesures protégeant les droits et intérêts des personnes compensent
   l'absence d'information individuelle et sont détaillées dans l'AIPD.
 evidence:

@@ -9,16 +9,21 @@ from typing import Any
 
 import yaml
 
-from eds.compliance.evidence import EvidenceRun, Outcome
-from eds.compliance.model import ProofScope
+from eds.compliance.evidence import EvidenceRun, Outcome, Target
 
 FRAMEWORK: dict[str, Any] = {
     "id": "demo",
     "title": "Référentiel de démonstration",
     "publisher": "Autorité d'exemple",
-    "version": "2021",
-    "checklist_url": "https://example.org/check-list.pdf",
+    "adopted_by": "délibération n° 2000-001",
+    "adopted_on": "2000-01-03",
+    "act_url": "https://example.org/deliberation",
     "reference_url": "https://example.org/referentiel.pdf",
+    "checklist_url": "https://example.org/check-list.pdf",
+    "checklist_published_on": "2001-02-01",
+    "checklist_consulted_on": "2026-11-02",
+    "reuse_terms": "Texte réutilisable en citant sa source, sans le modifier.",
+    "reuse_terms_url": "https://example.org/mentions-legales",
     "sections": [
         {"id": "1", "title": "Gouvernance"},
         {"id": "2", "title": "Sécurité"},
@@ -44,6 +49,7 @@ def technical(point_id: str = "SEC-1", row: int = 2, **overrides: Any) -> dict[s
         "type": "technical",
         "component": "network",
         "phase": 1,
+        "state": "delivered",
         "response": "Chaque hôte applique un pare-feu en refus par défaut.",
         "proofs": [
             {
@@ -69,7 +75,8 @@ def organisational(point_id: str = "1.1", row: int = 1, **overrides: Any) -> dic
         "type": "organisational",
         "component": "document-kit",
         "phase": 6,
-        "response": "L'établissement fournit la décision instituant la gouvernance.",
+        "state": "site",
+        "establishment": "L'établissement fournit la décision instituant la gouvernance.",
         "evidence": [{"kind": "site-document", "description": "Décision de gouvernance"}],
     }
     return data | overrides
@@ -83,6 +90,33 @@ def mixed(point_id: str = "SEC-2", row: int = 3, **overrides: Any) -> dict[str, 
     return data | overrides
 
 
+PLANNED_PROOF: dict[str, Any] = {
+    "id": "purge-after-retention",
+    "scope": "product",
+    "claim": "La purge supprime toute donnée échue.",
+    "test": None,
+}
+
+
+def planned(
+    point: dict[str, Any], *, said: str = "Une purge supprimera toute donnée échue."
+) -> dict[str, Any]:
+    """The same point before any of it is delivered: one proof, without a test."""
+    waiting = {key: value for key, value in point.items() if key != "response"}
+    return waiting | {"state": "planned", "planned": said, "proofs": [PLANNED_PROOF]}
+
+
+def partial(
+    point: dict[str, Any], *, said: str = "Une purge supprimera toute donnée échue."
+) -> dict[str, Any]:
+    """The same point with one more proof, which waits for its test."""
+    return point | {
+        "state": "partial",
+        "planned": said,
+        "proofs": [*point["proofs"], PLANNED_PROOF],
+    }
+
+
 type RegistryWriter = Callable[..., Path]
 
 STARTED = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
@@ -91,12 +125,11 @@ STARTED = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 def evidence_run(
     outcomes: dict[str, Outcome],
     *,
-    scope: ProofScope = ProofScope.PRODUCT,
+    target: Target = Target.CODE,
     finished_after: timedelta = timedelta(minutes=5),
 ) -> EvidenceRun:
     return EvidenceRun(
-        scope=scope,
-        target="ci" if scope is ProofScope.PRODUCT else "lab",
+        target=target,
         product_version="0.1.0",
         revision="0123abc",
         started_at=STARTED,

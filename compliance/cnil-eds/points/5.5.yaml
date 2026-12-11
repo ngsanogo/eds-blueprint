@@ -10,9 +10,12 @@ allows_na: true
 type: mixed
 component: nominative
 phase: 2
-response: >-
-  L'accès à la zone nominative passe uniquement par des procédures dont le motif appartient à la liste
-  fermée du référentiel ; chaque accès est journalisé avec son motif.
+state: planned
+planned: >-
+  L'accès à la zone nominative passera uniquement par des procédures dont le motif appartient à la
+  liste fermée du référentiel ; chaque accès sera journalisé avec son motif.
+establishment: >-
+  Le délégué à la protection des données de l'établissement revoit les motifs d'accès.
 proofs:
 - id: nominative-access-needs-purpose
   scope: product

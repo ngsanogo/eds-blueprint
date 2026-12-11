@@ -8,16 +8,18 @@ allows_na: false
 type: technical
 component: logging
 phase: 1
+state: partial
 response: >-
-  Chaque serveur envoie son journal au collecteur de la zone de services, par un flux TLS où les deux
-  extrémités présentent un certificat. Le collecteur range les traces par serveur et par jour, et
-  supprime chaque jour celles qui dépassent la durée de conservation : un réglage du site, 270 jours
-  par défaut, que la purge n'accepte qu'entre 185 et 301 jours, pour que leurs copies dans les
+  Chaque serveur envoie son journal au collecteur de la zone de services, par un flux TLS où les
+  deux extrémités présentent un certificat. Le collecteur range les traces par serveur et par jour,
+  et supprime chaque jour celles qui dépassent la durée de conservation : un réglage du site, 270
+  jours par défaut, que la purge n'accepte qu'entre 185 et 301 jours, pour que leurs copies dans les
   sauvegardes, gardées 63 jours au plus, ne survivent pas au-delà d'un an. Le journal que chaque
-  serveur garde chez lui est tenu à la même durée. Les traces des administrateurs y sont déjà : qui
-  est entré sur chaque serveur, avec quel certificat, et ce que sudo a lancé pour lui ; les sessions
-  enregistrées sont gardées à côté, sur le même collecteur, et purgées avec la même durée. Les
-  traces des espaces de travail rejoindront ce même entrepôt.
+  serveur garde chez lui est tenu à la même durée. Les traces des administrateurs y sont : qui est
+  entré sur chaque serveur, avec quel certificat, et ce que sudo a lancé pour lui ; les sessions
+  enregistrées sont gardées à côté, sur le même collecteur, et purgées avec la même durée.
+planned: >-
+  Les traces des espaces de travail (SEC-JOU-1) rejoindront ce même entrepôt de traces.
 proofs:
 - id: trace-retention-bounds
   scope: product

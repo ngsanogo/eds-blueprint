@@ -12,14 +12,17 @@ from cryptography.x509.oid import NameOID
 
 from eds import __version__
 from eds.cli import CANNOT_RUN, FOUND_PROBLEMS, OK, main
-from eds.compliance.evidence import Outcome, write_run
+from eds.compliance.evidence import Outcome, Target, write_run
 from eds.entitlements.profiles import platform_profiles, render_profiles
 from tests.support import (
     SMALL_FORMAT,
     RegistryWriter,
     evidence_run,
     inventory_file,
+    mixed,
     organisational,
+    partial,
+    planned,
     technical,
 )
 
@@ -41,9 +44,9 @@ def registry_options(project: Path) -> list[str]:
     return ["--registry", str(project / "compliance"), "--framework", "demo"]
 
 
-def evidence_file(project: Path, outcome: Outcome) -> str:
-    path = project / "evidence.json"
-    write_run(evidence_run({TEST: outcome}), path)
+def evidence_file(project: Path, outcome: Outcome, target: Target = Target.CODE) -> str:
+    path = project / f"{target.value}.json"
+    write_run(evidence_run({TEST: outcome}, target=target), path)
     return str(path)
 
 
@@ -78,10 +81,37 @@ def test_registry_stats_counts_points_and_proofs(
 ) -> None:
     assert main(["registry", "stats", *registry_options(project)]) == OK
     out = capsys.readouterr().out
-    assert "Référentiel de démonstration (2021): 3 points" in out
+    assert out.startswith("Référentiel de démonstration: 3 points\n")
     assert "technical          1" in out
+    assert "By state (what the proofs show is delivered today)" in out
+    assert "delivered          2" in out
+    assert "site               1" in out
     assert "phase 1         2     2 /   2" in out
     assert "product            2 /   2" in out
+
+
+def test_registry_stats_prints_the_table_the_readme_publishes(
+    write_registry: RegistryWriter, capsys: pytest.CaptureFixture[str]
+) -> None:
+    points = [
+        organisational(),
+        technical(),
+        partial(technical("SEC-2", row=3)),
+        planned(technical("SEC-3", row=4)),
+        planned(mixed("SEC-4", row=5)),
+    ]
+    options = ["--registry", str(write_registry(points)), "--framework", "demo"]
+    assert main(["registry", "stats", "--markdown", *options]) == OK
+    assert capsys.readouterr().out == (
+        "| Type of point | Points | Delivered | Partly delivered | Planned | Site alone |\n"
+        "| --- | ---: | ---: | ---: | ---: | ---: |\n"
+        "| Technical | 3 | 1 | 1 | 1 | 0 |\n"
+        "| Mixed | 1 | 0 | 0 | 1 | 0 |\n"
+        "| Organisational | 1 | 0 | 0 | 0 | 1 |\n"
+        "| **Total** | **5** | **1** | **1** | **2** | **1** |\n"
+        "\n"
+        "The registry names 5 proofs: 2 name a test, 3 wait for theirs.\n"
+    )
 
 
 def test_gate_passes_on_green_proofs(project: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -125,7 +155,9 @@ def test_audit_writes_the_dossier(project: Path, capsys: pytest.CaptureFixture[s
     assert main(["audit", *options]) == OK
     assert (out / "matrice.md").is_file()
     assert "Centre hospitalier d'exemple" in (out / "index.md").read_text(encoding="utf-8")
-    assert "10 files written" in capsys.readouterr().out
+    said = capsys.readouterr().out
+    assert "10 files written" in said
+    assert "demonstration" not in said
     # What the release itself says is attached whatever the site gave.
     profiles = out / "pieces" / "profils-d-habilitation" / "profils-d-habilitation.md"
     assert profiles.read_text(encoding="utf-8") == render_profiles(platform_profiles())
@@ -133,6 +165,65 @@ def test_audit_writes_the_dossier(project: Path, capsys: pytest.CaptureFixture[s
     # A dossier is a dated record: it is never written over.
     assert main(["audit", *options]) == CANNOT_RUN
     assert "already exists" in capsys.readouterr().err
+
+
+def deployed(write_registry: RegistryWriter) -> list[str]:
+    """A registry whose technical point is proven on an installation."""
+    proof = technical()["proofs"][0] | {"scope": "deployment"}
+    root = write_registry([organisational(), technical(proofs=[proof])])
+    return ["--registry", str(root), "--framework", "demo"]
+
+
+def test_audit_on_the_lab_writes_a_demonstration(
+    write_registry: RegistryWriter, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "dossier"
+    lab = evidence_file(tmp_path, Outcome.PASSED, Target.LAB)
+    options = [*deployed(write_registry), "--evidence", lab, "--out", str(out)]
+    assert main(["audit", *options]) == OK
+    said = capsys.readouterr().out
+    assert "(À établir: 1, Vrai (lab): 1)" in said
+    assert "a demonstration: its deployment proofs ran on the lab" in said
+    assert (out / "index.md").read_text(encoding="utf-8").startswith("# Dossier de démonstration")
+    assert (out / "preuves" / "01-lab.json").is_file()
+
+
+def test_audit_refuses_to_let_the_lab_answer_for_a_site(
+    write_registry: RegistryWriter, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "dossier"
+    registry = deployed(write_registry)
+    lab = evidence_file(tmp_path, Outcome.PASSED, Target.LAB)
+    on_site = evidence_file(tmp_path, Outcome.PASSED, Target.SITE)
+    site = tmp_path / "site.yaml"
+    site.write_text("name: Centre hospitalier d'exemple\n", encoding="utf-8")
+
+    with_declarations = ["--evidence", lab, "--site", str(site), "--out", str(out)]
+    assert main(["audit", *registry, *with_declarations]) == CANNOT_RUN
+    assert "cannot be read with a site's declarations" in capsys.readouterr().err
+
+    both = ["--evidence", lab, "--evidence", on_site]
+    assert main(["audit", *registry, *both, "--out", str(out)]) == CANNOT_RUN
+    assert "the lab's results never stand in for a site's" in capsys.readouterr().err
+    assert main(["gate", *registry, *both]) == CANNOT_RUN
+    assert "the lab's results never stand in for a site's" in capsys.readouterr().err
+    assert not out.exists()
+
+    # The site's own evidence, with its declarations, is what a dossier of the site is made of.
+    assert (
+        main(["audit", *registry, "--evidence", on_site, "--site", str(site), "--out", str(out)])
+        == OK
+    )
+    assert "Vrai (lab)" not in capsys.readouterr().out
+
+
+def test_an_evidence_run_of_the_older_schema_is_refused(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    old = project / "old.json"
+    old.write_text('{"schema_version": 1, "scope": "deployment", "target": "lab"}', "utf-8")
+    assert main(["gate", *registry_options(project), "--evidence", str(old)]) == CANNOT_RUN
+    assert "run the proofs again" in capsys.readouterr().err
 
 
 def test_unusable_inputs_stop_the_command(

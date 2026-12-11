@@ -1,14 +1,14 @@
 # Security policy
 
-EDS Blueprint is built to hold health data. A vulnerability here can expose
-patients: please report it privately.
+EDS Blueprint is meant for hospitals' health-data warehouses. A vulnerability
+here could expose patients: please report it privately.
 
 ## Reporting a vulnerability
 
-Please report (suspected) security vulnerabilities to
-[ngsanogo@proton.me](mailto:ngsanogo@proton.me), or privately through GitHub:
+Please report (suspected) security vulnerabilities through GitHub's private
+form:
 [report a vulnerability](https://github.com/ngsanogo/eds-blueprint/security/advisories/new).
-Do not open a public issue.
+It is the only channel. Do not open a public issue.
 
 - You will receive an answer within 7 working days.
 - If the issue is confirmed, a fix is released as soon as its complexity
@@ -21,10 +21,12 @@ first private message so triage can jump the queue.
 
 ## Supported versions
 
-The project is in early development and has no tagged release yet. Until the
-first release, only the `main` branch receives fixes. After 1.0, security
-fixes go into the next release; the latest release is the only one supported
-unless release notes say otherwise.
+No version is supported for production use. Version 0.1.0 is tagged as a
+first development snapshot of a project in early development, not as a
+release to install where patient data is held. Only the `main` branch
+receives fixes. From 1.0 on, security fixes will go into the next release,
+and the latest release will be the only one supported unless its release
+notes say otherwise.
 
 ## Scope
 
@@ -71,15 +73,30 @@ When a report or an alert looks real:
 ## What the repository already enforces
 
 - Continuous integration runs `make check` (lint, types, tests, registry,
-  gate), Gitleaks over history, CodeQL (`security-extended` for Python), and
-  dependency review on pull requests ([ADR 14](docs/adr/0014-ci-supply-chain.md)).
-- Hosts never download third-party software: the deploying machine checks it
-  against a lock ([ADR 7](docs/adr/0007-software-supply.md)).
-- Flows are declared once; nftables is generated and proven
+  gate), Gitleaks over the whole history, CodeQL (`security-extended` for
+  Python), and dependency review on pull requests
+  ([ADR 14](docs/adr/0014-ci-supply-chain.md)).
+- On GitHub, secret scanning and push protection are on for the repository,
+  with Dependabot alerts and security updates.
+- The deployment never makes a host download third-party software: the
+  deploying machine fetches it, checks it against a lock and hands it over
+  ([ADR 7](docs/adr/0007-software-supply.md)).
+- Flows are declared once; each host's nftables ruleset is generated from
+  them, and tests compare what is loaded with what is declared
   ([ADR 6](docs/adr/0006-flow-matrix.md)).
-- Secrets refuse to start when missing; logs hold identifiers and actions,
-  never a patient's name in the clear.
+- The issuing authority does not start while the password of its key is
+  missing, and the secrets store stays sealed until its administrators open
+  it ([ADR 10](docs/adr/0010-secrets-store.md)).
 
-Private GitHub secret scanning needs GitHub Advanced Security on a private
-repository; until the repository is public or that product is purchased,
-Gitleaks in CI remains the history scan.
+These are checks of the repository and of what it deploys. They say nothing
+about the security of a given installation, which its establishment assesses.
+
+## Design rules for components to come
+
+No component that handles patient data is delivered yet. Those planned
+(intake, pseudonymisation, warehouse, workspaces, export airlock) will be
+held to these rules:
+
+- Logs and traces hold identifiers and actions, never a patient's name in the
+  clear.
+- A service whose configuration or secret is missing does not start.

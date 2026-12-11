@@ -9,9 +9,14 @@ allows_na: true
 type: mixed
 component: indicators
 phase: 4
-response: >-
-  Les restitutions d'indicateurs masquent les petits effectifs, y compris quand des filtres sont combinés.
-  La conformité aux critères d'anonymisation reste à documenter par l'établissement.
+state: planned
+planned: >-
+  Les restitutions d'indicateurs masqueront les petits effectifs, y compris quand des filtres sont
+  combinés : sur les combinaisons essayées, aucune différence entre deux restitutions ne devra
+  redonner un effectif masqué.
+establishment: >-
+  L'établissement documente la conformité des restitutions aux critères d'anonymisation, ou réalise
+  une étude de risque.
 proofs:
 - id: small-counts-masked
   scope: product
@@ -20,7 +25,8 @@ proofs:
 - id: filters-cannot-rebuild-masked-count
   scope: product
   claim: >-
-    La combinaison de filtres ne permet pas de reconstituer par différence un effectif masqué.
+    Sur les combinaisons de filtres essayées, aucune différence entre deux restitutions ne redonne
+    un effectif masqué.
   test: null
 evidence:
 - kind: site-attestation

@@ -8,7 +8,8 @@ allows_na: true
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : une exception à cette information respecte les conditions des points
   8.2.3.4 à 8.2.3.6.
 evidence:

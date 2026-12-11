@@ -1,5 +1,23 @@
 # Changelog
 
-## 0.1.0
+## Unreleased
 
-- Initial public release under the MIT License.
+What the repository says is brought in line with what it does and proves.
+
+- **Registry.** Each point carries a `state` (`delivered`, `partial`, `planned`, `site`) that the loader checks against its proofs. Its text is split by what it can claim: `response` holds only what the platform does today and a test proves, `planned` holds what is not built yet, in the future tense, and `establishment` holds what only the establishment can establish. A planned or partly delivered point is never answered "Vrai".
+- **Not applicable by design.** Such a point must name a proof of the exclusion, and is "N/A" only while every one of its proofs is green; until then it is "À établir".
+- **Evidence.** A run says what it observed: `--evidence-target` takes `code`, `lab` or `site`, and `--evidence-scope` is gone. Evidence files are of schema 2; a file of schema 1 is refused, and the proofs are run again.
+- **Demonstration dossier.** A dossier built with the lab's evidence is titled « Dossier de démonstration », says in every file that it describes the lab and no establishment, and writes an answer that rests on a proof run on the lab as "Vrai (lab)". `eds audit` and `eds gate` refuse the lab's evidence together with a site's; `eds audit` refuses it together with a site's declarations.
+- **Dossier.** Every generated file carries the reserve and the statement of independence. The dossier reports what the proofs and the declarations establish, and no longer speaks of a conforming warehouse. `dossier.json` is of schema 2; `matrice.csv` gains the columns `livraison` and `reserve`. `MANIFEST.sha256` is described as what it is: a way to notice an accidental alteration, unsigned.
+- **Figures.** `eds registry stats` counts the points by state, and `--markdown` prints the table the README publishes; a test fails when the two differ.
+- **References.** The registry names the CNIL's deliberation and check-list with their dates and addresses, and says that the official wording prevails. Statements about the RGS, ANSSI's guides and the CNIL's recommendation on passwords are given as the project's reading. SEC-AUT-1.2 says what its proof shows: a short list of common passwords written for the project.
+- **Documentation.** The README, the decision records, `SECURITY.md`, `CONTRIBUTING.md` and the licence policy use the present tense only for what the tree holds. One code of conduct, at the root. Vulnerabilities are reported through GitHub's private form only.
+
+## 0.1.0 (2026-12-11)
+
+First development snapshot, published under the MIT License. It is not a release that passed `eds gate --release`, and it is not meant for production.
+
+- The registry of the 116 points of the CNIL's check-list, with `eds registry`, `eds gate` and `eds audit`.
+- Eight Ansible roles for the base of the platform (`filtering`, `software`, `pki`, `secrets`, `traces`, `identity`, `backup`, `administration`), and the deployment proofs of what they install.
+- The container lab the roles are deployed on and proven against.
+- No warehouse, no pseudonymisation, no workspace, no export airlock and no portal yet.

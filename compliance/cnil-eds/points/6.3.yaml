@@ -9,9 +9,12 @@ allows_na: false
 type: mixed
 component: workspaces
 phase: 3
-response: >-
-  Seuls les membres habilités d'un projet approuvé accèdent à son espace de travail, qui ne contient
-  que les données pseudonymisées nécessaires au projet.
+state: planned
+planned: >-
+  Seuls les membres habilités d'un projet approuvé accéderont à son espace de travail, qui ne
+  contiendra que les données pseudonymisées nécessaires au projet.
+establishment: >-
+  Le comité scientifique et éthique de l'établissement rend son avis sur chaque projet.
 proofs:
 - id: workspace-members-only
   scope: deployment

@@ -10,7 +10,8 @@ allows_na: false
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : les postes de travail des personnes habilitées, y compris externes,
   sont sécurisés (comptes nominatifs, verrouillage, chiffrement, filtrage).
 evidence:

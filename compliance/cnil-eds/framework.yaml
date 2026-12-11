@@ -1,12 +1,28 @@
 id: cnil-eds
+# The official title of the text. Its wording, and the check-list's, are the CNIL's and
+# prevail: the registry holds the project's own short restatement of each criterion, there
+# to find the official entry, never to replace it.
 title: >-
   Référentiel relatif aux traitements de données à caractère personnel mis en œuvre à des fins de
   création d'entrepôts de données dans le domaine de la santé
 publisher: CNIL
-version: '2021'
+adopted_by: délibération n° 2021-118
+adopted_on: 2021-10-07
+act_url: https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000044239566
+reference_url: https://www.cnil.fr/sites/default/files/atoms/files/referentiel_entrepot.pdf
+# The check-list, announced at
+# https://www.cnil.fr/fr/entrepots-de-donnees-de-sante-la-cnil-publie-une-check-list-de-conformite-son-referentiel
 checklist_url: >-
   https://www.cnil.fr/sites/default/files/atoms/files/check-list_de_conformite_referentiel-donnes-sante.pdf
-reference_url: https://www.cnil.fr/sites/cnil/files/atoms/files/referentiel_entrepot.pdf
+checklist_published_on: 2022-09-28
+# The day the check-list was read to write the criteria below the points.
+checklist_consulted_on: 2026-12-09
+reuse_terms: >-
+  Sauf mention contraire, les textes publiés sur cnil.fr sont placés sous licence Creative Commons
+  Attribution - Pas de Modification 4.0 International (CC BY-ND 4.0) : la source est citée, le texte
+  n'est pas modifié. Le registre ne reproduit ni le référentiel ni sa check-list : il en reformule
+  les critères et renvoie au texte officiel, seul à faire foi.
+reuse_terms_url: https://www.cnil.fr/fr/mentions-legales
 sections:
 - id: '1'
   title: 1. Champ d'application

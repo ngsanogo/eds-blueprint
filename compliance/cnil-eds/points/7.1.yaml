@@ -9,9 +9,11 @@ allows_na: false
 type: mixed
 component: retention
 phase: 2
-response: >-
-  Chaque enregistrement porte sa date de collecte ; la durée de conservation est un paramètre borné
-  à vingt ans, appliqué par une purge planifiée.
+state: planned
+planned: >-
+  Chaque enregistrement portera sa date de collecte ; la durée de conservation sera un paramètre
+  borné à vingt ans, appliqué par une purge planifiée.
+establishment: Le responsable de traitement arrête les durées de conservation.
 proofs:
 - id: collection-date-mandatory
   scope: product

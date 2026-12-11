@@ -8,7 +8,8 @@ allows_na: false
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : son entrepôt ne relève d'aucun des quatre cas que le référentiel
   exclut de son champ.
 evidence:

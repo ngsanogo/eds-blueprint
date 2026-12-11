@@ -9,7 +9,8 @@ allows_na: false
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : une personne formée et habilitée traite les demandes d'exercice
   de droits, et ses coordonnées sont communiquées.
 evidence:

@@ -10,10 +10,14 @@ allows_na: true
 type: mixed
 component: airlock
 phase: 4
-response: >-
-  Toute sortie passe par le sas, qui contrôle l'anonymat du jeu (absence d'identifiant et de ligne
-  individuelle, petits effectifs) et produit un rapport de risque de ré-identification. La conformité
-  aux critères d'anonymisation reste à documenter par l'établissement.
+state: planned
+planned: >-
+  Toute sortie passera par le sas, qui appliquera à chaque jeu des contrôles automatiques (présence
+  d'un identifiant, d'une ligne individuelle, d'un effectif sous le seuil) et produira un rapport de
+  risque de ré-identification. Ces contrôles ne suffiront pas à établir qu'un jeu est anonyme.
+establishment: >-
+  L'établissement documente la conformité de chaque export aux critères d'anonymisation, ou réalise
+  une étude de risque.
 proofs:
 - id: airlock-is-the-only-exit
   scope: deployment
@@ -24,7 +28,7 @@ proofs:
   scope: product
   claim: >-
     Un fichier contenant un identifiant, une ligne individuelle ou un effectif inférieur au seuil
-    est déclaré non conforme.
+    est refusé par les contrôles automatiques du sas.
   test: null
 - id: risk-report-attached
   scope: product

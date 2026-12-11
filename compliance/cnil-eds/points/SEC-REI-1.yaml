@@ -9,9 +9,10 @@ allows_na: true
 type: technical
 component: rights
 phase: 5
-response: >-
-  Une procédure retrouve le pseudonyme d'une personne à partir de son identité, par la zone nominative,
-  puis extrait ou supprime ses données dans l'entrepôt avec ce seul pseudonyme.
+state: planned
+planned: >-
+  Une procédure retrouvera le pseudonyme d'une personne à partir de son identité, par la zone
+  nominative, puis extraira ou supprimera ses données dans l'entrepôt avec ce seul pseudonyme.
 proofs:
 - id: identity-to-pseudonym
   scope: product

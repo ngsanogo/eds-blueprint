@@ -8,9 +8,12 @@ allows_na: false
 type: organisational
 component: document-kit
 phase: 6
-response: >-
-  À établir par l'établissement : l'accès physique aux serveurs et aux locaux qui hébergent la plateforme
-  est contrôlé. Le chiffrement des volumes (SEC-LOG-2) en limite l'enjeu sans le remplacer.
+state: site
+planned: >-
+  Le chiffrement des volumes prévu au point SEC-LOG-2 en limitera l'enjeu sans le remplacer.
+establishment: >-
+  À établir par l'établissement : l'accès physique aux serveurs et aux locaux qui hébergent la
+  plateforme est contrôlé.
 evidence:
 - kind: site-document
   description: >-

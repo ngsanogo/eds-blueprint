@@ -10,9 +10,11 @@ allows_na: true
 type: technical
 component: nominative
 phase: 2
-response: >-
-  Les identifiants et la table de correspondance sont stockés dans la zone nominative, séparée de
-  l'entrepôt. Les données génétiques et de localisation ne sont pas collectées dans cette version.
+state: planned
+planned: >-
+  Les identifiants et la table de correspondance seront stockés dans la zone nominative, séparée de
+  l'entrepôt. Les données génétiques et de localisation ne seront pas acceptées dans la première
+  version (SEC-LOG-6.1).
 proofs:
 - id: correspondence-only-in-nominative
   scope: product

@@ -1,6 +1,6 @@
 # 5. Structured data only in the first version
 
-Status: accepted
+Status: accepted; not implemented yet (the intake that will enforce it is planned)
 
 ## Context
 
@@ -8,9 +8,11 @@ The référentiel adds obligations for some kinds of data: unstructured document
 
 ## Decision
 
-The first version takes structured data only. The deposit format is a closed schema: a file with a field the data dictionary does not declare is rejected whole. The dictionary holds no free-text field, no document, no image, no genetic result and no location trace.
+The first version takes structured data only. The deposit format will be a closed schema: a file with a field the data dictionary does not declare will be rejected whole. The dictionary will hold no free-text field, no document, no image, no genetic result and no location trace.
 
-The points concerned (SEC-PSE-4, SEC-LOG-6.1, SEC-LOG-6.2) are marked not applicable by design in the registry, each with a proof that the exclusion is enforced: "N/A" is a tested property of the platform, not a statement of intent.
+The points concerned (SEC-PSE-4, SEC-LOG-6.1, SEC-LOG-6.2) are marked not applicable by design in the registry, each naming the proof that the exclusion is enforced: "N/A" is to be a tested property of the platform, not a statement of intent.
+
+Note, 2026-12-11: the two paragraphs above were in the present tense, as if the intake existed. It does not yet: the deposit format and the data dictionary are planned, and the proofs these three points name are not written. Until each of them has a test that passes, the tool answers these points "À établir", not "N/A": a point marked not applicable by design names at least one proof, and is "N/A" only while every one of them is green ([ADR 18](0018-delivered-state-and-evidence-target.md)). SEC-ALI-2, marked the same way because the platform offers no software for manual entry, follows the same rule.
 
 ## Consequences
 

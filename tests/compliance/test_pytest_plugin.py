@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from eds.compliance.evidence import Outcome, read_run
+from eds.compliance.evidence import Outcome, Target, read_run
 from eds.compliance.model import Export, ProofScope
 
 SESSION = """
@@ -55,13 +55,11 @@ def test_a_session_is_recorded_as_an_evidence_run(pytester: pytest.Pytester) -> 
     pytester.makepyfile(test_session=SESSION)
     out = pytester.path / "build" / "evidence.json"
 
-    pytester.runpytest(
-        f"--evidence-out={out}", "--evidence-scope=deployment", "--evidence-target=lab"
-    )
+    pytester.runpytest(f"--evidence-out={out}", "--evidence-target=lab")
 
     run = read_run(out)
+    assert run.target is Target.LAB
     assert run.scope is ProofScope.DEPLOYMENT
-    assert run.target == "lab"
     assert run.started_at <= run.finished_at
     assert run.outcomes == {
         "test_session.py::TestGroup::test_method": Outcome.PASSED,
@@ -89,7 +87,23 @@ def test_defaults_describe_a_run_on_the_code(pytester: pytest.Pytester) -> None:
     out = pytester.path / "evidence.json"
     pytester.runpytest(f"--evidence-out={out}")
     run = read_run(out)
-    assert (run.scope, run.target) == (ProofScope.PRODUCT, "ci")
+    assert (run.target, run.scope) == (Target.CODE, ProofScope.PRODUCT)
+
+
+def test_a_run_on_a_site_says_so(pytester: pytest.Pytester) -> None:
+    pytester.makepyfile("def test_passes(): pass")
+    out = pytester.path / "evidence.json"
+    pytester.runpytest(f"--evidence-out={out}", "--evidence-target=site")
+    assert read_run(out).target is Target.SITE
+
+
+def test_a_target_is_one_of_three_and_never_a_name(pytester: pytest.Pytester) -> None:
+    pytester.makepyfile("def test_passes(): pass")
+    out = pytester.path / "evidence.json"
+    result = pytester.runpytest(f"--evidence-out={out}", "--evidence-target=hopital")
+    assert result.ret == pytest.ExitCode.USAGE_ERROR
+    result.stderr.fnmatch_lines(["*--evidence-target: invalid choice: 'hopital'*"])
+    assert not out.exists()
 
 
 def test_a_proof_leaves_what_it_observed_in_the_run(pytester: pytest.Pytester) -> None:

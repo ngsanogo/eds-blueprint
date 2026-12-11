@@ -9,14 +9,19 @@ allows_na: false
 type: technical
 component: identity
 phase: 1
+state: partial
 response: >-
   Les personnes s'authentifient auprès du fournisseur d'identité de la plateforme, qui n'ouvre de
-  session qu'avec un mot de passe et le code d'une application d'authentification : qui n'a pas encore
-  de second facteur doit en enregistrer un avant toute chose, et aucun jeton n'est remis en échange
-  d'un mot de passe. Il en va de même pour les personnes de l'annuaire de l'établissement : l'annuaire
-  vérifie leur mot de passe, le second facteur est celui de la plateforme. Le bastion y passe déjà : un administrateur n'y entre qu'avec un certificat que
-  l'autorité de la plateforme lui délivre après sa connexion au fournisseur (SEC-JOU-2). Les espaces
-  de travail et le portail y passeront aussi.
+  session qu'avec un mot de passe et le code d'une application d'authentification : qui n'a pas
+  encore de second facteur doit en enregistrer un avant toute chose, et aucun jeton n'est remis en
+  échange d'un mot de passe. Il en va de même pour les personnes de l'annuaire de l'établissement :
+  l'annuaire vérifie leur mot de passe, le second facteur est celui de la plateforme. Le bastion y
+  passe : un administrateur n'y entre qu'avec un certificat que l'autorité de la plateforme lui
+  délivre après sa connexion au fournisseur (SEC-JOU-2). Aucun service de la plateforme n'ouvre
+  encore de données personnelles de l'entrepôt.
+planned: >-
+  Chaque accès aux données personnelles passera par le fournisseur d'identité : les espaces de
+  travail et le portail lui délégueront l'authentification.
 proofs:
 - id: second-factor-required
   scope: deployment

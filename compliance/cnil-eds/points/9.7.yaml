@@ -10,9 +10,10 @@ allows_na: false
 type: technical
 component: opposition
 phase: 2
-response: >-
-  Le registre des oppositions est appliqué à chaque chargement : les données d'un patient opposé sont
-  écartées durablement, et celles déjà chargées sont retirées.
+state: planned
+planned: >-
+  Le registre des oppositions sera appliqué à chaque chargement : les données d'un patient opposé
+  seront écartées durablement, et celles déjà chargées seront retirées.
 proofs:
 - id: opposed-excluded-at-load
   scope: product

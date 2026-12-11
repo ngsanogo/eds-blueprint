@@ -1,6 +1,6 @@
 # 2. Seven sealed zones
 
-Status: accepted
+Status: accepted; partly implemented (see the notes of 2026-12-11)
 
 ## Context
 
@@ -9,6 +9,8 @@ The référentiel separates what it protects: identifying data from pseudonymise
 ## Decision
 
 The platform is seven zones. A zone is a set of hosts with its own network segment, its own disk-encryption key and its own filtering rules; a flow between two zones exists only if the flow matrix declares it.
+
+Note, 2026-12-11: zones, each host's filtering and the flow matrix are implemented ([ADR 6](0006-flow-matrix.md)). A disk-encryption key per zone is planned: no role encrypts a disk yet. Network segments are the site's to provide; between zones, what the platform enforces is each host's filtering.
 
 | Zone         | Role                                                                    |
 | ------------ | ----------------------------------------------------------------------- |
@@ -19,6 +21,8 @@ The platform is seven zones. A zone is a set of hosts with its own network segme
 | `warehouse`  | PostgreSQL, OMOP CDM 5.4, pseudonymised data only                       |
 | `workspaces` | One sealed space per project, re-pseudonymised data, no Internet        |
 | `airlock`    | The only way out: anonymity checks, validation, quarantine              |
+
+Note, 2026-12-11: the table describes the target, not what is delivered. The roles under `deploy/` deliver the `admin` and `services` zones as described. The five other zones exist as inventory groups, with their hosts' filtering, certificates, traces and administrators' access. What they are to hold is planned and not built: intake and pseudonymisation, the correspondence table, a PostgreSQL warehouse in OMOP CDM 5.4, the workspaces, the airlock.
 
 A small hospital may place several zones on one host, a large one may spread a zone over several. Whatever the format, these never share a host:
 
@@ -33,6 +37,8 @@ The smallest supported format is therefore five hosts: `admin`; `services`; `int
 ## Consequences
 
 - The inventory assigns hosts to zones; a format that breaks a rule above is refused before anything is installed.
-- Identities and the correspondence table live outside the OMOP schema: "100 % OMOP" describes the `warehouse` zone.
-- Each zone's key is distinct, so losing one host's disk exposes one zone.
+- Identities and the correspondence table will live outside the OMOP schema: "100 % OMOP" will describe the `warehouse` zone.
+- Each zone's key will be distinct, so that losing one host's disk exposes one zone.
 - The hospital provides blank Debian hosts and network segments; the platform configures everything on them.
+
+Note, 2026-12-11: the two consequences about the OMOP schema and the zones' keys were in the present tense; neither is built, and they now say so.

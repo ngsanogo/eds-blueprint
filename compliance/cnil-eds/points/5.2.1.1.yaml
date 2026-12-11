@@ -8,9 +8,10 @@ allows_na: true
 type: technical
 component: nominative
 phase: 2
-response: >-
-  Les données directement identifiantes sont séparées dès l'alimentation et conservées dans la zone
-  nominative, sur un serveur et dans une base distincts de l'entrepôt.
+state: planned
+planned: >-
+  Les données directement identifiantes seront séparées dès l'alimentation et conservées dans la
+  zone nominative, sur un serveur et dans une base distincts de l'entrepôt.
 proofs:
 - id: warehouse-has-no-identifying-column
   scope: product

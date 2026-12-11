@@ -9,10 +9,12 @@ allows_na: false
 type: mixed
 component: intake
 phase: 2
-response: >-
-  Chaque source de données est déclarée dans le catalogue des sources, avec sa nature (dossier de
+state: planned
+planned: >-
+  Chaque source de données sera déclarée dans le catalogue des sources, avec sa nature (dossier de
   prise en charge ou recherche antérieure) et sa justification ; un dépôt provenant d'une source non
-  déclarée est rejeté.
+  déclarée sera rejeté.
+establishment: Le comité de pilotage de l'établissement valide le catalogue des sources.
 proofs:
 - id: undeclared-source-rejected
   scope: product

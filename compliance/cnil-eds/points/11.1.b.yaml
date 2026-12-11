@@ -9,7 +9,8 @@ allows_na: true
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : le contrat répartit les responsabilités en matière de sécurité et
   de gestion des violations de données.
 evidence:

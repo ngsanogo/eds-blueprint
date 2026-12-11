@@ -9,9 +9,11 @@ allows_na: true
 type: mixed
 component: rights
 phase: 5
-response: >-
-  Une procédure sélectionne des pseudonymes à partir de critères médicaux puis, par la seule table
-  de correspondance, les identités à recontacter ; chaque exécution est tracée avec son motif.
+state: planned
+planned: >-
+  Une procédure sélectionnera des pseudonymes à partir de critères médicaux puis, par la seule table
+  de correspondance, les identités à recontacter ; chaque exécution sera tracée avec son motif.
+establishment: L'établissement documente la nécessité de chaque recontact.
 proofs:
 - id: recontact-list
   scope: product

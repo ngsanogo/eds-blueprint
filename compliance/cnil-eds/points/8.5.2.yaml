@@ -9,7 +9,8 @@ allows_na: true
 type: organisational
 component: document-kit
 phase: 6
-response: >-
+state: site
+establishment: >-
   À établir par l'établissement : les professionnels qui n'exercent pas ou plus dans l'établissement
   sont informés individuellement par écrit.
 evidence:
