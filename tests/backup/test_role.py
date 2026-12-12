@@ -7,9 +7,11 @@ from typing import Any
 
 import yaml
 
+from eds import host
 from eds.backup import save
 from eds.database import DATABASES
 from eds.network.matrix import Channel, Zone, platform_matrix
+from eds.warehouse.vocabulary import TABLES
 
 DEPLOY = Path(__file__).parents[2] / "deploy"
 ROLE = DEPLOY / "roles" / "backup"
@@ -61,6 +63,21 @@ def test_what_is_saved_is_where_each_component_keeps_it() -> None:
     assert all("--format=custom" in dump["argv"] and dump["counted"] for dump in dumps)
     # Two hosts of one site never write the same file, nor two components of one host.
     assert len({dump["into"] for dump in dumps}) == len(dumps)
+
+
+def test_the_vocabulary_is_saved_as_the_site_gave_it_and_not_as_rows() -> None:
+    """What a restore lacks, the deployment applies again from the files saved beside."""
+    saved = components()["warehouse"]
+    vocabulary = defaults("vocabulary")
+    assert saved["sources"] == [vocabulary["vocabulary_folder"]] == [str(host.VOCABULARY)]
+    (dump,) = saved["dumps"]
+    left_out = "--exclude-table-data="
+    assert {word.removeprefix(left_out) for word in dump["argv"] if word.startswith(left_out)} == {
+        # Without the first, the deployment would find nothing to apply.
+        "core.vocabulary",
+        "omop.source_to_concept_map",
+        *(f"omop.{table}" for table in TABLES),
+    }
 
 
 def test_every_component_is_saved_where_it_runs() -> None:

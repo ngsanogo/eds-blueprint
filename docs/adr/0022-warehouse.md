@@ -31,7 +31,7 @@ The check-list asks that identifying data be stored apart (5.2.1.1, 5.8), that d
 
 ## Consequences
 
-- Without a vocabulary everything loads and nothing has a concept. A vocabulary has no command to load it yet; `rebuild` applies one once it is there.
+- Without a vocabulary everything loads and nothing has a concept. A vocabulary has no command to load it yet; `rebuild` applies one once it is there. Note, 2026-12-12: deploying applies the one the site gives ([ADR 25](0025-vocabulary.md)).
 - OMOP holds the French acts and, when this was written, its documentation says that it maps none of them to a standard concept. Until the site maps the ones it studies, they are found by their CCAM code. The same goes for routes, modes of admission and discharge, and the PMSI's types of diagnosis, for which no published name could be checked.
 - A diagnosis goes to conditions, or to observations when that is what its concept is. A meaning of any other kind is not followed, and the diagnosis stays a condition without a concept.
 - A patient still in hospital gets the day of the extraction as the end of their stay, as OMOP asks, and no hour of end.

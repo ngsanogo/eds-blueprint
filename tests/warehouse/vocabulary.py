@@ -2,16 +2,26 @@
 
 Their numbers are of the range OMOP leaves to each site, so that a number the
 product would have written by itself could not be taken for one of these.
+
+Run as a program, it writes them as an archive of OHDSI's site Athena, for the
+lab to load:
+
+    uv run python -m tests.warehouse.vocabulary DIRECTORY
 """
 
 from __future__ import annotations
+
+import sys
+import zipfile
+from pathlib import Path
 
 from psycopg import Connection
 
 FIRST = 2_000_000_000
 
 # Domain, vocabulary, code, name, whether it is a standard concept.
-CONCEPTS = [
+type Concept = tuple[str, str, str, str, str | None]
+CONCEPTS: list[Concept] = [
     ("Metadata", "None", "No matching concept", "No matching concept", None),
     ("Gender", "Gender", "M", "MALE", "S"),
     ("Gender", "Gender", "F", "FEMALE", "S"),
@@ -110,3 +120,80 @@ def concept_named(owner: Connection, name: str) -> int:
     ).fetchone()
     assert row is not None
     return int(row[0])
+
+
+# The columns of each file, as Athena writes them.
+FILES = {
+    "CONCEPT": "concept_id concept_name domain_id vocabulary_id concept_class_id "
+    "standard_concept concept_code valid_start_date valid_end_date invalid_reason",
+    "CONCEPT_ANCESTOR": "ancestor_concept_id descendant_concept_id min_levels_of_separation "
+    "max_levels_of_separation",
+    "CONCEPT_CLASS": "concept_class_id concept_class_name concept_class_concept_id",
+    "CONCEPT_RELATIONSHIP": "concept_id_1 concept_id_2 relationship_id valid_start_date "
+    "valid_end_date invalid_reason",
+    "CONCEPT_SYNONYM": "concept_id concept_synonym_name language_concept_id",
+    "DOMAIN": "domain_id domain_name domain_concept_id",
+    "DRUG_STRENGTH": "drug_concept_id ingredient_concept_id amount_value amount_unit_concept_id "
+    "numerator_value numerator_unit_concept_id denominator_value denominator_unit_concept_id "
+    "box_size valid_start_date valid_end_date invalid_reason",
+    "RELATIONSHIP": "relationship_id relationship_name is_hierarchical defines_ancestry "
+    "reverse_relationship_id relationship_concept_id",
+    "VOCABULARY": "vocabulary_id vocabulary_name vocabulary_reference vocabulary_version "
+    "vocabulary_concept_id",
+}
+EVER = ("19700101", "20991231", "")
+VERSION = "v5.0 31-AUG-26"
+type Rows = dict[str, list[tuple[object, ...]]]
+
+
+def athena(version: str = VERSION, concepts: list[Concept] | None = None) -> Rows:
+    """The rows of an archive that holds the concepts above and some more.
+
+    Those added are (domain, vocabulary, code, name, "S" or nothing), and
+    numbered after the others.
+    """
+    held = [*CONCEPTS, *(concepts or [])]
+    vocabularies = sorted({vocabulary for _, vocabulary, _, _, _ in held})
+    return {
+        **{name: [] for name in FILES},
+        "CONCEPT": [
+            (
+                FIRST + number if number else 0,
+                *(name, domain, vocabulary, "made up", standard or "", code, *EVER),
+            )
+            for number, (domain, vocabulary, code, name, standard) in enumerate(held)
+        ],
+        "DOMAIN": [(domain, domain, 0) for domain in sorted({domain for domain, *_ in held})],
+        "VOCABULARY": [
+            (name, name, "made up", version if name == "None" else "", 0) for name in vocabularies
+        ],
+    }
+
+
+def write_archive(into: Path, rows: Rows) -> Path:
+    """Writes them as Athena does: tabs between fields, a first line that names them."""
+    with zipfile.ZipFile(into, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, columns in FILES.items():
+            lines = [columns.split(), *rows[name]]
+            text = "".join("\t".join(map(str, line)) + "\n" for line in lines)
+            archive.writestr(f"{name}.csv", text)
+    return into
+
+
+# A code of the made-up deposits that the vocabulary above lacks, for the lab's
+# site to map: a treatment by mouth.
+LAB_MAP = """source_vocabulary_id,source_code,target_concept_id,source_code_description
+eds:voie,orale,{oral},Voie orale
+"""
+
+
+def main() -> None:
+    into = Path(sys.argv[1])
+    rows = athena()
+    write_archive(into / "athena.zip", rows)
+    (oral,) = [row[0] for row in rows["CONCEPT"] if row[1] == "Oral"]
+    (into / "map.csv").write_text(LAB_MAP.format(oral=oral), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

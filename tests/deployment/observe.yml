@@ -49,6 +49,12 @@
         tasks_from: describe
       when: inventory_hostname in platform
 
+    - name: Find which vocabulary the warehouse was given
+      ansible.builtin.import_role:
+        name: vocabulary
+        tasks_from: describe
+      when: inventory_hostname in platform
+
     - name: Find who may administer the servers
       ansible.builtin.import_role:
         name: administration
@@ -102,6 +108,7 @@
             {{ administration_observed | combine({'access': access}) if on_the_platform else none }}
           databases: "{{ database_observed | combine({'doors': doors}) if on_the_platform else none }}"
           intake: "{{ intake_observed if on_the_platform else none }}"
+          vocabulary: "{{ vocabulary_observed if on_the_platform else none }}"
           backups: "{{ backup_observed if on_the_platform else none }}"
       register: observation
       changed_when: false

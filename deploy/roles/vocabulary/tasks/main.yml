@@ -1,0 +1,87 @@
+# The vocabulary of the warehouse of this host, after the role `database` made
+# its tables. Applied when the site's files change, and then for everyone who
+# is in the warehouse: it may take an hour, during which no deposit is loaded.
+
+- name: Check that what the site maps has a vocabulary to be mapped to
+  ansible.builtin.assert:
+    that: vocabulary_map is undefined or vocabulary_archive is defined
+    fail_msg: >-
+      `vocabulary_map` gives codes the concepts of a vocabulary: the site obtains one from
+      OHDSI's Athena and names it in `vocabulary_archive`.
+    quiet: true
+
+- name: Install what applies them
+  ansible.builtin.import_role:
+    name: software
+    tasks_from: product
+  vars:
+    software_libraries: [python3-psycopg]
+
+- name: Create the folder of the site's files
+  ansible.builtin.file:
+    path: "{{ vocabulary_folder }}"
+    state: directory
+    owner: "{{ vocabulary_account }}"
+    group: "{{ vocabulary_account }}"
+    mode: "0700"
+
+- name: Give the warehouse a vocabulary
+  when: vocabulary_archive is defined
+  block:
+    - name: Bring the archive
+      ansible.builtin.copy:
+        src: "{{ vocabulary_archive }}"
+        dest: "{{ vocabulary_folder }}/athena.zip"
+        owner: "{{ vocabulary_account }}"
+        group: "{{ vocabulary_account }}"
+        mode: "0600"
+
+    - name: Bring what the site maps itself
+      ansible.builtin.copy:
+        src: "{{ vocabulary_map }}"
+        dest: "{{ vocabulary_folder }}/map.csv"
+        owner: "{{ vocabulary_account }}"
+        group: "{{ vocabulary_account }}"
+        mode: "0600"
+      when: vocabulary_map is defined
+
+    - name: Forget what it no longer maps
+      ansible.builtin.file:
+        path: "{{ vocabulary_folder }}/map.csv"
+        state: absent
+      when: vocabulary_map is undefined
+
+    - name: Apply both, if either changed
+      ansible.builtin.command:
+        argv:
+          - runuser
+          - "--user={{ vocabulary_account }}"
+          - --
+          - python3
+          - -I
+          - "{{ software_product }}"
+          - load-vocabulary
+      register: vocabulary_applied
+      changed_when: vocabulary_applied.stdout | length > 0
+
+    - name: Say what the codes of the warehouse mean in it
+      ansible.builtin.debug:
+        msg: "{{ vocabulary_applied.stdout_lines }}"
+      when: vocabulary_applied is changed  # noqa: no-handler
+
+    - name: Install what lists the codes it says nothing of
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+      loop: [eds-blueprint-unmapped.service, eds-blueprint-unmapped.timer]
+      register: vocabulary_units
+
+    - name: List them every week, from now on and after a boot
+      ansible.builtin.systemd_service:
+        name: eds-blueprint-unmapped.timer
+        enabled: true
+        state: "{{ 'restarted' if vocabulary_units is changed else 'started' }}"
+        daemon_reload: "{{ vocabulary_units is changed }}"

@@ -34,7 +34,7 @@ class Server:
         self.password = password
         self._made = 0
 
-    def connect(self, database: str, role: str | None = None) -> Connection:
+    def connect(self, database: str, role: str | None = None, options: str = "") -> Connection:
         """As the server's owner or, with `role`, with the rights of that account alone."""
         connection = connect(
             host=self.host,
@@ -43,6 +43,7 @@ class Server:
             password=self.password,
             dbname=database,
             connect_timeout=10,
+            options=options,
             autocommit=True,
         )
         if role is not None:

@@ -1,0 +1,9 @@
+# Changes nothing. Tells the deployment proofs which vocabulary the site gave
+# its warehouse, and where its host keeps it.
+
+- name: Describe the vocabulary of the warehouse
+  ansible.builtin.set_fact:
+    vocabulary_observed:
+      host: "{{ inventory_hostname == groups['warehouse'] | first and vocabulary_archive is defined }}"
+      folder: "{{ vocabulary_folder }}"
+      mapped: "{{ vocabulary_map is defined }}"
