@@ -12,10 +12,12 @@ state: partial
 response: >-
   Le format de dépôt ne comporte aucun champ génétique ni de suivi de localisation, et la liste des
   analyses acceptées ne compte aucun test génétique ; le contrôle rejette le dépôt qui contient un
-  champ ou un code d'analyse non déclaré.
+  champ ou un code d'analyse non déclaré. Le chargeur de l'entrepôt n'accepte que des dépôts
+  acceptés par ce contrôle, puis pseudonymisés.
 planned: >-
-  L'alimentation de l'entrepôt ne chargera que des dépôts acceptés par ce contrôle. Tant que la
-  preuve n'en est pas écrite et réussie, le point reste à établir.
+  Sur le site, seul le service d'alimentation pourra écrire dans l'entrepôt, et ne chargera que des
+  dépôts acceptés par ce contrôle. Tant que la preuve n'en est pas écrite et réussie, le point reste à
+  établir.
 na_by_design: >-
   Cette version d'EDS Blueprint exclut de son périmètre les données génétiques et les données de
   suivi de localisation ; la preuve du point montre que le format de dépôt n'en accepte aucune.
@@ -33,4 +35,10 @@ proofs:
 - id: only-checked-deposits-loaded
   scope: product
   claim: L'entrepôt n'est alimenté que par des dépôts que ce contrôle a acceptés.
+  test: tests/warehouse/test_loading.py::test_only_an_accepted_and_pseudonymised_deposit_is_loaded
+- id: warehouse-loaded-by-intake-alone
+  scope: deployment
+  claim: >-
+    Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
+    l'entrepôt.
   test: null

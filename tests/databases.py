@@ -13,6 +13,7 @@ import subprocess
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any, LiteralString
 
 import pytest
 from psycopg import Connection, connect, sql
@@ -55,6 +56,16 @@ class Server:
         with self.connect(name) as owner:
             migrate(owner, package)
         return name
+
+
+def ask(
+    connection: Connection, question: LiteralString, *values: Any, **names: str
+) -> list[tuple[Any, ...]]:
+    """The rows that answer; each `{name}` is a table or a column, with its schema or without."""
+    query = sql.SQL(question).format(
+        **{name: sql.Identifier(*value.split(".")) for name, value in names.items()}
+    )
+    return connection.execute(query, values or None).fetchall()
 
 
 @contextmanager

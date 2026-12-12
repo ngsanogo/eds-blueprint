@@ -9,10 +9,13 @@ allows_na: true
 type: technical
 component: nominative
 phase: 2
-state: planned
+state: partial
+response: >-
+  Les comptes qui entrent dans la base nominative et ceux qui entrent dans l'entrepôt sont
+  différents, et aucun n'agit au nom d'un autre.
 planned: >-
-  Seuls les comptes du profil restreint de ré-identification pourront se connecter à la zone
-  nominative.
+  Sur le site, seuls les comptes du profil restreint de ré-identification pourront se connecter à la
+  base nominative, en plus du service d'alimentation.
 proofs:
 - id: nominative-login-restricted
   scope: deployment
@@ -23,4 +26,4 @@ proofs:
   scope: product
   claim: >-
     Aucun rôle de base de données ne donne accès à la fois à la zone nominative et à l'entrepôt.
-  test: null
+  test: tests/test_zones.py::test_no_account_enters_both_zones

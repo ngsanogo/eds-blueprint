@@ -12,8 +12,9 @@ state: partial
 response: >-
   Le pseudonyme est fait de 128 bits tirés du générateur aléatoire cryptographique du système. Il
   n'a de sens que dans l'entrepôt qui l'a tiré : un autre en tire un autre pour la même personne.
+  Le chargeur de l'entrepôt n'accepte que des enregistrements ainsi pseudonymisés.
 planned: >-
-  Le chargement de l'entrepôt ne recevra que ces pseudonymes.
+  L'entrepôt sera installé sur le site, où seul le service d'alimentation pourra y écrire.
 proofs:
 - id: pseudonym-from-csprng
   scope: product
@@ -29,4 +30,10 @@ proofs:
 - id: pseudonymised-before-load
   scope: product
   claim: Le chargeur de l'entrepôt ne reçoit que des enregistrements déjà pseudonymisés.
+  test: tests/warehouse/test_loading.py::test_only_an_accepted_and_pseudonymised_deposit_is_loaded
+- id: warehouse-loaded-by-intake-alone
+  scope: deployment
+  claim: >-
+    Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
+    l'entrepôt.
   test: null

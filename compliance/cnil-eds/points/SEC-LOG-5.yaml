@@ -9,16 +9,18 @@ allows_na: true
 type: technical
 component: nominative
 phase: 2
-state: planned
+state: partial
+response: >-
+  Les données nominatives et les données pseudonymisées se lisent avec des comptes distincts : aucun
+  rôle de base de données n'entre dans les deux bases.
 planned: >-
-  Les accès à la zone nominative et à l'entrepôt utiliseront des comptes distincts ; aucun rôle ne
-  couvrira les deux.
+  Sur le site, aucun compte de connexion n'existera à la fois sur les deux bases.
 proofs:
 - id: no-role-spans-both-zones
   scope: product
   claim: >-
     Aucun rôle de base de données ne donne accès à la fois à la zone nominative et à l'entrepôt.
-  test: null
+  test: tests/test_zones.py::test_no_account_enters_both_zones
 - id: no-shared-database-account
   scope: deployment
   claim: >-
