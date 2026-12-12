@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 .PHONY: help check format lint types test test-hosts registry gate secrets audit clean \
-	lab lab-up lab-bootstrap lab-sign-in lab-deploy lab-prove lab-soak lab-emergency lab-status lab-down
+	lab lab-up lab-bootstrap lab-sign-in lab-deploy lab-prove lab-soak lab-renew lab-emergency lab-status lab-down
 
 EVIDENCE := build/evidence
 DOSSIER := build/dossier
@@ -111,9 +111,13 @@ lab-prove: lab-sign-in ## Run the deployment proofs against the lab; records the
 		--evidence-out=$(EVIDENCE)/lab.json --evidence-target=lab
 	uv run eds gate --evidence $(EVIDENCE)/lab.json
 
-lab-soak: ## Outlast a lab certificate's life, then prove again: shows renewals happen
+lab-soak: ## Outlast a lab certificate's life, renew the correspondence's keys, then prove again
 	sleep 420
+	$(MAKE) lab-renew
 	$(MAKE) lab-prove
+
+lab-renew: lab-sign-in ## Put the lab's table of correspondence under new keys
+	cd deploy && uv run ansible-playbook --inventory $(LAB_INVENTORY) renew.yml
 
 lab-emergency: ## Sign the lab's administrator an emergency certificate, offline, for an hour
 	uv run eds pki emergency $(LAB_ROOT) --inventory deploy/$(LAB_INVENTORY) \

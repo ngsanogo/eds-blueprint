@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 DEPLOY = Path(__file__).parents[1] / "deploy"
@@ -186,3 +187,81 @@ def test_no_task_runs_once_within_a_block_that_skips_hosts() -> None:
         for name in run_once_under_a_condition(yaml.safe_load(path.read_text(encoding="utf-8")))
     ]
     assert not found, found
+
+
+ROLES = DEPLOY / "roles"
+VARIABLE = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b")
+
+
+class Reached:
+    """What a play runs, as far as its files say: which roles it knows, and what it reads."""
+
+    def __init__(self) -> None:
+        # Roles whose defaults the whole play sees.
+        self.known: set[str] = set()
+        # Every file run, with the role it belongs to.
+        self.read: set[tuple[str, Path]] = set()
+
+    def role(self, asked: str | dict[str, str], *, static: bool) -> None:
+        name = asked if isinstance(asked, str) else asked["name"]
+        start = "main" if isinstance(asked, str) else asked.get("tasks_from", "main")
+        if static:
+            self.known.add(name)
+        self.file(name, ROLES / name / "tasks" / f"{start.removesuffix('.yml')}.yml", static)
+
+    def file(self, role: str, path: Path, static: bool) -> None:
+        if (role, path) not in self.read:
+            self.read.add((role, path))
+            self.tasks(role, yaml.safe_load(path.read_text(encoding="utf-8")) or [], static)
+
+    def tasks(self, role: str, held: list[dict[str, Any]], static: bool) -> None:
+        for task in held:
+            for part in ("block", "rescue", "always"):
+                self.tasks(role, task.get(part, []), static)
+            if asked := task.get("ansible.builtin.import_role"):
+                self.role(asked, static=static)
+            if asked := task.get("ansible.builtin.include_role"):
+                self.role(asked, static=False)
+            for word in ("import_tasks", "include_tasks"):
+                if name := task.get(f"ansible.builtin.{word}"):
+                    path = ROLES / role / "tasks" / name
+                    self.file(role, path, static and word == "import_tasks")
+
+
+def defaults_of_every_role() -> dict[str, tuple[str, str]]:
+    """By variable, the role whose default it is, and what it is made of."""
+    return {
+        name: (path.parts[-3], str(value))
+        for path in ROLES.glob("*/defaults/main.yml")
+        for name, value in (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).items()
+    }
+
+
+def unseen(play: dict[str, Any]) -> set[str]:
+    """The defaults of another role that a play reads and that nothing in it brings."""
+    reached, held = Reached(), defaults_of_every_role()
+    for role in play.get("roles", []):
+        reached.role(role, static=True)
+    reached.tasks("", [*play.get("pre_tasks", []), *play.get("tasks", [])], static=True)
+    missing = set()
+    for role, path in reached.read:
+        pending, seen = set(VARIABLE.findall(path.read_text(encoding="utf-8"))), set()
+        while pending:
+            name = pending.pop()
+            if name in seen or name not in held:
+                continue
+            seen.add(name)
+            owner, value = held[name]
+            pending |= set(VARIABLE.findall(value))
+            if owner != role and owner not in reached.known:
+                missing.add(f"{path.relative_to(ROLES)}: `{name}`, of `{owner}`")
+    return missing
+
+
+@pytest.mark.parametrize("playbook", sorted(DEPLOY.glob("*.yml")), ids=lambda path: path.name)
+def test_a_play_sees_every_default_it_reads(playbook: Path) -> None:
+    """`include_role` keeps a role's defaults to itself; `import_role` shows them to the play."""
+    plays = yaml.safe_load(playbook.read_text(encoding="utf-8"))
+    if not isinstance(plays, list):
+        pytest.skip("not a playbook")
+    assert {play["name"]: unseen(play) for play in plays if unseen(play)} == {}

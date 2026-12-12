@@ -16,7 +16,7 @@ Every night it also destroys what has been kept long enough.
 from __future__ import annotations
 
 import shutil
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -41,6 +41,7 @@ from eds.intake.transit import (
 )
 from eds.nominative.correspondence import forgotten, leave
 from eds.nominative.keys import Keys, KeysError
+from eds.nominative.renewal import renew, sealed_with
 from eds.warehouse.loading import LoadRefusedError, forget, load
 from eds.warehouse.retention import Withdrawn, gone, purge
 
@@ -167,6 +168,25 @@ def keep_to_retention(
             f"kept from {purged.kept_from}: {rows or 'no row'} destroyed; nothing is left of "
             f"{purged.people} people, {purged.stays} stays, {purged.professionals} professionals"
         )
+
+
+def renew_keys(places: Places, connect: Connect, newest_first: Sequence[Keys]) -> Said:
+    """Puts the table of correspondence under the newest of these keys.
+
+    What it is under now is one of the others: the pair before, or an older
+    one when the table comes from a backup. It waits for whoever loads a
+    deposit, and has the others wait.
+    """
+    with alone(places, LONGEST_WAIT), connect("nominative") as nominative:
+        rank = sealed_with(nominative, newest_first)
+        if rank == 0:
+            return Said("the table of correspondence is under the newest keys: nothing to do")
+        done = renew(nominative, newest_first[rank], newest_first[0])
+    return Said(
+        "the table of correspondence is under new keys: "
+        f"{done.people} people, {done.stays} stays, {done.professionals} professionals and "
+        f"{done.words} words on being in the warehouse were sealed again"
+    )
 
 
 def _rows_of(rows: Mapping[str, int]) -> str:

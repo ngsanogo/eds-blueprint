@@ -1,0 +1,52 @@
+# The last part of `renew.yml` (ADR 28), once the secrets store is saved with
+# the newest keys: puts the table of correspondence under them. Nobody loses
+# their pseudonym; deposits are taken meanwhile, and wait.
+
+- name: Check that the host holds what seals it
+  ansible.builtin.import_role:
+    name: software
+    tasks_from: held
+
+- name: Read the keys of the table of correspondence, those of before included
+  ansible.builtin.import_role:
+    name: secrets
+    tasks_from: versions
+  vars:
+    secrets_path: "{{ intake_filed_as }}"
+
+- name: Seal the table again
+  block:
+    - name: Lend the intake zone the right to read every identity
+      ansible.builtin.command:
+        argv: "{{ intake_lending + ['lend-renewal'] }}"
+      delegate_to: "{{ groups['nominative'] | first }}"
+      changed_when: true
+
+    # Its task is hidden, for it is given the keys; why it failed is said next.
+    - name: Seal everything in it with the newest keys
+      ansible.builtin.command:
+        argv: "{{ intake_renewing }}"
+        stdin: "{{ secrets_versions_read | to_json }}"
+      register: intake_renewed
+      changed_when: true
+      failed_when: false
+      no_log: true
+
+    - name: Check that it is done
+      ansible.builtin.assert:
+        that: intake_renewed.rc == 0
+        fail_msg: "{{ intake_renewed.stderr }}"
+        quiet: true
+  always:
+    - name: Take that right back
+      ansible.builtin.command:
+        argv: "{{ intake_lending + ['end-renewal'] }}"
+      delegate_to: "{{ groups['nominative'] | first }}"
+      changed_when: true
+
+- name: Give the service the keys the table is now under
+  ansible.builtin.import_tasks: keys.yml
+
+- name: Say what was done
+  ansible.builtin.debug:
+    msg: "{{ intake_renewed.stdout_lines }}"

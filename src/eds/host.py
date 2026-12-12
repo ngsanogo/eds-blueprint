@@ -11,6 +11,8 @@ The deployment hands each host that needs it the product's code in one file
     python3 -I eds.pyz take-deposits
     python3 -I eds.pyz load-deposits
     python3 -I eds.pyz keep-to-retention
+    python3 -I eds.pyz lend-renewal | end-renewal
+    python3 -I eds.pyz renew-keys [--check]
 
 A command says on its standard output what it did, one thing per line, and
 nothing when it did nothing. What keeps it from its work is said on its
@@ -279,6 +281,53 @@ def _load_deposits(settings: Path, credentials: Path) -> int:
         raise CannotError(f"deposits cannot be loaded: {_about(error)}") from error
 
 
+def _lend_renewal(lent: bool) -> int:
+    import psycopg
+
+    from eds.database import DATABASES
+    from eds.nominative.renewal import lend, take_back
+
+    try:
+        with psycopg.connect(
+            host=SOCKET,
+            dbname=DATABASES["nominative"].name,
+            connect_timeout=CONNECT_SECONDS,
+            autocommit=True,
+        ) as connection:
+            (lend if lent else take_back)(connection)
+    except psycopg.Error as error:
+        what = "lent" if lent else "taken back"
+        raise CannotError(f"the right to renew the keys is not {what}: {_said(error)}") from error
+    return 0
+
+
+def _renew_keys(settings: Path, credentials: Path, *, check: bool) -> int:
+    """Reads the pairs of keys on its standard input, the newest first: they go on no disk."""
+    import psycopg
+
+    from eds.intake.service import connector, renew_keys, what_failed
+    from eds.intake.settings import SettingsError, read_settings
+    from eds.intake.transit import BusyError
+    from eds.nominative.keys import Keys, KeysError
+    from eds.nominative.renewal import sealed_with
+
+    try:
+        held = read_settings(settings)
+        connect = connector(held.databases, credentials)
+        keys = Keys.read_all(sys.stdin.read())
+        if not check:
+            return _report([renew_keys(held.places(), connect, keys)])
+        with connect("nominative") as nominative:
+            sys.stdout.write(f"{sealed_with(nominative, keys)}\n")
+        return 0
+    except (SettingsError, KeysError, BusyError) as error:
+        raise CannotError(str(error)) from error
+    except psycopg.Error as error:
+        raise CannotError(f"the keys are the ones before: {what_failed(error)}") from error
+    except OSError as error:
+        raise CannotError(f"the keys are the ones before: {_about(error)}") from error
+
+
 def _credentials() -> Path:
     return Path(os.environ.get(CREDENTIALS, "/nonexistent"))
 
@@ -301,15 +350,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser(
         "report-completeness", help="write how complete, month by month, what was deposited is"
     )
-    commands.add_parser(
-        "draw-keys", help="print new keys for a table of correspondence that holds nobody yet"
-    )
+    commands.add_parser("draw-keys", help="print new keys for the table of correspondence")
     commands.add_parser(
         "take-deposits", help="take what sources deposited out of their reach, and empty the rest"
     )
     commands.add_parser("load-deposits", help="check, pseudonymise and load what was taken")
     commands.add_parser(
         "keep-to-retention", help="destroy what both zones have kept as long as they may"
+    )
+    commands.add_parser(
+        "lend-renewal", help="let the intake zone renew the keys of the table of correspondence"
+    )
+    commands.add_parser("end-renewal", help="take that right back")
+    renewal = commands.add_parser(
+        "renew-keys",
+        help="put the table of correspondence under the first of the keys given on standard input",
+    )
+    renewal.add_argument(
+        "--check", action="store_true", help="only print the rank of the keys that open it"
     )
     arguments = parser.parse_args(argv)
     try:
@@ -328,6 +386,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _take_deposits(INTAKE)
             case "keep-to-retention":
                 return _keep_to_retention(INTAKE, _credentials())
+            case "lend-renewal" | "end-renewal":
+                return _lend_renewal(arguments.command == "lend-renewal")
+            case "renew-keys":
+                return _renew_keys(INTAKE, _credentials(), check=arguments.check)
             case _:
                 return _load_deposits(INTAKE, _credentials())
     except CannotError as error:

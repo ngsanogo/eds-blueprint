@@ -1,0 +1,49 @@
+# Renews the keys of the table of correspondence (ADR 28): when someone who
+# could read them leaves, when they may have been read, or as often as the
+# site's procedure asks. Run it too after the nominative zone's database was
+# restored from a backup older than the last renewal. Every host must be up,
+# and the site's `secrets_keys_dir` hold enough shares of the secrets store's
+# key: the store is stopped for its copy, and opened again.
+#
+#   cd deploy && uv run ansible-playbook --inventory inventories/<site> renew.yml
+#
+# A play that fails stops those that follow: nothing is ever sealed with keys
+# that are in no backup.
+
+- name: File new keys in the secrets store
+  hosts: intake[0]
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: File them, unless the table is not yet under the last ones
+      ansible.builtin.import_role:
+        name: intake
+        tasks_from: renew
+
+# The nightly backup takes the store's last copy, made stopped, and not the
+# store itself. Were the store lost after the next play with no copy of these
+# keys, nothing would open the table any more.
+- name: Save the store that holds them
+  hosts: services[0]
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Copy the store
+      ansible.builtin.import_role:
+        name: secrets
+        tasks_from: save
+
+    - name: Save that copy on the site's storage
+      ansible.builtin.import_role:
+        name: backup
+        tasks_from: now
+
+- name: Put the table of correspondence under the new keys
+  hosts: intake[0]
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Seal it again
+      ansible.builtin.import_role:
+        name: intake
+        tasks_from: seal

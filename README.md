@@ -45,7 +45,7 @@ What the registry says of the 116 points today:
 | Organisational | 41 | 0 | 0 | 0 | 41 |
 | **Total** | **116** | **36** | **12** | **27** | **41** |
 
-The registry names 206 proofs: 149 name a test, 57 wait for theirs.
+The registry names 208 proofs: 151 name a test, 57 wait for theirs.
 <!-- registry-coverage:end -->
 
 - **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.
@@ -104,6 +104,12 @@ Every night each host that holds state saves it, encrypted on the host, to the s
 
 ```bash
 cd deploy && uv run ansible-playbook --inventory inventories/<site> rehearse.yml
+```
+
+The two keys of the table of correspondence are drawn at the first deployment and kept in the secrets store. When someone who could read them leaves, or as often as the site's procedure says, new ones take their place and nobody loses their pseudonym ([ADR 28](docs/adr/0028-renewed-keys.md)). The same command takes up a renewal that was cut short, and is to be run after the nominative zone was restored from a backup older than the last one. It needs the shares in `secrets_keys_dir`, for the secrets store is copied and saved before its new keys are used:
+
+```bash
+cd deploy && uv run ansible-playbook --inventory inventories/<site> renew.yml
 ```
 
 The nominative zone and the warehouse each keep a PostgreSQL database on the first host of their zone ([ADR 23](docs/adr/0023-zone-databases.md)), which the certificate of the intake zone's host opens and no password does. A site whose server has the memory for it says so to PostgreSQL in its inventory, for that host: `database_settings: {shared_buffers: 16GB, work_mem: 128MB}`.

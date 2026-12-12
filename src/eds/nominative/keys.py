@@ -20,6 +20,7 @@ from __future__ import annotations
 import hmac
 import json
 import secrets
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Self
@@ -62,13 +63,27 @@ class Keys:
     def read(cls, path: Path) -> Self:
         """The keys a file holds, as `written` writes them."""
         try:
-            held = json.loads(path.read_text(encoding="ascii"))
-            return cls(bytes.fromhex(held["sealing"]), bytes.fromhex(held["finding"]))
+            return cls._of(json.loads(path.read_text(encoding="ascii")))
         except OSError as error:
             raise KeysError(f"{path}: cannot be read: {error.strerror}") from None
         except (ValueError, KeyError, TypeError):
             # Raised again without its cause, which quotes the file.
             raise KeysError(f"{path}: does not hold the two keys") from None
+
+    @classmethod
+    def read_all(cls, text: str) -> tuple[Self, ...]:
+        """Several pairs of keys, each as `written` writes it, in a list."""
+        try:
+            held = tuple(cls._of(one) for one in json.loads(text))
+        except (ValueError, KeyError, TypeError):
+            raise KeysError("what was given is not a list of pairs of keys") from None
+        if not held:
+            raise KeysError("no keys were given")
+        return held
+
+    @classmethod
+    def _of(cls, held: Mapping[str, str]) -> Self:
+        return cls(bytes.fromhex(held["sealing"]), bytes.fromhex(held["finding"]))
 
     def written(self) -> str:
         return json.dumps({"sealing": self.sealing.hex(), "finding": self.finding.hex()})

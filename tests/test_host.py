@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import pwd
@@ -22,6 +23,7 @@ from eds.database import DATABASES, migrations
 from eds.intake.dictionary import platform_dictionary
 from eds.intake.example import example_catalogue
 from eds.intake.transit import Said
+from eds.nominative.correspondence import Correspondence
 from eds.nominative.keys import Keys
 from tests.databases import Server
 from tests.intake.test_transit import Door
@@ -387,3 +389,73 @@ def test_a_fault_of_the_warehouse_is_told_without_the_row_it_quotes(
         owner.execute("drop table core.diagnostic")
     assert host.main(["list-unmapped"]) == host.CANNOT_RUN
     assert capsys.readouterr().err == "the list is the one before: UndefinedTable (42P01)\n"
+
+
+def test_the_keys_are_renewed_by_what_each_host_runs(
+    local: Server,
+    settings: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """One host lends the right, the other renews; each says in one line why it cannot."""
+    name = DATABASES["nominative"]._replace(name="renewed")
+    monkeypatch.setitem(DATABASES, "nominative", name)
+    assert host.main(["prepare-database", "nominative"]) == 0
+    held, new = Keys.draw(), Keys.draw()
+
+    def given(*keys: Keys) -> None:
+        text = json.dumps([json.loads(one.written()) for one in keys])
+        monkeypatch.setattr("sys.stdin", io.StringIO(text))
+
+    def connector(*_: object) -> Callable[[str], psycopg.Connection]:
+        return lambda _: local.connect("renewed", "eds_pseudonymisation")
+
+    monkeypatch.setattr("eds.intake.service.connector", connector)
+    with local.connect("renewed", "eds_pseudonymisation") as intake, intake.transaction():
+        filed = Correspondence(intake, held)
+        filed.begin()
+        filed.professionals(["10000000001"])
+    capsys.readouterr()
+    given(new, held)
+    assert host.main(["renew-keys", "--check"]) == 0
+    assert capsys.readouterr().out == "1\n"
+    given(new, held)
+    assert host.main(["renew-keys"]) == host.CANNOT_RUN
+    assert capsys.readouterr().err == (
+        "the keys are the ones before: the database answered 42501 (InsufficientPrivilege)\n"
+    )
+    assert host.main(["lend-renewal"]) == 0
+    given(new, held)
+    assert host.main(["renew-keys"]) == 0
+    assert "under new keys: 0 people, 0 stays, 1 professionals" in capsys.readouterr().out
+    # A deployment takes back what a run that was stopped left lent.
+    assert host.main(["prepare-database", "nominative"]) == 0
+    assert capsys.readouterr().out == "eds_pseudonymisation no longer acts as eds_renewal\n"
+    given(new, held)
+    assert host.main(["renew-keys"]) == 0
+    assert "nothing to do" in capsys.readouterr().out
+    assert host.main(["lend-renewal"]) == host.main(["end-renewal"]) == 0
+    with local.connect("renewed") as owner:
+        assert (
+            owner.execute(
+                "select from pg_auth_members where member = 'eds_pseudonymisation'::regrole"
+            ).fetchall()
+            == []
+        )
+    given(held)
+    assert host.main(["renew-keys", "--check"]) == host.CANNOT_RUN
+    assert "none of these keys" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("text", ["", "{", "[]", "{}", '["a"]', '[{"sealing": "00"}]', "[1]"])
+def test_keys_that_cannot_be_read_are_refused_without_being_quoted(
+    settings: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], text: str
+) -> None:
+    assert settings.exists()
+    monkeypatch.setattr("sys.stdin", io.StringIO(text))
+    assert host.main(["renew-keys"]) == host.CANNOT_RUN
+    said = capsys.readouterr().err
+    assert said in (
+        "what was given is not a list of pairs of keys\n",
+        "no keys were given\n",
+    )
