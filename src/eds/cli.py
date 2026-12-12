@@ -12,7 +12,7 @@ import json
 import sys
 from collections import Counter
 from collections.abc import Sequence
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +40,10 @@ from eds.entitlements.profiles import platform_profiles, render_profiles
 from eds.identity.accounts import hand_over, temporary_password
 from eds.identity.directory import DirectoryError, drift, render_directory
 from eds.identity.realm import REALM, administrators_client, client_drift, render_realm
+from eds.intake.deposit import check_deposit, render_report
+from eds.intake.dictionary import platform_dictionary, render_dictionary
+from eds.intake.example import SOURCES, write_example
+from eds.intake.sources import Catalogue, CatalogueError, load_catalogue, render_catalogue
 from eds.network.filtering import render_flow_table, render_nftables
 from eds.network.inventory import InventoryError, read_inventory, read_topology
 from eds.network.matrix import platform_matrix
@@ -145,6 +149,7 @@ def _parser() -> argparse.ArgumentParser:
         type=Path,
         help="the site's Ansible inventory, to attach its flow matrix and filtering rules",
     )
+    audit.add_argument("--sources", type=Path, help="the site's catalogue of sources, to attach it")
     audit.add_argument("--out", type=Path, required=True, help="directory to write the dossier to")
 
     network = commands.add_parser("network", help="derive a site's filtering from the flow matrix")
@@ -197,6 +202,40 @@ def _parser() -> argparse.ArgumentParser:
         help="write a first password the provider accepts, to be changed, in a file only you read",
     )
     temporary.add_argument("--out", type=Path, required=True, help="the file to write it to")
+
+    intake = commands.add_parser("intake", help="check what a source deposits for the warehouse")
+    intake_commands = intake.add_subparsers(dest="action", required=True, metavar="ACTION")
+
+    def with_sources(command: argparse.ArgumentParser) -> None:
+        command.add_argument(
+            "--sources", type=Path, required=True, help="the site's catalogue of sources"
+        )
+
+    intake_commands.add_parser(
+        "dictionary", help="print the data dictionary: every field a deposit may hold"
+    )
+    catalogue = intake_commands.add_parser(
+        "sources", help="check the site's catalogue of sources, and print it for its committee"
+    )
+    with_sources(catalogue)
+    deposit = intake_commands.add_parser(
+        "check", help="check a deposit and report on it, without quoting any of its values"
+    )
+    deposit.add_argument("deposit", type=Path, help="the deposit's folder")
+    with_sources(deposit)
+    deposit.add_argument(
+        "--json", action="store_true", help="print the report as JSON, for a program"
+    )
+    example = intake_commands.add_parser(
+        "example", help="write a made-up deposit, and the catalogue that declares its source"
+    )
+    example.add_argument("--out", type=Path, required=True, help="directory to write them to")
+    example.add_argument(
+        "--patients", type=int, default=50, help="how many made-up patients (default 50)"
+    )
+    example.add_argument(
+        "--seed", type=int, default=1, help="the same seed makes the same patients (default 1)"
+    )
 
     administration_command = commands.add_parser(
         "administration", help="see who administers the servers and how they get in"
@@ -374,12 +413,18 @@ def _topology(arguments: argparse.Namespace) -> Topology:
 
 
 def _exports(arguments: argparse.Namespace) -> dict[Export, dict[str, str]]:
-    """What the platform attaches to a dossier by itself, and from the site's inventory."""
+    """What the platform attaches to a dossier by itself, and from the site's own files."""
     exports = {
         Export.ENTITLEMENT_PROFILES: {
             "profils-d-habilitation.md": render_profiles(platform_profiles())
-        }
+        },
+        Export.DATA_DICTIONARY: {
+            "dictionnaire-des-donnees.md": render_dictionary(platform_dictionary())
+        },
     }
+    if arguments.sources is not None:
+        catalogue = render_catalogue(_catalogue(arguments))
+        exports[Export.SOURCE_CATALOGUE] = {"catalogue-des-sources.md": catalogue}
     if arguments.inventory is not None:
         matrix, topology = platform_matrix(), _topology(arguments)
         exports[Export.FLOW_MATRIX] = {"matrice-de-flux.md": render_flow_table(matrix, topology)}
@@ -455,6 +500,54 @@ def _identity_temporary_password(arguments: argparse.Namespace) -> int:
         print(f"cannot write {arguments.out}: {error.strerror}", file=sys.stderr)
         return CANNOT_RUN
     print(f"temporary password written to {arguments.out}, readable by you alone")
+    return OK
+
+
+def _catalogue(arguments: argparse.Namespace) -> Catalogue:
+    try:
+        return load_catalogue(arguments.sources, platform_dictionary())
+    except CatalogueError as error:
+        for problem in error.problems:
+            print(problem, file=sys.stderr)
+        raise _CannotRunError from error
+
+
+def _intake_dictionary(_arguments: argparse.Namespace) -> int:
+    print(render_dictionary(platform_dictionary()), end="")
+    return OK
+
+
+def _intake_sources(arguments: argparse.Namespace) -> int:
+    print(render_catalogue(_catalogue(arguments)), end="")
+    return OK
+
+
+def _intake_check(arguments: argparse.Namespace) -> int:
+    checked = check_deposit(
+        arguments.deposit, platform_dictionary(), _catalogue(arguments), datetime.now(UTC)
+    )
+    report = checked.report
+    print(report.model_dump_json(indent=2) if arguments.json else render_report(report).rstrip())
+    return OK if report.accepted else FOUND_PROBLEMS
+
+
+def _intake_example(arguments: argparse.Namespace) -> int:
+    if arguments.patients < 1:
+        print("a deposit holds at least one patient", file=sys.stderr)
+        return CANNOT_RUN
+    try:
+        folder = write_example(
+            arguments.out,
+            platform_dictionary(),
+            patients=arguments.patients,
+            seed=arguments.seed,
+            extracted_at=now(),
+        )
+    except OSError as error:
+        print(f"cannot write to {arguments.out}: {error.strerror}", file=sys.stderr)
+        return CANNOT_RUN
+    print(f"made-up deposit written to {folder}")
+    print(f"check it with: eds intake check {folder} --sources {arguments.out / SOURCES}")
     return OK
 
 
@@ -544,6 +637,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         ("identity", "directory"): _identity_directory,
         ("identity", "directory-drift"): _identity_directory_drift,
         ("identity", "temporary-password"): _identity_temporary_password,
+        ("intake", "dictionary"): _intake_dictionary,
+        ("intake", "sources"): _intake_sources,
+        ("intake", "check"): _intake_check,
+        ("intake", "example"): _intake_example,
         ("administration", "access"): _administration_access,
         ("pki", "root"): _pki_root,
         ("pki", "issuer"): _pki_issuer,

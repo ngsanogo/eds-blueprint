@@ -101,6 +101,7 @@ class Origin(StrEnum):
 
     RELEASE = "release"  # the product itself: the same for every site
     INVENTORY = "inventory"  # the site's inventory
+    SOURCES = "sources"  # the site's catalogue of sources
     PROOFS = "proofs"  # what the deployment proofs observed on the site
 
 
@@ -113,6 +114,8 @@ class Export(StrEnum):
     SIGN_IN_TRIAL = "sign-in-trial"
     TRACE_REVIEW = "trace-review"
     ENTITLEMENT_PROFILES = "entitlement-profiles"
+    DATA_DICTIONARY = "data-dictionary"
+    SOURCE_CATALOGUE = "source-catalogue"
 
     @property
     def origin(self) -> Origin:
@@ -126,6 +129,8 @@ _ORIGINS = {
     Export.SIGN_IN_TRIAL: Origin.PROOFS,
     Export.TRACE_REVIEW: Origin.PROOFS,
     Export.ENTITLEMENT_PROFILES: Origin.RELEASE,
+    Export.DATA_DICTIONARY: Origin.RELEASE,
+    Export.SOURCE_CATALOGUE: Origin.SOURCES,
 }
 
 

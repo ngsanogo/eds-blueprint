@@ -9,19 +9,26 @@ allows_na: false
 type: mixed
 component: intake
 phase: 2
-state: planned
+state: partial
+response: >-
+  Chaque source de données est déclarée dans le catalogue des sources, avec sa nature (dossier de
+  prise en charge ou recherche antérieure), sa justification et les tables qu'elle dépose ; le
+  contrôle des dépôts rejette celui d'une source non déclarée.
 planned: >-
-  Chaque source de données sera déclarée dans le catalogue des sources, avec sa nature (dossier de
-  prise en charge ou recherche antérieure) et sa justification ; un dépôt provenant d'une source non
-  déclarée sera rejeté.
+  L'alimentation de l'entrepôt ne chargera que des dépôts acceptés par ce contrôle.
 establishment: Le comité de pilotage de l'établissement valide le catalogue des sources.
 proofs:
 - id: undeclared-source-rejected
   scope: product
   claim: Un dépôt provenant d'une source absente du catalogue des sources est rejeté.
+  test: tests/intake/test_deposit.py::test_a_source_the_site_did_not_declare_is_refused
+- id: only-checked-deposits-loaded
+  scope: product
+  claim: L'entrepôt n'est alimenté que par des dépôts que ce contrôle a acceptés.
   test: null
 evidence:
 - kind: generated-report
   description: Catalogue des sources alimentant l'entrepôt
+  export: source-catalogue
 - kind: site-attestation
   description: Validation du catalogue des sources par le comité de pilotage

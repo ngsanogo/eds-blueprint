@@ -1,0 +1,308 @@
+# The data dictionary: every field a deposit may hold, and nothing else.
+#
+# It is closed. A deposit with a field this file does not declare is refused
+# whole, so a new field is a reviewed change of this file, which the rules of
+# `dictionary.py` hold to: no field of free text, no document, no genetic
+# result, no location trace, and every field in one of the categories the
+# référentiel authorises.
+#
+# The tables, their fields' names and the analyses are drawn from the common
+# core of French hospital warehouses, as two guides publish it (`core` below),
+# so that an establishment which already produces that core deposits it with
+# few changes.
+#
+#   key        the field that names a row; other tables refer to it
+#   collected  the field that says when the row's data was collected, in care
+#   kind       what a value is, checked character by character (`values.py`)
+#   refers     the table whose key the value must be
+#   after      the field of the same row this one may not precede
+#   with       the field of the same row it is given with: both, or neither
+#   planned    the value may be later than the extraction
+#   reaches    what the warehouse gets of it:
+#                never      nothing: it goes to the nominative zone alone
+#                pseudonym  the pseudonym that replaces it
+#                year       its year
+#                as-is      the value
+#
+# Texts are in French: the dictionary is read by the establishment's teams,
+# and attached to the dossier.
+core:
+  publisher: Assistance publique - Hôpitaux de Paris
+  # Both guides' `LICENSE`: HL7's FHIR licence, Creative Commons CC0.
+  licence: CC0
+  consulted_on: 2026-12-12
+  guides:
+    - title: Données socles des Entrepôts de Données de Santé Hospitalier
+      version: projet 0.1.0
+      url: https://aphp.github.io/IG-FHIR-EDSH-SOCLE-COMMUN
+      holds: >-
+        les données retenues par le groupe de travail « Standards et Interopérabilité », leurs codes
+        et leurs unités
+    - title: Data Management with FHIR
+      version: projet 0.1.0
+      url: https://aphp.github.io/IG-fhir-dm
+      holds: un modèle relationnel de ces données
+  # What the core holds and this version does not take, and why.
+  left_out:
+    - item: Nom et prénom du professionnel, exécutant d'un acte
+      reason: >-
+        Seul le prescripteur est reçu, par son numéro RPPS, qui suffit à lui attribuer un pseudonyme.
+    - item: NIR
+      reason: Reçu seulement comme matricule INS, jamais dans un champ à part.
+    - item: Latitude, longitude et code IRIS du domicile
+      reason: >-
+        Les données de localisation sont hors du périmètre de cette version ; le lieu de résidence
+        n'est connu que par le code géographique du PMSI, qui regroupe les communes peu peuplées.
+    - item: Rang gémellaire
+      reason: Il ne sert qu'à l'appariement avec le SNDS, que cette version ne fait pas.
+    - item: Âge à l'admission
+      reason: Il se calcule à partir de la date de naissance et du début du séjour.
+    - item: Libellés des diagnostics, des actes, des analyses et des médicaments
+      reason: >-
+        Un libellé est un texte libre ; les codes suffisent, les nomenclatures donnent leurs libellés.
+    - item: Posologie
+      reason: Sa structure attend des travaux nationaux que le guide annonce comme non livrés.
+    - item: Consommation de tabac, d'alcool et d'autres drogues, activité physique (lot 2)
+      reason: Le guide donne la formalisation de ce lot comme inachevée.
+
+lists:
+  - id: sexe
+    label: Sexe
+    values: {h: Homme, f: Femme, i: Indéterminé}
+  - id: source-deces
+    label: Source de la date de décès
+    values:
+      insee: Insee
+      cepidc: CépiDc
+      sih: Système d'information hospitalier
+  - id: type-sejour
+    label: Type de séjour
+    values:
+      hospitalisation: Hospitalisation complète
+      hospitalisation-partielle: Hospitalisation partielle, séance comprise
+      urgences: Passage aux urgences
+      consultation: Consultation ou soin externe
+  - id: mode-entree
+    label: Mode d'entrée du PMSI
+    values:
+      "0": Transfert provisoire
+      "6": Mutation
+      "7": Transfert définitif
+      "8": Domicile
+      "N": Naissance
+      "O": Patient entré décédé pour prélèvement d'organes
+  - id: mode-sortie
+    label: Mode de sortie du PMSI
+    values:
+      "0": Transfert provisoire
+      "6": Mutation
+      "7": Transfert définitif
+      "8": Domicile
+      "9": Décès
+  - id: type-diagnostic
+    label: Type de diagnostic du PMSI
+    values:
+      DP: Diagnostic principal
+      DR: Diagnostic relié
+      DA: Diagnostic associé significatif
+      DAD: Diagnostic associé à visée documentaire
+  - id: comparateur
+    label: Comparateur d'un résultat hors des bornes de mesure
+    values:
+      "<": Inférieur à
+      "<=": Inférieur ou égal à
+      ">=": Supérieur ou égal à
+      ">": Supérieur à
+  - id: voie
+    label: Voie d'administration
+    values:
+      orale: Orale
+      sublinguale: Sublinguale
+      intraveineuse: Intraveineuse
+      intramusculaire: Intramusculaire
+      sous-cutanee: Sous-cutanée
+      intradermique: Intradermique
+      inhalee: Inhalée
+      nasale: Nasale
+      ophtalmique: Ophtalmique
+      auriculaire: Auriculaire
+      cutanee: Cutanée
+      transdermique: Transdermique
+      rectale: Rectale
+      vaginale: Vaginale
+      peridurale: Péridurale
+      intrathecale: Intrathécale
+      enterale: Entérale, par sonde
+      autre: Autre voie
+  - id: unite-dose
+    label: Unité d'une dose, en UCUM
+    values:
+      kg: Kilogramme
+      g: Gramme
+      mg: Milligramme
+      ug: Microgramme
+      ng: Nanogramme
+      L: Litre
+      mL: Millilitre
+      mmol: Millimole
+      "[IU]": Unité internationale
+      "10*3.[IU]": Millier d'unités internationales
+      "10*6.[IU]": Million d'unités internationales
+      "1": Unité de prise (comprimé, gélule, bouffée, dispositif)
+
+tables:
+  - id: patient
+    label: Patient
+    about: >-
+      Une ligne par patient du dépôt. Les autres tables portent tout ce que la source sait de chacun
+      d'eux : le dépôt remplace ce que la même source avait déposé sur ces patients.
+    key: patient_id
+    collected: date_recueil
+    fields:
+      - {id: patient_id, label: Identifiant permanent du patient (IPP), kind: identifier, required: true, category: identity, reaches: pseudonym}
+      - {id: nom, label: Nom de naissance, kind: name, required: true, category: identity, reaches: never}
+      - {id: prenom, label: Prénoms, kind: name, required: true, category: identity, reaches: never}
+      - {id: date_naissance, label: Date de naissance, kind: date, required: true, category: identity, reaches: year}
+      - {id: sexe, label: Sexe, kind: code, list: sexe, required: true, category: identity, reaches: as-is}
+      - {id: ins, label: "Matricule INS : le NIR ou le NIA, clé comprise", kind: ins, required: false, category: identity, reaches: never}
+      - {id: code_geographique, label: Code géographique de résidence du PMSI, kind: area, required: false, category: activity, reaches: as-is}
+      - {id: date_deces, label: Date de décès, kind: date, after: date_naissance, required: false, category: vital-status, reaches: as-is}
+      - {id: source_deces, label: Source de la date de décès, kind: code, list: source-deces, with: date_deces, required: false, category: vital-status, reaches: as-is}
+      - {id: date_recueil, label: Date du recueil ou de la dernière vérification de l'identité, kind: date, required: true, category: identity, reaches: as-is}
+
+  - id: sejour
+    label: Séjour
+    about: Une ligne par venue, consultation comprise. Un séjour en cours n'a pas de date de fin.
+    key: sejour_id
+    collected: date_debut
+    fields:
+      - {id: sejour_id, label: Identifiant de l'épisode de soins (IEP), kind: identifier, required: true, category: identity, reaches: pseudonym}
+      - {id: patient_id, label: Patient du séjour, kind: identifier, refers: patient, required: true, category: identity, reaches: pseudonym}
+      - {id: finess, label: Numéro FINESS de l'établissement, kind: finess, required: true, category: activity, reaches: as-is}
+      - {id: type_sejour, label: Type de séjour, kind: code, list: type-sejour, required: true, category: activity, reaches: as-is}
+      - {id: mode_entree, label: Mode d'entrée, kind: code, list: mode-entree, required: false, category: activity, reaches: as-is}
+      - {id: mode_sortie, label: Mode de sortie, kind: code, list: mode-sortie, required: false, category: activity, reaches: as-is}
+      - {id: date_debut, label: Début du séjour, kind: moment, required: true, category: activity, reaches: as-is}
+      - {id: date_fin, label: Fin du séjour, kind: moment, after: date_debut, required: false, category: activity, reaches: as-is}
+
+  - id: passage
+    label: Passage dans une unité
+    about: Une ligne par unité médicale ou fonctionnelle traversée pendant un séjour.
+    collected: date_debut
+    fields:
+      - {id: sejour_id, label: Séjour du passage, kind: identifier, refers: sejour, required: true, category: identity, reaches: pseudonym}
+      - {id: code_unite, label: Code de l'unité dans l'établissement, kind: ward, required: true, category: activity, reaches: as-is}
+      - {id: date_debut, label: Entrée dans l'unité, kind: moment, required: true, category: activity, reaches: as-is}
+      - {id: date_fin, label: Sortie de l'unité, kind: moment, after: date_debut, required: false, category: activity, reaches: as-is}
+
+  - id: diagnostic
+    label: Diagnostic
+    about: Une ligne par diagnostic codé d'un séjour, en CIM-10 de l'ATIH, sans point.
+    collected: date_recueil
+    fields:
+      - {id: sejour_id, label: Séjour du diagnostic, kind: identifier, refers: sejour, required: true, category: identity, reaches: pseudonym}
+      - {id: code_cim10, label: Code CIM-10, kind: cim10, required: true, category: activity, reaches: as-is}
+      - {id: type_diagnostic, label: Type de diagnostic, kind: code, list: type-diagnostic, required: true, category: activity, reaches: as-is}
+      - {id: date_recueil, label: Date du recueil, kind: date, required: true, category: activity, reaches: as-is}
+
+  - id: acte
+    label: Acte
+    about: Une ligne par acte codé en CCAM réalisé pendant un séjour.
+    collected: date_acte
+    fields:
+      - {id: sejour_id, label: Séjour de l'acte, kind: identifier, refers: sejour, required: true, category: identity, reaches: pseudonym}
+      - {id: code_ccam, label: Code CCAM, kind: ccam, required: true, category: activity, reaches: as-is}
+      - {id: date_acte, label: Réalisation de l'acte, kind: moment, required: true, category: activity, reaches: as-is}
+
+  - id: biologie
+    label: Résultat de biologie
+    about: >-
+      Une ligne par résultat chiffré et validé d'une analyse de la liste. Un résultat rendu en texte
+      n'est pas déposé.
+    collected: date_prelevement
+    fields:
+      - {id: patient_id, label: Patient prélevé, kind: identifier, refers: patient, required: true, category: identity, reaches: pseudonym}
+      - {id: sejour_id, label: Séjour du prélèvement, kind: identifier, refers: sejour, required: false, category: identity, reaches: pseudonym}
+      - {id: code_loinc, label: Code LOINC de l'analyse, kind: analysis, required: true, category: laboratory, reaches: as-is}
+      - {id: comparateur, label: Comparateur, kind: code, list: comparateur, required: false, category: laboratory, reaches: as-is}
+      - {id: valeur, label: Valeur, kind: number, required: true, category: laboratory, reaches: as-is}
+      - {id: unite, label: Unité de l'analyse en UCUM, kind: unit, required: true, category: laboratory, reaches: as-is}
+      - {id: borne_inf, label: Borne inférieure de référence, kind: number, required: false, category: laboratory, reaches: as-is}
+      - {id: borne_sup, label: Borne supérieure de référence, kind: number, after: borne_inf, required: false, category: laboratory, reaches: as-is}
+      - {id: date_prelevement, label: Prélèvement, kind: moment, required: true, category: laboratory, reaches: as-is}
+
+  - id: mesure
+    label: Mesure clinique
+    about: Une ligne par mesure de la liste relevée dans le dossier de soins.
+    collected: date_mesure
+    fields:
+      - {id: patient_id, label: Patient mesuré, kind: identifier, refers: patient, required: true, category: identity, reaches: pseudonym}
+      - {id: sejour_id, label: Séjour de la mesure, kind: identifier, refers: sejour, required: false, category: identity, reaches: pseudonym}
+      - {id: code_loinc, label: Code LOINC de la mesure, kind: analysis, required: true, category: measurements, reaches: as-is}
+      - {id: valeur, label: Valeur, kind: number, required: true, category: measurements, reaches: as-is}
+      - {id: unite, label: Unité de la mesure en UCUM, kind: unit, required: true, category: measurements, reaches: as-is}
+      - {id: date_mesure, label: Mesure, kind: moment, required: true, category: measurements, reaches: as-is}
+
+  - id: prescription
+    label: Médicament prescrit
+    about: Une ligne par médicament prescrit.
+    collected: date_prescription
+    fields:
+      - {id: patient_id, label: Patient de la prescription, kind: identifier, refers: patient, required: true, category: identity, reaches: pseudonym}
+      - {id: sejour_id, label: Séjour de la prescription, kind: identifier, refers: sejour, required: false, category: identity, reaches: pseudonym}
+      - {id: code_atc, label: Code ATC, kind: atc, required: true, category: prescriptions, reaches: as-is}
+      - {id: code_ucd, label: Code UCD, kind: ucd, required: false, category: prescriptions, reaches: as-is}
+      - {id: voie, label: Voie d'administration prévue, kind: code, list: voie, required: false, category: prescriptions, reaches: as-is}
+      - {id: prescripteur_rpps, label: Numéro RPPS du prescripteur, kind: rpps, required: false, category: professional, reaches: pseudonym}
+      - {id: date_prescription, label: Date de la prescription, kind: date, required: true, category: prescriptions, reaches: as-is}
+      - {id: date_debut, label: Début du traitement, kind: date, planned: true, required: true, category: prescriptions, reaches: as-is}
+      - {id: date_fin, label: Fin du traitement, kind: date, after: date_debut, planned: true, required: false, category: prescriptions, reaches: as-is}
+
+  - id: administration
+    label: Médicament administré
+    about: Une ligne par administration réelle d'un médicament.
+    collected: date_debut
+    fields:
+      - {id: patient_id, label: Patient de l'administration, kind: identifier, refers: patient, required: true, category: identity, reaches: pseudonym}
+      - {id: sejour_id, label: Séjour de l'administration, kind: identifier, refers: sejour, required: false, category: identity, reaches: pseudonym}
+      - {id: code_atc, label: Code ATC, kind: atc, required: true, category: prescriptions, reaches: as-is}
+      - {id: code_ucd, label: Code UCD, kind: ucd, required: false, category: prescriptions, reaches: as-is}
+      - {id: voie, label: Voie d'administration, kind: code, list: voie, required: false, category: prescriptions, reaches: as-is}
+      - {id: quantite, label: Dose administrée, kind: number, required: false, category: prescriptions, reaches: as-is}
+      - {id: unite, label: Unité de la dose en UCUM, kind: code, list: unite-dose, with: quantite, required: false, category: prescriptions, reaches: as-is}
+      - {id: date_debut, label: Début de l'administration, kind: moment, required: true, category: prescriptions, reaches: as-is}
+      - {id: date_fin, label: Fin de l'administration, kind: moment, after: date_debut, required: false, category: prescriptions, reaches: as-is}
+
+# What `code_loinc` may be in each table, with the units a value comes in. The
+# list is closed for the same reason as the fields: LOINC also codes genetic
+# tests and results rendered as text.
+analyses:
+  - {table: biologie, code: 22664-7, label: Urée, group: Fonction rénale, units: [mmol/L]}
+  - {table: biologie, code: 14682-9, label: Créatinine, group: Fonction rénale, units: [umol/L]}
+  - {table: biologie, code: 35591-7, label: Clairance de la créatinine estimée (Cockcroft et Gault), group: Fonction rénale, units: ["mL/min"]}
+  - {table: biologie, code: 77147-7, label: Débit de filtration glomérulaire estimé (MDRD), group: Fonction rénale, units: ["mL/min/{1.73_m2}", "mL/min"]}
+  - {table: biologie, code: 62238-1, label: Débit de filtration glomérulaire estimé (CKD-EPI), group: Fonction rénale, units: ["mL/min/{1.73_m2}", "mL/min"]}
+  - {table: biologie, code: 6690-2, label: Leucocytes, group: Hémogramme, units: ["10*3/uL"]}
+  - {table: biologie, code: 718-7, label: Hémoglobine, group: Hémogramme, units: [g/dL]}
+  - {table: biologie, code: 4544-3, label: Hématocrite, group: Hémogramme, units: ["%"]}
+  - {table: biologie, code: 789-8, label: Érythrocytes, group: Hémogramme, units: ["10*6/uL"]}
+  - {table: biologie, code: 30428-7, label: Volume globulaire moyen, group: Hémogramme, units: [fL]}
+  - {table: biologie, code: 777-3, label: Plaquettes, group: Hémogramme, units: ["10*3/uL"]}
+  - {table: biologie, code: 26499-4, label: Polynucléaires neutrophiles, group: Hémogramme, units: ["10*3/uL"]}
+  - {table: biologie, code: 26474-7, label: Lymphocytes, group: Hémogramme, units: ["10*3/uL"]}
+  - {table: biologie, code: 26449-9, label: Polynucléaires éosinophiles, group: Hémogramme, units: ["10*3/uL"]}
+  - {table: biologie, code: 26484-6, label: Monocytes, group: Hémogramme, units: ["10*3/uL"]}
+  - {table: biologie, code: 5894-1, label: Taux de prothrombine, group: Hémostase, units: ["%"]}
+  - {table: biologie, code: 14979-9, label: Temps de céphaline avec activateur, group: Hémostase, units: [s]}
+  - {table: biologie, code: 30239-8, label: Aspartate aminotransférase (ASAT), group: Bilan hépatique, units: ["[IU]/L"]}
+  - {table: biologie, code: 1743-4, label: Alanine aminotransférase (ALAT), group: Bilan hépatique, units: ["[IU]/L"]}
+  - {table: biologie, code: 2324-2, label: Gamma-glutamyl-transférase (GGT), group: Bilan hépatique, units: [U/L]}
+  - {table: biologie, code: 6768-6, label: Phosphatases alcalines, group: Bilan hépatique, units: [U/L]}
+  - {table: biologie, code: 14631-6, label: Bilirubine totale, group: Bilan hépatique, units: [umol/L]}
+  - {table: biologie, code: 29760-6, label: Bilirubine conjuguée, group: Bilan hépatique, units: [umol/L]}
+  - {table: biologie, code: 14749-6, label: Glycémie à jeun, group: Bilan glycémique, units: [mmol/L]}
+  - {table: biologie, code: 4548-4, label: Hémoglobine glyquée (HbA1c), group: Bilan glycémique, units: ["%"]}
+  - {table: mesure, code: 29463-7, label: Poids, group: Corpulence, units: [kg]}
+  - {table: mesure, code: 8302-2, label: Taille, group: Corpulence, units: [cm]}
+  - {table: mesure, code: 8480-6, label: Pression artérielle systolique, group: Pression artérielle, units: ["mm[Hg]"]}
+  - {table: mesure, code: 8462-4, label: Pression artérielle diastolique, group: Pression artérielle, units: ["mm[Hg]"]}

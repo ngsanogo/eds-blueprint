@@ -10,11 +10,13 @@ allows_na: true
 type: technical
 component: intake
 phase: 2
-state: planned
+state: partial
+response: >-
+  Le format de dépôt ne comporte ni document non structuré ni champ de saisie libre ; le contrôle
+  rejette le dépôt qui contient un fichier ou un champ non déclaré, ou un texte dans un champ codé.
 planned: >-
-  La première version n'acceptera aucun document non structuré ni champ de saisie libre : le format
-  de dépôt n'en comportera pas et rejettera tout champ non déclaré. Tant que la preuve de ce refus
-  n'est pas écrite et réussie, le point reste à établir.
+  L'alimentation de l'entrepôt ne chargera que des dépôts acceptés par ce contrôle. Tant que la
+  preuve n'en est pas écrite et réussie, le point reste à établir.
 na_by_design: >-
   Cette version d'EDS Blueprint exclut de son périmètre les documents non structurés et le texte
   libre ; la preuve du point montre que le format de dépôt n'en accepte aucun.
@@ -24,4 +26,12 @@ proofs:
   claim: >-
     Le format de dépôt ne comporte aucun champ de texte libre ni de document, et un dépôt qui en contient
     est rejeté.
+  test: tests/intake/test_deposit.py::test_text_is_refused_in_every_field
+- id: document-rejected
+  scope: product
+  claim: Un dépôt qui contient un autre fichier que ses tables et son manifeste est rejeté.
+  test: tests/intake/test_deposit.py::test_a_document_is_refused
+- id: only-checked-deposits-loaded
+  scope: product
+  claim: L'entrepôt n'est alimenté que par des dépôts que ce contrôle a acceptés.
   test: null

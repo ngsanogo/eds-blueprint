@@ -9,16 +9,18 @@ allows_na: false
 type: mixed
 component: retention
 phase: 2
-state: planned
+state: partial
+response: >-
+  Chaque ligne d'un dépôt porte sa date de collecte : le contrôle des dépôts écarte une ligne qui
+  n'en a pas.
 planned: >-
-  Chaque enregistrement portera sa date de collecte ; la durée de conservation sera un paramètre
-  borné à vingt ans, appliqué par une purge planifiée.
+  La durée de conservation sera un paramètre borné à vingt ans, appliqué par une purge planifiée.
 establishment: Le responsable de traitement arrête les durées de conservation.
 proofs:
 - id: collection-date-mandatory
   scope: product
-  claim: Un enregistrement sans date de collecte est rejeté à l'alimentation.
-  test: null
+  claim: Un enregistrement sans date de collecte est rejeté par le contrôle des dépôts.
+  test: tests/intake/test_deposit.py::test_a_row_without_the_date_it_was_collected_on_is_refused
 - id: retention-bounded
   scope: product
   claim: >-

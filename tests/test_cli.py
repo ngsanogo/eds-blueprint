@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+import yaml
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -14,6 +16,8 @@ from eds import __version__
 from eds.cli import CANNOT_RUN, FOUND_PROBLEMS, OK, main
 from eds.compliance.evidence import Outcome, Target, write_run
 from eds.entitlements.profiles import platform_profiles, render_profiles
+from eds.intake.dictionary import platform_dictionary, render_dictionary
+from eds.intake.example import example_catalogue
 from tests.support import (
     SMALL_FORMAT,
     RegistryWriter,
@@ -156,7 +160,7 @@ def test_audit_writes_the_dossier(project: Path, capsys: pytest.CaptureFixture[s
     assert (out / "matrice.md").is_file()
     assert "Centre hospitalier d'exemple" in (out / "index.md").read_text(encoding="utf-8")
     said = capsys.readouterr().out
-    assert "10 files written" in said
+    assert "11 files written" in said
     assert "demonstration" not in said
     # What the release itself says is attached whatever the site gave.
     profiles = out / "pieces" / "profils-d-habilitation" / "profils-d-habilitation.md"
@@ -319,7 +323,7 @@ def test_audit_attaches_the_sites_network_exports(
     assert flows.startswith("# Matrice de flux déployée\n")
     rules = sorted(path.name for path in (out / "pieces" / "regles-de-filtrage").iterdir())
     assert rules == ["adm.nft", "eds.nft", "esp.nft", "nom.nft", "svc.nft"]
-    assert "15 files written" in capsys.readouterr().out
+    assert "16 files written" in capsys.readouterr().out
 
 
 def test_audit_refuses_an_inventory_it_cannot_read(
@@ -355,3 +359,58 @@ def test_pki_creates_a_root_and_signs_the_issuer(
     assert "never replaced in place" in capsys.readouterr().err
     assert main(["pki", "issuer", *root, "--request", str(tmp_path / "absent")]) == CANNOT_RUN
     assert "cannot read the request" in capsys.readouterr().err
+
+
+def test_intake_prints_the_dictionary(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["intake", "dictionary"]) == OK
+    assert capsys.readouterr().out == render_dictionary(platform_dictionary())
+
+
+def test_a_made_up_deposit_is_written_then_accepted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "example"
+    assert main(["intake", "example", "--out", str(out), "--patients", "3"]) == OK
+    [deposit] = [path for path in out.iterdir() if path.is_dir()]
+    sources = ["--sources", str(out / "sources.yaml")]
+    assert f"eds intake check {deposit} --sources {sources[1]}" in capsys.readouterr().out
+    assert main(["intake", "check", str(deposit), *sources]) == OK
+    assert capsys.readouterr().out.startswith("# Dépôt accepté\n")
+
+    (deposit / "acte.csv").write_text("", encoding="utf-8")
+    assert main(["intake", "check", str(deposit), *sources]) == FOUND_PROBLEMS
+    assert "# Dépôt refusé" in capsys.readouterr().out
+    assert main(["intake", "check", str(deposit), *sources, "--json"]) == FOUND_PROBLEMS
+    [refusal] = json.loads(capsys.readouterr().out)["refusals"]
+    assert refusal == {"rule": "altered-file", "table": "acte", "about": None}
+
+    # What is there is never written over, a site's own catalogue least of all.
+    site = tmp_path / "site"
+    site.mkdir()
+    (site / "sources.yaml").write_text("sources: the site's own", encoding="utf-8")
+    assert main(["intake", "example", "--out", str(site)]) == CANNOT_RUN
+    assert "cannot write to" in capsys.readouterr().err
+    assert [path.name for path in site.iterdir()] == ["sources.yaml"]
+    assert (site / "sources.yaml").read_text(encoding="utf-8") == "sources: the site's own"
+    assert main(["intake", "example", "--out", str(tmp_path), "--patients", "0"]) == CANNOT_RUN
+
+
+def test_the_catalogue_of_sources_is_printed_and_attached(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    sources = project / "sources.yaml"
+    sources.write_text(yaml.safe_dump(example_catalogue(platform_dictionary())), encoding="utf-8")
+    assert main(["intake", "sources", "--sources", str(sources)]) == OK
+    shown = capsys.readouterr().out
+    assert "`dossier-patient`" in shown
+    options = [*registry_options(project), "--evidence", evidence_file(project, Outcome.PASSED)]
+    out = project / "dossier"
+    assert main(["audit", *options, "--sources", str(sources), "--out", str(out)]) == OK
+    pieces = out / "pieces"
+    attached = pieces / "catalogue-des-sources" / "catalogue-des-sources.md"
+    assert attached.read_text(encoding="utf-8") == shown
+    assert (pieces / "dictionnaire-des-donnees" / "dictionnaire-des-donnees.md").is_file()
+
+    sources.write_text("sources: []", encoding="utf-8")
+    assert main(["intake", "sources", "--sources", str(sources)]) == CANNOT_RUN
+    assert "sources" in capsys.readouterr().err

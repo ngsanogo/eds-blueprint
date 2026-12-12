@@ -72,11 +72,16 @@ EXPORT_FOLDERS = {
     Export.SIGN_IN_TRIAL: "pieces/essai-d-authentification",
     Export.TRACE_REVIEW: "pieces/controle-des-traces",
     Export.ENTITLEMENT_PROFILES: "pieces/profils-d-habilitation",
+    Export.DATA_DICTIONARY: "pieces/dictionnaire-des-donnees",
+    Export.SOURCE_CATALOGUE: "pieces/catalogue-des-sources",
 }
 # How to obtain a piece that is not attached; `eds audit` always attaches the others.
 NOT_ATTACHED = {
     Origin.INVENTORY: (
         "non jointe : relancer `eds audit` avec l'inventaire du site (`--inventory`)"
+    ),
+    Origin.SOURCES: (
+        "non jointe : relancer `eds audit` avec le catalogue des sources du site (`--sources`)"
     ),
     Origin.PROOFS: "non jointe : elle vient des preuves de déploiement du site (`--evidence`)",
 }

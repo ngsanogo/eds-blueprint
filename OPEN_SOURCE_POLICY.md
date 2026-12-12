@@ -76,6 +76,23 @@ No container engine is in this list: the roles run no container on a host.
 
 `uv.lock` holds the complete list, with what those four require in turn.
 
+## What the repository quotes
+
+The data dictionary (`src/eds/intake/dictionary.yaml`) is drawn from
+publications that are not software.
+
+- **The common core of French hospital warehouses**, in two FHIR
+  implementation guides by Assistance publique – Hôpitaux de Paris that the
+  dictionary names: the names of tables and fields, the analyses and their
+  units, and the situations that inspired the made-up deposits. The licence
+  file of each guide names HL7's FHIR licence, Creative Commons CC0.
+- **LOINC**: the codes of those analyses, with labels of the project's own.
+  This material contains content from LOINC (https://loinc.org). LOINC is
+  copyright © Regenstrief Institute, Inc. and the Logical Observation
+  Identifiers Names and Codes (LOINC) Committee and is available at no cost
+  under the license at https://loinc.org/license. LOINC® is a registered
+  United States trademark of Regenstrief Institute, Inc.
+
 ## On the deploying machine and in development
 
 - **Ansible** (`ansible-core`, GPL-3.0-or-later) runs on the machine that
