@@ -114,6 +114,7 @@ main({command})
         ("intake", ["draw-keys"]),
         ("intake", ["take-deposits"]),
         ("intake", ["load-deposits"]),
+        ("intake", ["keep-to-retention"]),
     ],
 )
 def test_a_role_installs_what_the_command_it_runs_needs(role: str, command: list[str]) -> None:
@@ -217,6 +218,16 @@ def test_a_failure_of_the_platform_is_an_error_and_a_refusal_is_not(
     assert written.err == "two: not loaded\n"
 
 
+def test_the_night_runs_without_the_keys_of_identities(
+    settings: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (settings.parent / "keys.json").unlink()
+    said = [Said("kept from 2006-12-01: no row destroyed")]
+    monkeypatch.setattr("eds.intake.service.keep_to_retention", lambda *_: iter(said))
+    assert host.main(["keep-to-retention"]) == 0
+    assert capsys.readouterr() == ("kept from 2006-12-01: no row destroyed\n", "")
+
+
 def test_a_fault_of_the_program_never_quotes_what_it_was_reading(
     settings: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -240,6 +251,8 @@ def test_a_fault_of_the_program_never_quotes_what_it_was_reading(
         ("take-deposits", lambda held: held.pop("transit"), "should be: transit"),
         ("load-deposits", lambda held: held["databases"].pop("warehouse"), "databases.warehouse"),
         ("load-deposits", lambda held: held.update(catalogue="/nowhere"), "/nowhere: cannot be"),
+        ("keep-to-retention", lambda held: held.update(account="nobody-here"), "has no account"),
+        ("keep-to-retention", lambda held: held.update(catalogue="/nowhere"), "/nowhere: cannot"),
     ],
 )
 def test_settings_that_cannot_be_used_are_said_in_one_line(

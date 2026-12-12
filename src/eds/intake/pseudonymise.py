@@ -81,6 +81,8 @@ class PseudonymisedDeposit:
     source: str
     deposit: str
     extracted_at: datetime
+    # The last day the source's data may be kept, when it is a research's.
+    kept_until: date | None
     dictionary: Dictionary
     # What filing its people changed, in numbers.
     tally: Tally
@@ -288,6 +290,7 @@ def pseudonymise(
         source=source.id,
         deposit=report.deposit,
         extracted_at=report.extracted_at,
+        kept_until=source.kept_until,
         dictionary=checked.dictionary,
         tally=filed.tally,
         _checked=checked,

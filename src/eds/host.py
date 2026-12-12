@@ -9,6 +9,7 @@ The deployment hands each host that needs it the product's code in one file
     python3 -I eds.pyz draw-keys
     python3 -I eds.pyz take-deposits
     python3 -I eds.pyz load-deposits
+    python3 -I eds.pyz keep-to-retention
 
 A command says on its standard output what it did, one thing per line, and
 nothing when it did nothing. What keeps it from its work is said on its
@@ -213,6 +214,30 @@ def _take_deposits(settings: Path) -> int:
         raise CannotError(f"deposits cannot be taken: {_about(error)}") from error
 
 
+def _keep_to_retention(settings: Path, credentials: Path) -> int:
+    from eds.intake.dictionary import platform_dictionary
+    from eds.intake.service import connector, keep_to_retention
+    from eds.intake.settings import SettingsError, read_settings
+    from eds.intake.sources import CatalogueError, load_catalogue
+
+    try:
+        held = read_settings(settings)
+        dictionary = platform_dictionary()
+        return _report(
+            keep_to_retention(
+                held.places(),
+                dictionary,
+                load_catalogue(held.catalogue, dictionary),
+                connector(held.databases, credentials),
+                datetime.now(UTC).date(),
+            )
+        )
+    except (SettingsError, CatalogueError) as error:
+        raise CannotError(str(error)) from error
+    except OSError as error:
+        raise CannotError(f"nothing is destroyed tonight: {_about(error)}") from error
+
+
 def _load_deposits(settings: Path, credentials: Path) -> int:
     from eds.intake.dictionary import platform_dictionary
     from eds.intake.service import connector, load_taken
@@ -239,6 +264,10 @@ def _load_deposits(settings: Path, credentials: Path) -> int:
         raise CannotError(f"deposits cannot be loaded: {_about(error)}") from error
 
 
+def _credentials() -> Path:
+    return Path(os.environ.get(CREDENTIALS, "/nonexistent"))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="eds", description="What a host of the platform runs.")
     commands = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
@@ -261,6 +290,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "take-deposits", help="take what sources deposited out of their reach, and empty the rest"
     )
     commands.add_parser("load-deposits", help="check, pseudonymise and load what was taken")
+    commands.add_parser(
+        "keep-to-retention", help="destroy what both zones have kept as long as they may"
+    )
     arguments = parser.parse_args(argv)
     try:
         match arguments.command:
@@ -274,8 +306,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _draw_keys()
             case "take-deposits":
                 return _take_deposits(INTAKE)
+            case "keep-to-retention":
+                return _keep_to_retention(INTAKE, _credentials())
             case _:
-                return _load_deposits(INTAKE, Path(os.environ.get(CREDENTIALS, "/nonexistent")))
+                return _load_deposits(INTAKE, _credentials())
     except CannotError as error:
         sys.stderr.write(f"{error}\n")
         return CANNOT_RUN

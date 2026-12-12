@@ -126,6 +126,11 @@
     validate: /usr/sbin/sshd -t -f %s
   register: intake_door_written
 
+- name: Look at the catalogue the service had
+  ansible.builtin.stat:
+    path: "{{ intake_catalogue }}"
+  register: intake_catalogue_held
+
 - name: Hand the service the site's catalogue of sources
   ansible.builtin.copy:
     src: "{{ intake_sources }}"
@@ -161,6 +166,8 @@
     - eds-blueprint-intake-take.service
     - eds-blueprint-intake-take.timer
     - eds-blueprint-intake-load.service
+    - eds-blueprint-intake-retention.service
+    - eds-blueprint-intake-retention.timer
   register: intake_units
 
 - name: Open the door, now and after a boot
@@ -175,6 +182,21 @@
     name: eds-blueprint-intake-take.timer
     enabled: true
     state: "{{ 'restarted' if intake_units is changed else 'started' }}"
+
+- name: Destroy every night, from now on and after a boot, what was kept long enough
+  ansible.builtin.systemd_service:
+    name: eds-blueprint-intake-retention.timer
+    enabled: true
+    state: "{{ 'restarted' if intake_units is changed else 'started' }}"
+
+# So that the proofs need not wait for the night. Not when the site changes its
+# catalogue: if it mistook how long it keeps its data, it has until the night.
+- name: Do it once as soon as it is installed, or its first sources are declared
+  ansible.builtin.systemd_service:
+    name: eds-blueprint-intake-retention.service
+    state: started
+    no_block: true
+  when: intake_units is changed or not intake_catalogue_held.stat.exists
 
 - name: Read the key this host is known by
   ansible.builtin.slurp:

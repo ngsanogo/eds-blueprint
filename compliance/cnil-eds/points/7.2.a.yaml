@@ -8,21 +8,34 @@ allows_na: false
 type: technical
 component: retention
 phase: 2
-state: planned
-planned: >-
-  Une purge planifiée supprimera de l'entrepôt toute donnée collectée depuis plus de vingt ans et en
-  dressera le procès-verbal.
+state: delivered
+response: >-
+  Chaque nuit, une purge détruit dans l'entrepôt toute ligne collectée depuis plus longtemps que la
+  durée de conservation de l'établissement, vingt ans au plus, et tout ce qu'une recherche a donné
+  une fois passée sa propre durée. Elle en dresse le procès-verbal, que le service ne peut ni
+  modifier ni effacer.
 proofs:
 - id: purge-after-retention
   scope: product
   claim: >-
     La purge supprime de l'entrepôt toute donnée dont la collecte remonte à plus de vingt ans.
-  test: null
+  test: tests/intake/test_retention.py::test_what_was_collected_too_long_ago_is_destroyed
+- id: research-purged-at-its-term
+  scope: product
+  claim: >-
+    Les données d'une recherche sont détruites le lendemain du dernier jour que son protocole permet.
+  test: tests/intake/test_retention.py::test_the_data_of_a_research_goes_when_its_time_is_up
+- id: purge-recorded
+  scope: product
+  claim: >-
+    Chaque purge laisse un procès-verbal en nombres, que le compte du service ne peut pas modifier.
+  test: tests/intake/test_retention.py::test_each_run_is_written_down_for_good
 - id: purge-scheduled
   scope: deployment
   claim: >-
-    La purge est planifiée et sa dernière exécution date de moins de trente-cinq jours.
-  test: null
+    La purge est planifiée chaque nuit, sa dernière exécution date de moins de deux jours, et
+    l'entrepôt ne contient aucune ligne qu'elle devait détruire.
+  test: tests/deployment/test_intake.py::test_nothing_outlives_its_retention
 evidence:
 - kind: generated-report
   description: Procès-verbal de chaque purge (volumes par table, sans donnée individuelle)

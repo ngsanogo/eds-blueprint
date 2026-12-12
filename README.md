@@ -4,7 +4,7 @@ An open-source project that builds, piece by piece, a platform for a hospital he
 
 A blueprint is a plan precise enough to build from and to inspect against. This one is being built. What stands today is the base of the platform, and the way from a source's files to the warehouse.
 
-> **Status: early development.** Version 0.1.0 is a first development snapshot. There is no workspace and no export airlock yet, and nothing removes from the warehouse what is past its retention: see [what is delivered and what is planned](#what-is-delivered-and-what-is-planned). Nothing here has been reviewed by a data-protection officer, a lawyer or a security auditor. Do not load real patient data. The software can prove what is technical; only the hospital, as data controller, can declare its conformity to the CNIL.
+> **Status: early development.** Version 0.1.0 is a first development snapshot. There is no workspace and no export airlock yet: see [what is delivered and what is planned](#what-is-delivered-and-what-is-planned). Nothing here has been reviewed by a data-protection officer, a lawyer or a security auditor. Do not load real patient data. The software can prove what is technical; only the hospital, as data controller, can declare its conformity to the CNIL.
 
 > **Independence.** EDS Blueprint is an independent project. It is neither issued, reviewed nor endorsed by the CNIL, by ANSSI or by any other public body. The référentiel and its check-list are the CNIL's: their official wording prevails over the registry's restatements of it ([`compliance/README.md`](compliance/README.md)). The names of third-party software belong to their owners.
 
@@ -29,22 +29,23 @@ Delivered, in this repository today:
 - **The deposit format** of the warehouse: a closed data dictionary drawn from the [common core of French hospital warehouses](docs/adr/0020-deposit-format.md), and `eds intake check`, which refuses whatever it does not declare. The same check runs on a site, on every deposit.
 - **Pseudonymisation**: an accepted deposit parted in two, identities sealed in a [table of correspondence](docs/adr/0021-pseudonyms.md) and rows that bear pseudonyms drawn at random.
 - **Oppositions**: a patient who opposes, by any means and before any source speaks of them, is [kept out of the warehouse](docs/adr/0026-oppositions.md) at every load, and taken out of it if they were there.
+- **Retention**: every night, what was collected longer ago than the site keeps it, twenty years at most, is [destroyed in both zones](docs/adr/0027-retention.md), with the identity of whoever has nothing left.
 - **The warehouse's tables and their loading**: [OMOP CDM 5.4](docs/adr/0022-warehouse.md), where every field that could name someone is held empty by the database, worked out from the deposits it keeps beside. The product brings no OMOP vocabulary: a site obtains its own, and deploying applies it, with what the site maps itself.
 - **The lab**: the smallest installation on one machine, in containers, to deploy on and prove against.
 
-Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), retention, the researchers' workspaces, the export airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
+Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), the researchers' workspaces, the export airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
 
 What the registry says of the 116 points today:
 
 <!-- registry-coverage:start -->
 | Type of point | Points | Delivered | Partly delivered | Planned | Site alone |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Technical | 42 | 22 | 10 | 10 | 0 |
-| Mixed | 33 | 8 | 5 | 20 | 0 |
+| Technical | 42 | 26 | 8 | 8 | 0 |
+| Mixed | 33 | 10 | 4 | 19 | 0 |
 | Organisational | 41 | 0 | 0 | 0 | 41 |
-| **Total** | **116** | **30** | **15** | **30** | **41** |
+| **Total** | **116** | **36** | **12** | **27** | **41** |
 
-The registry names 200 proofs: 136 name a test, 64 wait for theirs.
+The registry names 206 proofs: 149 name a test, 57 wait for theirs.
 <!-- registry-coverage:end -->
 
 - **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.
@@ -107,7 +108,7 @@ cd deploy && uv run ansible-playbook --inventory inventories/<site> rehearse.yml
 
 The nominative zone and the warehouse each keep a PostgreSQL database on the first host of their zone ([ADR 23](docs/adr/0023-zone-databases.md)), which the certificate of the intake zone's host opens and no password does. A site whose server has the memory for it says so to PostgreSQL in its inventory, for that host: `database_settings: {shared_buffers: 16GB, work_mem: 128MB}`.
 
-Each source of the warehouse deposits its files over SFTP, in a folder of its own on the intake zone's host, and reads there what became of them ([ADR 24](docs/adr/0024-intake-service.md)). A site declares its sources in a catalogue its committee validates (`eds intake sources` checks it, `intake_sources` names it), hands over each one's public key as `<source>.pub` (`intake_keys_dir`), and gives their addresses (`source-systems` in `eds_blueprint_externals`). `eds intake dictionary` prints what a source's team needs to write a deposit and send it. Until a source is declared, the door lets nobody in.
+Each source of the warehouse deposits its files over SFTP, in a folder of its own on the intake zone's host, and reads there what became of them ([ADR 24](docs/adr/0024-intake-service.md)). A site declares its sources in a catalogue its committee validates (`eds intake sources` checks it, `intake_sources` names it), hands over each one's public key as `<source>.pub` (`intake_keys_dir`), and gives their addresses (`source-systems` in `eds_blueprint_externals`). `eds intake dictionary` prints what a source's team needs to write a deposit and send it. Until a source is declared, the door lets nobody in. The catalogue also says how long the site keeps what it is given (`retention_years`, 20 when it says nothing, and at most): every night, what is older is destroyed ([ADR 27](docs/adr/0027-retention.md)), and so is what the site withdraws because no study needs it any more (`withdrawn`: the source, its tables, the decision and its day); `journalctl -u eds-blueprint-intake-retention` says how much.
 
 A code of the warehouse means something once the site gives it a vocabulary ([ADR 25](docs/adr/0025-vocabulary.md)). The site downloads one from OHDSI's [Athena](https://athena.ohdsi.org), with at least CIM10, ICD10, CCAM, LOINC, ATC, UCUM and the standard vocabularies they map to, and names the archive in its inventory (`vocabulary_archive`). The codes no concept answers are listed every week on the warehouse's host, in `/var/lib/eds-blueprint-vocabulary/unmapped.csv` (at once with `systemctl start eds-blueprint-unmapped`): filled in, that list is the site's own map (`vocabulary_map`). Both are applied at the next deployment, whole or not at all.
 

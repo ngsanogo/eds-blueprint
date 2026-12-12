@@ -13,10 +13,12 @@ that does not bear the name of a deposit: that name could be a patient's.
 
 from __future__ import annotations
 
+import fcntl
 import os
 import re
 import shutil
 import stat
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -43,6 +45,8 @@ MOST_FILES = 50
 # What a copy leaves free on the disk.
 LEFT_FREE = 1024**3
 PIECE = 1024**2
+# How often a run that waits for another asks whether it has ended.
+ASKED_EVERY_SECONDS = 1.0
 
 
 class Said(NamedTuple):
@@ -74,6 +78,33 @@ class Places:
 
     def reports(self, source: str) -> Path:
         return self.deposits / f"{ACCOUNT}{source}" / REPORTS
+
+
+class BusyError(Exception):
+    """Another run of the service is at work on what was deposited."""
+
+
+@contextmanager
+def alone(places: Places, wait: timedelta = timedelta(0)) -> Iterator[None]:
+    """Keeps every other run out of the two databases; waits that long at most for its turn.
+
+    A deposit is filed in one zone, then loaded in the other: whoever was
+    forgotten between the two would be loaded under a pseudonym nobody has.
+    """
+    held = os.open(places.transit, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        until = time.monotonic() + wait.total_seconds()
+        while True:
+            try:
+                fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= until:
+                    raise BusyError("another run is at work on what was deposited") from None
+                time.sleep(ASKED_EVERY_SECONDS)
+        yield
+    finally:
+        os.close(held)
 
 
 class _Found(NamedTuple):

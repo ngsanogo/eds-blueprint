@@ -8,22 +8,19 @@ allows_na: false
 type: technical
 component: retention
 phase: 2
-state: partial
+state: delivered
 response: >-
-  La rétention des sauvegardes est bornée : le stockage ne garde de chaque serveur que les dépôts du
-  mois et du mois précédent, soit 63 jours au plus, et un dépôt plus ancien y est supprimé à la
-  sauvegarde suivante.
-planned: >-
-  Passé la durée de conservation, les données seront détruites dans l'entrepôt et dans la zone
-  nominative ; la rétention bornée des sauvegardes fera qu'elles n'y survivront pas au-delà de 63
-  jours.
+  Passé la durée de conservation, les données sont détruites, et non anonymisées, dans l'entrepôt et
+  dans la zone nominative. La rétention des sauvegardes est bornée : le stockage ne garde de chaque
+  serveur que les dépôts du mois et du mois précédent, soit 63 jours au plus, et un dépôt plus ancien
+  y est supprimé à la sauvegarde suivante ; une donnée purgée n'y survit pas au-delà.
 proofs:
 - id: nothing-past-retention
   scope: product
   claim: >-
     Après la purge, aucune ligne dépassant la durée de conservation ne subsiste dans l'entrepôt ni
     dans la zone nominative.
-  test: null
+  test: tests/intake/test_retention.py::test_nothing_past_its_retention_is_left_in_either_zone
 - id: backup-retention-bound
   scope: product
   claim: >-

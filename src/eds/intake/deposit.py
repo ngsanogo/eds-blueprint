@@ -34,7 +34,7 @@ from pydantic import AwareDatetime, Field, StringConstraints, ValidationError
 
 from eds.compliance.model import Model, Slug
 from eds.intake.dictionary import OPPOSITION, DataField, Dictionary, Table
-from eds.intake.sources import Catalogue, Source
+from eds.intake.sources import LONGEST_RETENTION_YEARS, Catalogue, Source, in_years
 from eds.intake.values import Kind, Value, ValueRefusedError, read_value
 
 MANIFEST = "manifest.json"
@@ -42,8 +42,6 @@ FORMAT = "eds-blueprint-deposit"
 VERSION = 1
 # A manifest names a few tables: anything longer is not one.
 LONGEST_MANIFEST = 64 * 1024
-# The référentiel's limit (7.2): counted from the day the data was collected.
-LONGEST_RETENTION_YEARS = 20
 # No one alive today was born, and nothing was recorded, before that.
 OLDEST = date(1880, 1, 1)
 # The clocks of the source and of the platform may differ by so much.
@@ -196,6 +194,8 @@ class Report(Model):
     deposit: str | None = None
     extracted_at: datetime | None = None
     checked_at: datetime
+    # What was collected longer ago than that did not go in.
+    retention_years: int = LONGEST_RETENTION_YEARS
     # Once the warehouse holds it.
     loaded_at: datetime | None = None
     refusals: tuple[Refusal, ...] = ()
@@ -211,13 +211,6 @@ class Report(Model):
 
 class RefusedDepositError(Exception):
     """The deposit was refused: nothing may be read of it."""
-
-
-def years_before(day: date, years: int) -> date:
-    try:
-        return day.replace(year=day.year - years)
-    except ValueError:  # 29 February
-        return day.replace(year=day.year - years, day=28)
 
 
 def _descriptor(path: Path) -> int:
@@ -478,12 +471,12 @@ def _refusals_of_manifest(
 
 class _Check:
     def __init__(
-        self, folder: Path, dictionary: Dictionary, manifest: Manifest, checked_at: datetime
+        self, folder: Path, dictionary: Dictionary, manifest: Manifest, oldest: date
     ) -> None:
         self.folder = folder
         self.dictionary = dictionary
         self.manifest = manifest
-        self.oldest = years_before(checked_at.date(), LONGEST_RETENTION_YEARS)
+        self.oldest = oldest
         self.seen = _Seen()
         self.faults: dict[tuple[str, str | None, Rule], list[int]] = defaultdict(list)
         self.counts: dict[tuple[str, str | None, Rule], int] = defaultdict(int)
@@ -585,14 +578,18 @@ def check_deposit(
     if sent is not None and manifest.deposit != sent.deposit:
         return refused(Refusal(rule=Rule.OTHER_NAME), **before)
     source = catalogue.source(manifest.source)
-    known = {"deposit": manifest.deposit, "extracted_at": manifest.extracted_at}
+    known = {
+        "deposit": manifest.deposit,
+        "extracted_at": manifest.extracted_at,
+        "retention_years": catalogue.retention_years,
+    }
     if source is not None:
         known["source"] = source.id
     refusals = _refusals_of_manifest(folder, manifest, source, checked_at)
     if refusals or source is None:
         return refused(*refusals, **known)
 
-    check = _Check(folder, dictionary, manifest, checked_at)
+    check = _Check(folder, dictionary, manifest, catalogue.oldest(checked_at.date()))
     refusals = check.refusals
     counts = []
     # In the dictionary's order: a table refers to those before it.
@@ -671,9 +668,9 @@ def render_report(report: Report) -> str:
         ]
         lines += [
             "",
-            f"Une ligne collectée depuis plus de {LONGEST_RETENTION_YEARS} ans, ou rattachée à un "
-            "séjour ou un patient qui l'est, n'entre pas dans l'entrepôt ; ce n'est pas une faute "
-            "de la source.",
+            f"Une ligne collectée depuis plus de {in_years(report.retention_years)}, ou rattachée "
+            "à un séjour ou un patient qui l'est, n'entre pas dans l'entrepôt ; ce n'est pas une "
+            "faute de la source.",
         ]
     if report.faults:
         lines += [

@@ -1,0 +1,9 @@
+[Unit]
+Description=Destroy every night what has been kept long enough
+
+[Timer]
+OnCalendar={{ intake_retention_calendar }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

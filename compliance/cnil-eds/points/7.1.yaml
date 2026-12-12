@@ -9,12 +9,11 @@ allows_na: false
 type: mixed
 component: retention
 phase: 2
-state: partial
+state: delivered
 response: >-
-  Chaque ligne d'un dépôt porte sa date de collecte : le contrôle des dépôts écarte une ligne qui
-  n'en a pas.
-planned: >-
-  La durée de conservation sera un paramètre borné à vingt ans, appliqué par une purge planifiée.
+  L'établissement écrit sa durée de conservation dans le catalogue des sources ; le logiciel refuse
+  plus de vingt ans. Chaque ligne d'un dépôt porte sa date de collecte, et une ligne qui n'en a pas
+  est écartée. Une purge, chaque nuit, détruit ce qui dépasse cette durée.
 establishment: Le responsable de traitement arrête les durées de conservation.
 proofs:
 - id: collection-date-mandatory
@@ -25,7 +24,12 @@ proofs:
   scope: product
   claim: >-
     Une durée de conservation supérieure à vingt ans est refusée par la configuration.
-  test: null
+  test: tests/intake/test_sources.py::test_a_retention_longer_than_twenty_years_is_refused
+- id: retention-of-the-site-applied
+  scope: product
+  claim: >-
+    Le contrôle des dépôts et la purge appliquent la durée, plus courte, que l'établissement a écrite.
+  test: tests/intake/test_retention.py::test_a_site_may_keep_its_data_for_less_than_twenty_years
 evidence:
 - kind: site-attestation
   description: Durées de conservation arrêtées par le responsable de traitement

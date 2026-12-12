@@ -8,6 +8,7 @@ comes in that the committee was not shown.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import date
 from enum import StrEnum
 from pathlib import Path
@@ -17,8 +18,10 @@ import yaml
 from pydantic import Field, ValidationError, model_validator
 
 from eds.compliance.model import Model, Slug, Text
-from eds.intake.dictionary import Dictionary
+from eds.intake.dictionary import PATIENT, Dictionary
 
+# The référentiel's limit (7.2): counted from the day the data was collected.
+LONGEST_RETENTION_YEARS = 20
 # How many rows a source may be let get wrong, at most: past that, its
 # extraction is at fault and not a few entries.
 MOST_TOLERATED_PERCENT = 5
@@ -74,8 +77,23 @@ class Source(Model):
         return self.kept_until is not None and today > self.kept_until
 
 
+class Withdrawal(Model):
+    """Data the site has decided it needs no longer: destroyed, and not deposited again."""
+
+    # As it was declared; it may not be any more.
+    source: Slug
+    # Everything it gave, when none is named.
+    tables: tuple[Slug, ...] | None = Field(default=None, min_length=1)
+    # Who decided, where it is written down, and when.
+    decision: Text
+    decided_on: date
+
+
 class Catalogue(Model):
+    # How many years after its collection a site keeps what is deposited.
+    retention_years: int = Field(default=LONGEST_RETENTION_YEARS, ge=1, le=LONGEST_RETENTION_YEARS)
     sources: tuple[Source, ...] = Field(min_length=1)
+    withdrawn: tuple[Withdrawal, ...] = ()
 
     @model_validator(mode="after")
     def _names_each_source_once(self) -> Self:
@@ -84,8 +102,19 @@ class Catalogue(Model):
             raise ValueError("source ids must be unique")
         return self
 
+    def oldest(self, today: date) -> date:
+        """The first day of collection that is still kept."""
+        return years_before(today, self.retention_years)
+
     def source(self, source_id: str) -> Source | None:
         return next((source for source in self.sources if source.id == source_id), None)
+
+
+def years_before(day: date, years: int) -> date:
+    try:
+        return day.replace(year=day.year - years)
+    except ValueError:  # 29 February
+        return day.replace(year=day.year - years, day=28)
 
 
 class CatalogueError(Exception):
@@ -125,9 +154,42 @@ def load_catalogue(path: Path, dictionary: Dictionary) -> Catalogue:
                 "which it refers to"
                 for other in sorted(needed - set(source.tables))
             ]
+    problems += [f"{path}: {problem}" for problem in _withdrawn_amiss(catalogue, dictionary)]
     if problems:
         raise CatalogueError(problems)
     return catalogue
+
+
+def _withdrawn_amiss(catalogue: Catalogue, dictionary: Dictionary) -> Iterator[str]:
+    """Why what is withdrawn cannot be: it is destroyed for good, so nothing is guessed."""
+    said: set[tuple[str, str]] = set()
+    for one in catalogue.withdrawn:
+        source = catalogue.source(one.source)
+        whole = one.tables is None
+        tables = {table.id for table in dictionary.reaching} if whole else set(one.tables or ())
+        if source is not None and whole:
+            yield f"`{one.source}` is withdrawn, and still declared"
+        for table in sorted(one.tables or tables):
+            if table not in {held.id for held in dictionary.reaching}:
+                yield f"`{one.source}`: the warehouse has no table `{table}` to withdraw"
+            elif source is not None and not whole and table in source.tables:
+                yield f"`{one.source}`: `{table}` is withdrawn, and still deposited"
+            if (one.source, table) in said:
+                yield f"`{one.source}`: `{table}` is withdrawn twice"
+            said.add((one.source, table))
+        if not whole and PATIENT in tables:
+            yield f"`{one.source}`: without `{PATIENT}` nothing is left of it: withdraw it whole"
+        for held in dictionary.reaching:
+            needed = {field.refers for field in held.fields if field.refers}
+            if not whole and PATIENT not in tables and held.id not in tables and needed & tables:
+                yield (
+                    f"`{one.source}`: `{held.id}` says nothing without "
+                    f"{', '.join(f'`{table}`' for table in sorted(needed & tables))}"
+                )
+
+
+def in_years(years: int) -> str:
+    return f"{years} an{'s' if years > 1 else ''}"
 
 
 def _cell(text: str) -> str:
@@ -145,6 +207,9 @@ def render_catalogue(catalogue: Catalogue) -> str:
         "",
         "Un même numéro désigne le même patient, ou le même séjour, dans toutes les sources d'une "
         "même numérotation, et dans elles seules.",
+        "",
+        f"Une donnée est détruite {in_years(catalogue.retention_years)} après sa collecte, celle "
+        "d'une recherche dès la fin de sa propre conservation si elle vient avant.",
         "",
         "| Source | Nature | Justification | Numérotation | Tables déposées | Conservation "
         "| Lignes fautives tolérées |",
@@ -164,5 +229,21 @@ def render_catalogue(catalogue: Catalogue) -> str:
             f"| {_cell(source.label)} (`{source.id}`) | {nature} | {_cell(source.justification)} "
             f"| `{source.numbering}` | {tables} | {kept} | {source.tolerated_percent:g} % |"
         )
+    if catalogue.withdrawn:
+        lines += [
+            "",
+            "## Données retirées",
+            "",
+            "L'établissement a jugé qu'elles n'étaient plus nécessaires : elles sont détruites la "
+            "nuit qui suit, et ne sont plus déposées.",
+            "",
+            "| Source | Tables | Décision | Date |",
+            "| --- | --- | --- | --- |",
+        ]
+        for one in catalogue.withdrawn:
+            tables = "toutes" if one.tables is None else ", ".join(f"`{t}`" for t in one.tables)
+            lines.append(
+                f"| `{one.source}` | {tables} | {_cell(one.decision)} | {one.decided_on:%d/%m/%Y} |"
+            )
     lines.append("")
     return "\n".join(lines)

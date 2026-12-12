@@ -18,9 +18,9 @@ from eds.intake.deposit import (
     Rule,
     read_manifest,
     render_report,
-    years_before,
 )
 from eds.intake.dictionary import OPPOSITION, platform_dictionary
+from eds.intake.sources import years_before
 from tests.intake.deposits import CHECKED, EXTRACTED, Deposit
 
 SENTENCE = "Patiente vue ce jour, se dit fatiguée."

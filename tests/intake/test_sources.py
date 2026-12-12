@@ -55,6 +55,75 @@ def test_care_records_and_past_research_are_declared(tmp_path: Path) -> None:
     assert "| jusqu'au 30/06/2030 | 0.5 % |" in shown
 
 
+def kept(tmp_path: Path, years: object) -> Path:
+    path = tmp_path / "kept.yaml"
+    path.write_text(yaml.safe_dump({"retention_years": years, "sources": [CARE]}), encoding="utf-8")
+    return path
+
+
+def withdrawing(tmp_path: Path, *sources: dict[str, Any], **said: object) -> Path:
+    path = tmp_path / "withdrawn.yaml"
+    one = {"decision": "Comité | point 4", "decided_on": "2026-12-01"} | said
+    path.write_text(
+        yaml.safe_dump({"sources": [CARE, *sources], "withdrawn": [one]}), encoding="utf-8"
+    )
+    return path
+
+
+def test_the_catalogue_says_what_was_withdrawn_and_on_whose_decision(tmp_path: Path) -> None:
+    dictionary = platform_dictionary()
+    whole = load_catalogue(withdrawing(tmp_path, source="ancien-labo"), dictionary)
+    assert "| `ancien-labo` | toutes | Comité \\| point 4 | 01/12/2026 |" in render_catalogue(whole)
+    tables = ["mesure", "biologie"]
+    some = load_catalogue(
+        withdrawing(tmp_path, source="dossier-patient", tables=tables), dictionary
+    )
+    assert "| `dossier-patient` | `mesure`, `biologie` | " in render_catalogue(some)
+    assert "Données retirées" not in render_catalogue(
+        load_catalogue(written(tmp_path, CARE), dictionary)
+    )
+
+
+@pytest.mark.parametrize(
+    ("said", "reason"),
+    [
+        ({"source": "dossier-patient"}, "is withdrawn, and still declared"),
+        ({"source": "dossier-patient", "tables": ["diagnostic"]}, "withdrawn, and still deposited"),
+        ({"source": "autre", "tables": ["genome"]}, "has no table `genome`"),
+        ({"source": "autre", "tables": ["opposition"]}, "has no table `opposition`"),
+        ({"source": "autre", "tables": ["patient"]}, "withdraw it whole"),
+        ({"source": "autre", "tables": ["sejour"]}, "`acte` says nothing without `sejour`"),
+        ({"source": "autre", "tables": ["mesure", "mesure"]}, "withdrawn twice"),
+        ({"source": "autre", "tables": []}, "tables"),
+        ({"source": "autre", "decision": ""}, "decision"),
+        ({"source": "autre", "decided_on": None}, "decided_on"),
+    ],
+)
+def test_what_cannot_be_withdrawn_is_said_before_anything_is_destroyed(
+    tmp_path: Path, said: dict[str, object], reason: str
+) -> None:
+    with pytest.raises(CatalogueError, match=reason):
+        load_catalogue(withdrawing(tmp_path, **said), platform_dictionary())
+
+
+@pytest.mark.parametrize("years", [21, 0, -1, 2.5, None, "vingt"])
+def test_a_retention_longer_than_twenty_years_is_refused(tmp_path: Path, years: object) -> None:
+    with pytest.raises(CatalogueError, match="retention_years"):
+        load_catalogue(kept(tmp_path, years), platform_dictionary())
+
+
+def test_a_site_says_how_long_it_keeps_its_data(tmp_path: Path) -> None:
+    """Twenty years when it says nothing; the committee reads it in the catalogue."""
+    dictionary = platform_dictionary()
+    unsaid = load_catalogue(written(tmp_path, CARE), dictionary)
+    assert unsaid.oldest(date(2027, 3, 1)) == date(2007, 3, 1)
+    assert "détruite 20 ans après sa collecte" in render_catalogue(unsaid)
+    ten = load_catalogue(kept(tmp_path, 10), dictionary)
+    assert ten.oldest(date(2028, 2, 29)) == date(2018, 2, 28)
+    assert "détruite 10 ans après" in render_catalogue(ten)
+    assert "détruite 1 an après" in render_catalogue(load_catalogue(kept(tmp_path, 1), dictionary))
+
+
 @pytest.mark.parametrize(
     ("source", "reason"),
     [

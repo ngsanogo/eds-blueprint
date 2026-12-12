@@ -243,14 +243,46 @@ STILL_HELD = (
     "select (select count(*) from core.person join gone using (pseudonym)) "
     "+ (select count(*) from core.stay join gone using (pseudonym))"
 )
+# The pseudonyms that have left the warehouse, and those the nominative zone still holds.
+GONE = "select encode(pseudonym, 'hex') from core.gone"
+STILL_KNOWN = (
+    "with gone as (select decode(given, 'hex') as pseudonym from unnest(%s::text[]) as given) "
+    "select (select count(*) from correspondence.person join gone using (pseudonym)) "
+    "+ (select count(*) from correspondence.stay join gone using (pseudonym)) "
+    "+ (select count(*) from correspondence.professional join gone using (pseudonym))"
+)
+# The last night's run, and the rows it should have destroyed.
+LAST_PURGE = (
+    "select extract(epoch from now() - purged_at)::float8, kept_from::text from core.purge "
+    "order by purge_id desc limit 1"
+)
+PAST_RETENTION = """
+select
+    (select count(*) from core.patient where date_recueil < held.day)
+    + (select count(*) from core.sejour where date_debut < held.day)
+    + (select count(*) from core.passage where date_debut < held.day)
+    + (select count(*) from core.diagnostic where date_recueil < held.day)
+    + (select count(*) from core.acte where date_acte < held.day)
+    + (select count(*) from core.biologie where date_prelevement < held.day)
+    + (select count(*) from core.mesure where date_mesure < held.day)
+    + (select count(*) from core.prescription where date_prescription < held.day)
+    + (select count(*) from core.administration where date_debut < held.day)
+    + (select count(*) from core.patient join core.deposit using (deposit_id)
+        where deposit.kept_until < current_date - 2)
+from (select %s::date as day) as held
+"""
 # How many times that is asked before it is told, and how far apart.
 ASKED_AGAIN, APART_SECONDS = 3, 10.0
+# How a machine mounts the files of another.
+SHARED = ("9p", "ceph", "cifs", "fuse.glusterfs", "fuse.sshfs", "lustre", "nfs", "nfs4", "smb3")
 # The service of the intake zone, and what is asked of systemd about it.
 INTAKE_UNITS = (
     "eds-blueprint-deposits.service",
     "eds-blueprint-intake-take.service",
     "eds-blueprint-intake-take.timer",
     "eds-blueprint-intake-load.service",
+    "eds-blueprint-intake-retention.service",
+    "eds-blueprint-intake-retention.timer",
 )
 UNIT_STATE = [
     "systemctl",
@@ -1589,7 +1621,18 @@ def kept_database() -> dict[str, Any]:
             for (name,) in database_answers(HELD_DATABASES) or []
         },
         "ways_in": ways_in(),
+        "shared": shared_folders(),
     }
+
+
+def shared_folders() -> list[str]:
+    """Where this host mounts what another machine holds."""
+    mounts = [line.split(" ") for line in Path("/proc/self/mounts").read_text().splitlines()]
+    return sorted(
+        f"{where} ({kind})"
+        for held, where, kind, *_ in mounts
+        if kind in SHARED or held.startswith("//") or ":/" in held
+    )
 
 
 def databases_state(
@@ -1666,8 +1709,8 @@ def unit_properties(name: str) -> dict[str, str]:
     return dict(line.split("=", 1) for line in said if "=" in line)
 
 
-def still_held(intake: dict[str, Any]) -> dict[str, int]:
-    """How many pseudonyms stand for nobody any more, and how many the warehouse still holds.
+def zones_agree(intake: dict[str, Any]) -> dict[str, Any]:
+    """Whom each zone has forgotten and the other still holds, and what was kept too long.
 
     Asked as the service asks: no other host comes to both databases. What a
     deposit has just had forgotten may be on its way out: asked again a few
@@ -1699,7 +1742,22 @@ def still_held(intake: dict[str, Any]) -> dict[str, int]:
         if not held:
             break
         time.sleep(APART_SECONDS)
-    return {"forgotten": len(forgotten), "held": held}
+    gone = [row[0] for row in ask("warehouse", "eds_loading", GONE)]
+    ((known,),) = ask("nominative", "eds_pseudonymisation", STILL_KNOWN, gone)
+    last = ask("warehouse", "eds_loading", LAST_PURGE)
+    purged_ago, kept_from = last[0] if last else (None, None)
+    ((overdue,),) = (
+        ask("warehouse", "eds_loading", PAST_RETENTION, kept_from) if last else ((None,),)
+    )
+    return {
+        "forgotten": len(forgotten),
+        "held": held,
+        "gone": len(gone),
+        "known": known,
+        "purged_seconds_ago": purged_ago,
+        "kept_from": kept_from,
+        "overdue": overdue,
+    }
 
 
 def intake_state(intake: dict[str, Any]) -> dict[str, Any]:
@@ -1731,7 +1789,7 @@ def intake_state(intake: dict[str, Any]) -> dict[str, Any]:
         "units": units,
         "keys": kept_in_memory(Path(intake["keys"])),
         "certificate": closed_to_others(Path(intake["certificate"], "host.key")),
-        "forgotten": still_held(intake),
+        "zones": zones_agree(intake),
     }
 
 

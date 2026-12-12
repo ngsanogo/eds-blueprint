@@ -65,16 +65,41 @@ def test_whoever_opposes_is_not_in_the_warehouse(site: Site) -> None:
     just deposited then opposes: nothing of theirs is loaded with the deposit
     that says so, and what the one before had brought is taken out.
     """
-    seen = _intake(site)["forgotten"]
+    seen = _intake(site)["zones"]
     problems = []
     if seen["held"]:
         problems.append(f"the warehouse holds {seen['held']} pseudonyms that stand for nobody")
+    if seen["known"]:
+        problems.append(f"the nominative zone holds {seen['known']} who have left the warehouse")
     if site.deposit is not None:
         report = site.deposit.reports[site.deposit.opposing]
         if report is None or report["loaded_at"] is None or report["opposed"] != 1:
             problems.append(f"`{site.deposit.opposing}` was not loaded without them: {report}")
         if not seen["forgotten"]:
             problems.append("nobody was forgotten: nothing shows that the warehouse forgets")
+    _none(problems)
+
+
+def test_nothing_outlives_its_retention(site: Site) -> None:
+    """What was kept long enough is destroyed every night, and was last night."""
+    intake = _intake(site)
+    seen, units = intake["zones"], intake["units"]
+    timer = units["eds-blueprint-intake-retention.timer"]
+    problems = []
+    if (timer.get("ActiveState"), timer.get("UnitFileState")) != ("active", "enabled"):
+        problems.append(f"it is not planned: {timer}")
+    if units["eds-blueprint-intake-retention.service"].get("Result") != "success":
+        problems.append("its last run failed")
+    if seen["purged_seconds_ago"] is None:
+        if intake["declared"]:
+            problems.append("it never ran")
+    elif seen["purged_seconds_ago"] > 2 * 24 * 3600:
+        problems.append(f"it last ran {seen['purged_seconds_ago'] / 3600:.0f} hours ago")
+    elif seen["overdue"]:
+        problems.append(
+            f"the warehouse holds {seen['overdue']} rows it should have destroyed "
+            f"(kept from {seen['kept_from']})"
+        )
     _none(problems)
 
 
@@ -191,6 +216,44 @@ def test_the_intake_service_alone_writes_in_the_warehouse(site: Site) -> None:
     service = intake["units"]["eds-blueprint-intake-load.service"]
     if service["User"] != SERVICE or service["CapabilityBoundingSet"]:
         problems.append(f"the service that loads runs with more rights than it needs: {service}")
+    _none(problems)
+
+
+def test_the_warehouses_host_has_no_way_to_a_deposit(site: Site) -> None:
+    """Who a deposit names is gone before anything of it reaches that host.
+
+    It knocked at the deposits' door like every machine of the site: the
+    sources' machine is answered there, and it is not. It mounts no folder of
+    another machine, and deposits pass on a host of their own.
+    """
+    (port,) = {flow.port for flow in site.matrix.flows if flow.id == FLOW and flow.port}
+    serving = [name for name, held in site.observations.items() if held.intake is not None]
+    doors = [(str(host.address), port) for host in site.topology.hosts if host.name in serving]
+    keeping = [
+        name
+        for name, held in site.observations.items()
+        if held.databases is not None
+        and held.databases["kept"]
+        and DATABASES["warehouse"].name in held.databases["kept"]["writing"]
+    ]
+    problems = []
+    if not keeping or set(keeping) & set(serving):
+        problems.append(f"{keeping} keep the warehouse, and {serving} take deposits")
+    if not any(
+        held.connections.get(door) == "open"
+        for name, held in site.observations.items()
+        if name not in {host.name for host in site.topology.hosts}
+        for door in doors
+    ):
+        problems.append("the door answered no machine of the site: nothing shows it was there")
+    for name in keeping:
+        held = site.observations[name]
+        for door in doors:
+            if held.connections.get(door, "open") == "open":
+                problems.append(f"{name} reaches the door of the deposits")
+        shared = (held.databases or {})["kept"]["shared"]
+        if shared:
+            problems.append(f"{name} mounts the files of another machine: {', '.join(shared)}")
     _none(problems)
 
 

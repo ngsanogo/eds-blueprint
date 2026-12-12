@@ -29,6 +29,9 @@ from eds.nominative.keys import Keys, KeysError
 
 # 128 bits, as the registry's SEC-PSE-1.3 claims: not a UUID, which holds 122.
 PSEUDONYM_BYTES = 16
+# How long each zone tells the other who left it: a backup brings them back,
+# and the oldest backup is younger (`LONGEST_DAYS` in src/eds/backup/save.py).
+REMEMBERED_DAYS = 100
 # One deposit at a time: two would draw two pseudonyms for one newcomer.
 LOCK = 8_421_002
 
@@ -67,7 +70,7 @@ class Word(NamedTuple):
 
 
 class Forgotten(NamedTuple):
-    """The pseudonyms that stand for nobody any more."""
+    """The pseudonyms that stand for nobody any more, of late."""
 
     people: tuple[Pseudonym, ...]
     stays: tuple[Pseudonym, ...]
@@ -313,12 +316,30 @@ class Correspondence:
 
 
 def forgotten(connection: Connection) -> Forgotten:
-    """Every pseudonym the warehouse must not hold, whenever it was forgotten."""
-    rows = connection.execute("select pseudonym, was from correspondence.forgotten").fetchall()
+    """The pseudonyms the warehouse must not hold, and could: no backup is older than these."""
+    rows = connection.execute(
+        "select pseudonym, was from correspondence.forgotten "
+        "where forgotten_at > now() - make_interval(days => %s)",
+        [REMEMBERED_DAYS],
+    ).fetchall()
     held: dict[str, list[Pseudonym]] = {"person": [], "stay": []}
     for pseudonym, was in rows:
         held[was].append(Pseudonym(pseudonym.hex()))
     return Forgotten(people=tuple(held["person"]), stays=tuple(held["stay"]))
+
+
+def leave(connection: Connection, gone: Sequence[Pseudonym]) -> int:
+    """Forgets whoever has left the warehouse, if they are still here; returns how many people.
+
+    With a person go their identity and their stays. Who comes back to the
+    hospital afterwards gets another pseudonym.
+    """
+    row = connection.execute(
+        "select correspondence.leave(array(select decode(given, 'hex') "
+        "from unnest(%s::text[]) as given))",
+        [list(gone)],
+    ).fetchone()
+    return int(row[0]) if row else 0
 
 
 def consult(
