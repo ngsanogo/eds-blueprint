@@ -11,8 +11,9 @@ component: logging
 phase: 3
 state: partial
 response: >-
-  Le serveur des espaces de travail charge pgAudit, et le rôle de chaque membre lui demande
-  d'écrire chaque lecture et chaque écriture.
+  Le serveur des espaces de travail charge pgAudit. Le rôle de chaque membre porte le réglage
+  qui demande l'écriture de chaque lecture et de chaque écriture. Une session ouverte sous ce rôle,
+  et la trace qu'elle laisse, restent à montrer.
 planned: >-
   Une preuve de déploiement montrera une requête d'un membre dans le collecteur, et que ce membre
   ne peut ni modifier ni supprimer ces traces.
@@ -28,7 +29,9 @@ proofs:
   test: tests/deployment/test_workspaces.py::test_the_workspace_host_runs_r_and_python_and_audits_queries
 - id: member-queries-are-marked
   scope: product
-  claim: Le rôle d'un membre demande que chacune de ses lectures et de ses écritures soit écrite.
+  claim: >-
+    Le rôle d'un membre porte le réglage qui demande l'écriture de chaque lecture et de chaque
+    écriture.
   test: tests/projects/test_extract.py::test_a_member_role_asks_for_its_queries_to_be_traced
 - id: traces-out-of-reach
   scope: deployment

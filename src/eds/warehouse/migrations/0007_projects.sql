@@ -350,6 +350,11 @@ grant execute on function project.record(
 ) to eds_projects;
 grant execute on function project.admit(text, text, date) to eds_projects;
 grant execute on function project.settle(text) to eds_projects;
+revoke all on function project.record(
+    text, text, text, date, boolean, date, boolean, integer, integer, integer, text[]
+) from public;
+revoke all on function project.admit(text, text, date) from public;
+revoke all on function project.settle(text) from public;
 revoke all on function project.numbered(bigint, text) from public;
 grant select on project.project, project.scope, project.alias, project.member, project.relation
     to eds_projects;

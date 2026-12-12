@@ -204,9 +204,21 @@ def _query(
 def copy_project(warehouse: Connection, workspace: Connection, slug: str) -> None:
     """Settles the project's pseudonyms and replaces its rows from the OMOP tables.
 
-    Someone who left those tables leaves the workspace on this copy. The lock is
-    the one a reader takes before the tables are rebuilt, so that rebuild waits.
+    Someone who left those tables leaves the workspace on this copy. A project
+    that has ended, or that is not favourable, is not copied: whoever could read
+    it loses that right. The lock is the one a reader takes before the tables
+    are rebuilt, so that rebuild waits.
     """
+    open_project = warehouse.execute(
+        "select favourable and ends_on >= current_date from project.project where slug = %s",
+        [slug],
+    ).fetchone()
+    if open_project is None:
+        raise ProjectError("PJ003")
+    if not open_project[0]:
+        with workspace.transaction():
+            _withdraw(warehouse, workspace, slug, _schema(slug))
+        return
     with warehouse.transaction():
         warehouse.execute("lock table omop.person in access share mode")
         _copy_project(warehouse, workspace, slug)
@@ -234,19 +246,6 @@ def _copy_project(warehouse: Connection, workspace: Connection, slug: str) -> No
     with workspace.transaction():
         workspace.execute("select study.open(%s)", [slug])
         _withdraw(warehouse, workspace, slug, schema)
-        workspace.execute(
-            "create temporary table project_present (person_id integer) on commit drop"
-        )
-        with warehouse.transaction(), warehouse.cursor(name="project_present") as present:
-            present.itersize = _BATCH
-            present.execute(
-                "select alias.local_id from project.alias as alias "
-                "join omop.person as person on person.person_id = alias.warehouse_id "
-                "where alias.project_id = %s and alias.relation = 'person'",
-                [project_id],
-            )
-            while batch := present.fetchmany(_BATCH):
-                workspace.cursor().executemany("insert into project_present values (%s)", batch)
         for name in sorted(scope, key=lambda item: item != "person"):
             relation = relations[name]
             described = _columns(warehouse, name)
@@ -294,6 +293,11 @@ def _copy_project(warehouse: Connection, workspace: Connection, slug: str) -> No
 
 def _withdraw(warehouse: Connection, workspace: Connection, slug: str, schema: str) -> None:
     """Takes read access back from a member whose date, or the project's, has passed."""
+    if (
+        workspace.execute("select 1 from pg_namespace where nspname = %s", [schema]).fetchone()
+        is None
+    ):
+        return
     lapsed = warehouse.execute(
         "select member.member from project.member as member "
         "join project.project as project on project.project_id = member.project_id "
@@ -344,11 +348,8 @@ def _create(
 
 
 def projects_to_copy(connection: Connection) -> list[str]:
-    """The projects an extraction may refresh today."""
+    """Every project: an open one is copied, and a closed one loses its grants."""
     return [
         str(slug)
-        for (slug,) in connection.execute(
-            "select slug from project.project "
-            "where favourable and ends_on >= current_date order by slug"
-        )
+        for (slug,) in connection.execute("select slug from project.project order by slug")
     ]

@@ -20,7 +20,7 @@
     src: extract.json.j2
     dest: "{{ workspaces_settings }}"
     owner: root
-    group: postgres
+    group: "{{ workspaces_account }}"
     mode: "0640"
 
 - name: Install the service that copies each open project

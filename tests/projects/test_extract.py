@@ -70,15 +70,22 @@ def test_a_project_past_its_end_is_not_extracted(server: Server) -> None:
             cohort=False,
             tables=["person"],
         )
+        admit(warehouse, "cardio", "ada", ENDS)
+        workspace.execute("set role eds_extraction")
+        copy_project(warehouse, workspace, "cardio")
         warehouse.execute("reset role")
         warehouse.execute(
             "update project.project set opinion_on = '2019-01-01', ends_on = '2020-01-01' "
             "where slug = 'cardio'"
         )
+        _person(warehouse, 4, 1981, "11" * 16)
         warehouse.execute("set role eds_projects")
-        workspace.execute("set role eds_extraction")
-        with pytest.raises(ProjectError, match="PJ001"):
-            copy_project(warehouse, workspace, "cardio")
+        copy_project(warehouse, workspace, "cardio")
+        assert ask(workspace, "select count(*) from s_cardio.person") == [(1,)]
+    with server.connect(workspace_name) as reader:
+        reader.execute("set role eds_m_ada")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            reader.execute("select 1 from s_cardio.person")
 
 
 def test_a_project_is_refused_without_a_favourable_opinion(server: Server) -> None:

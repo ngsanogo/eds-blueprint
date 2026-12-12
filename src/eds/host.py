@@ -445,15 +445,20 @@ def _extract_projects(settings: Path, credentials: Path) -> int:
             keepalives_count=3,
             autocommit=True,
         )
+        failed: str | None = None
         try:
             for slug in projects_to_copy(local):
-                copy_project(local, remote, slug)
+                try:
+                    copy_project(local, remote, slug)
+                except ProjectError as error:
+                    failed = error.code
+                    continue
                 sys.stdout.write(f"{slug}\n")
         finally:
             remote.close()
             local.close()
-    except ProjectError as error:
-        raise CannotError(f"a project was not copied: {error.code}") from error
+        if failed is not None:
+            raise CannotError(f"a project was not copied: {failed}")
     except psycopg.Error as error:
         # The primary message may quote a row. The state does not.
         state = error.sqlstate or type(error).__name__

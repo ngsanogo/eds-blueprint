@@ -22,7 +22,7 @@ proofs:
 - id: opinion-required
   scope: product
   claim: >-
-    Un projet sans avis favorable enregistré ne peut pas obtenir d'espace de travail.
+    Un projet sans avis favorable enregistré n'est pas enregistré, et n'est donc pas extrait.
   test: tests/projects/test_extract.py::test_a_project_is_refused_without_a_favourable_opinion
 - id: ended-project-not-extracted
   scope: product
