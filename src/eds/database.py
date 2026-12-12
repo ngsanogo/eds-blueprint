@@ -46,7 +46,7 @@ DATABASES = {
         name="nominative",
         package="eds.nominative",
         owner="eds_nominative_owner",
-        accounts=("eds_pseudonymisation", "eds_reidentification"),
+        accounts=("eds_pseudonymisation", "eds_reidentification", "eds_renewal"),
         signs_in="eds_pseudonymisation",
     ),
     "warehouse": Database(
@@ -139,6 +139,18 @@ def _accounts(connection: Connection, wanted: Database) -> list[str]:
     return changed
 
 
+def _apart(connection: Connection, wanted: Database) -> list[str]:
+    """Has no account act as another: what one was lent for a while is taken back."""
+    rows = connection.execute(
+        "select roleid::regrole::text, member::regrole::text from pg_auth_members "
+        "where member::regrole::text = any(%s)",
+        [[*wanted.accounts]],
+    ).fetchall()
+    for lent, member in rows:
+        connection.execute(_statement("revoke {lent} from {member}", lent=lent, member=member))
+    return [f"{member} no longer acts as {lent}" for lent, member in rows]
+
+
 def prepare(connect: Callable[[str], Connection], wanted: Database) -> tuple[str, ...]:
     """Makes the database, or brings it up to date; returns what changed.
 
@@ -148,7 +160,7 @@ def prepare(connect: Callable[[str], Connection], wanted: Database) -> tuple[str
     """
     with connect("postgres") as server:
         server.execute("select pg_advisory_lock(%s)", [LOCK])
-        changed = _accounts(server, wanted)
+        changed = _accounts(server, wanted) + _apart(server, wanted)
         exists = "select 1 from pg_database where datname = %s"
         if server.execute(exists, [wanted.name]).fetchone() is None:
             server.execute(

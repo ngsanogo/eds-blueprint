@@ -16,9 +16,9 @@ from psycopg.sql import SQL, Identifier
 from eds.backup.save import LONGEST_DAYS
 from eds.intake import service
 from eds.intake.dictionary import PATIENT, STAY, WHO, platform_dictionary
-from eds.intake.service import keep_to_retention
+from eds.intake.service import keep_to_retention, renew_keys
 from eds.intake.sources import Catalogue, load_catalogue, years_before
-from eds.intake.transit import Said, alone
+from eds.intake.transit import BusyError, Said, alone
 from eds.intake.values import Kind
 from eds.nominative.correspondence import (
     REMEMBERED_DAYS,
@@ -27,6 +27,8 @@ from eds.nominative.correspondence import (
     forgotten,
     leave,
 )
+from eds.nominative.keys import Keys
+from eds.nominative.renewal import lend
 from eds.warehouse.retention import Purged, Withdrawn, gone, purge
 from tests.databases import Server, ask
 from tests.intake.deposits import CHECKED, Deposit
@@ -586,6 +588,30 @@ def test_a_database_that_fails_is_said_and_destroys_nothing(host: Host) -> None:
     assert line.failed
     assert line.text.startswith("nothing is destroyed tonight: the database answered 57014")
     assert host.people() == people
+
+
+def test_the_keys_are_renewed_between_two_deposits(
+    host: Host, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whoever loads, or works at night, is waited for; then the new keys alone load."""
+    host.send()
+    host.load()
+    with host.server.connect(host.names["nominative"]) as owner:
+        lend(owner)
+    new = Keys.draw()
+    monkeypatch.setattr("eds.intake.service.LONGEST_WAIT", timedelta(0))
+    with alone(host.door.places), pytest.raises(BusyError):
+        renew_keys(host.door.places, host.connect, [new, host.keys])
+    said = renew_keys(host.door.places, host.connect, [new, host.keys])
+    assert f"{host.people()} people" in said.text
+    everyone = host.people()
+    host.send()
+    [line] = host.load()
+    assert line.failed
+    assert "not those the table of correspondence was sealed with" in line.text
+    [line] = host.load(keys=new)
+    assert not line.failed
+    assert host.people() == everyone
 
 
 def test_deposits_wait_while_the_night_is_at_work(host: Host) -> None:

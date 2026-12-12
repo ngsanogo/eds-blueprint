@@ -1,0 +1,18 @@
+# Saves at once what this host holds, and waits for it. A run that had begun
+# before would be joined, and may have passed what changed since: it is left
+# to end first.
+
+- name: Wait for a backup already begun
+  ansible.builtin.command:
+    argv: [systemctl, show, --property=ActiveState, --value, eds-blueprint-backup.service]
+  register: backup_running
+  changed_when: false
+  until: backup_running.stdout | trim in ['inactive', 'failed']
+  retries: 120
+  delay: 30
+
+- name: Save what this host holds
+  ansible.builtin.systemd_service:
+    name: eds-blueprint-backup.service
+    state: started
+  changed_when: true

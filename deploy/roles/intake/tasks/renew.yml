@@ -1,0 +1,53 @@
+# The first part of `renew.yml` (ADR 28): files in the secrets store the keys
+# the table of correspondence will be under.
+#
+# The table says which keys it is under. When they are not the newest the
+# store holds, a renewal was cut short or the table came from a backup: no
+# others are drawn, and what follows puts it under the newest.
+
+- name: Check that the host holds what renews them
+  ansible.builtin.import_role:
+    name: software
+    tasks_from: held
+
+- name: Read the keys of the table of correspondence, those of before included
+  ansible.builtin.import_role:
+    name: secrets
+    tasks_from: versions
+  vars:
+    secrets_path: "{{ intake_filed_as }}"
+
+# A command given the keys has its task hidden; why it failed, which never
+# quotes them, is said right after.
+- name: Ask the table which of them it is under
+  ansible.builtin.command:
+    argv: "{{ intake_renewing + ['--check'] }}"
+    stdin: "{{ secrets_versions_read | to_json }}"
+  register: intake_under
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Check that one of them opens it
+  ansible.builtin.assert:
+    that: intake_under.rc == 0
+    fail_msg: "{{ intake_under.stderr }}"
+    quiet: true
+
+- name: Draw new ones
+  when: intake_under.stdout | int == 0
+  block:
+    - name: Draw them
+      ansible.builtin.command:
+        argv: [python3, -I, "{{ software_product }}", draw-keys]
+      register: intake_drawn
+      changed_when: true
+      no_log: true
+
+    - name: File them in the secrets store, which keeps those of before
+      ansible.builtin.include_role:
+        name: secrets
+        tasks_from: replace
+      vars:
+        secrets_path: "{{ intake_filed_as }}"
+        secrets_data: "{{ intake_drawn.stdout | from_json }}"

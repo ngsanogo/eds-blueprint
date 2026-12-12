@@ -203,10 +203,14 @@ def test_no_task_shows_the_keys() -> None:
     """What a task is given, or answers, ends in the host's journal unless it says not to."""
 
     def tasks(held: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        return [one for task in held for one in (task, *tasks(task.get("block", [])))]
+        return [
+            one
+            for task in held
+            for one in (task, *tasks(task.get("block", [])), *tasks(task.get("always", [])))
+        ]
 
     shown = []
-    for name in ("draw.yml", "keys.yml"):
+    for name in ("draw.yml", "keys.yml", "renew.yml", "seal.yml"):
         for task in tasks(read(ROLE / "tasks" / name)):
             if "ansible.builtin.command" not in task:
                 continue
@@ -214,6 +218,62 @@ def test_no_task_shows_the_keys() -> None:
             if ("draw-keys" in handled or "stdin" in handled) and task.get("no_log") is not True:
                 shown.append(task["name"])
     assert shown == []
+
+
+def test_keys_are_renewed_in_an_order_that_loses_nothing() -> None:
+    """Filed, copied, saved, and only then used; a step that fails stops those that follow."""
+    plays = read(DEPLOY / "renew.yml")
+    steps = [
+        tuple(task["ansible.builtin.import_role"].values())
+        for play in plays
+        for task in play["tasks"]
+    ]
+    assert steps == [
+        ("intake", "renew"),
+        # The backup takes the copy of the store made by the first, not the store.
+        ("secrets", "save"),
+        ("backup", "now"),
+        ("intake", "seal"),
+    ]
+    assert [play["hosts"] for play in plays] == ["intake[0]", "services[0]", "intake[0]"]
+    assert all(play["any_errors_fatal"] is True for play in plays)
+
+
+def test_new_keys_are_drawn_only_when_the_last_ones_are_in_use() -> None:
+    tasks = read(ROLE / "tasks" / "renew.yml")
+    (draw,) = [task for task in tasks if "draw-keys" in str(task)]
+    assert draw["when"] == "intake_under.stdout | int == 0"
+    # Nothing is sealed there: what is filed is in no backup yet.
+    assert not [task for task in tasks if "lend-renewal" in str(task)]
+
+
+def test_the_right_to_read_identities_is_taken_back_whatever_happens() -> None:
+    tasks = read(ROLE / "tasks" / "seal.yml")
+    names = [task["name"] for task in tasks]
+    (seal,) = [task for task in tasks if "always" in task]
+    assert "lend-renewal" in str(seal["block"][0])
+    assert "end-renewal" in str(seal["always"])
+    # The service has the new keys once the table is under them, and not before.
+    (given,) = [task for task in tasks if task.get("ansible.builtin.import_tasks") == "keys.yml"]
+    assert names.index(seal["name"]) < names.index(given["name"])
+
+
+def test_a_backup_begun_before_is_not_taken_for_the_one_asked() -> None:
+    """Starting a service that runs only waits for it: it may have passed what changed."""
+    wait, save = read(DEPLOY / "roles" / "backup" / "tasks" / "now.yml")
+    assert "inactive" in wait["until"]
+    assert wait["retries"] * wait["delay"] >= 3600
+    assert save["ansible.builtin.systemd_service"] == {
+        "name": "eds-blueprint-backup.service",
+        "state": "started",
+    }
+
+
+def test_what_renews_the_keys_runs_as_the_service_and_names_no_key() -> None:
+    run = DEFAULTS["intake_renewing"]
+    assert "--property=User={{ intake_account }}" in run
+    assert not [word for word in run if "keys.json" in word or "intake_keys" in word]
+    assert run[-1] == "renew-keys"
 
 
 def test_the_keys_are_given_back_when_the_store_is_opened() -> None:

@@ -15,8 +15,9 @@ response: >-
   ouvrent les parts de sa clé, détenues par les administrateurs ; il n'est joignable que depuis son
   propre serveur et trace chaque demande. Le mot de passe de la clé de l'autorité de certification,
   et celui avec lequel le fournisseur d'identité lit l'annuaire de l'établissement, ne sont écrits
-  sur aucun disque : le coffre les garde et les remet en mémoire. La plateforme ne chiffre pas
-  encore les volumes de données.
+  sur aucun disque : le coffre les garde et les remet en mémoire. Les clés de la table de
+  correspondance se renouvellent par une procédure dédiée, qui chiffre de nouveau toute la table sans
+  changer aucun pseudonyme. La plateforme ne chiffre pas encore les volumes de données.
 planned: >-
   Les volumes de données seront chiffrés (LUKS2, AES-256) avec une clé par zone ; les clés suivront
   une procédure de création, de rotation et de révocation.
@@ -37,6 +38,18 @@ proofs:
   scope: deployment
   claim: La rotation d'une clé de zone s'exécute sans perte de données.
   test: null
+- id: correspondence-keys-renewed
+  scope: product
+  claim: >-
+    Les clés de la table de correspondance se renouvellent sans perte : chacun garde son pseudonyme,
+    et les anciennes clés n'ouvrent plus rien.
+  test: tests/nominative/test_renewal.py::test_new_keys_open_the_table_and_everyone_keeps_their_pseudonym
+- id: correspondence-renewal-right-lent
+  scope: product
+  claim: >-
+    Le droit de relire les identités pour les chiffrer de nouveau n'est prêté au service
+    d'alimentation que le temps d'un renouvellement.
+  test: tests/nominative/test_renewal.py::test_who_pseudonymises_reads_identities_only_while_it_is_lent_the_right
 - id: secrets-store-shipped-closed
   scope: product
   claim: >-

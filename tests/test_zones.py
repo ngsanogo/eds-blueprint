@@ -55,6 +55,7 @@ def test_no_account_enters_both_zones(server: Server) -> None:
             "eds_nominative_owner",
             "eds_pseudonymisation",
             "eds_reidentification",
+            "eds_renewal",
         }
         assert data == {"eds_warehouse_owner", "eds_loading", "eds_reading"}
         # Nor does one act as another.

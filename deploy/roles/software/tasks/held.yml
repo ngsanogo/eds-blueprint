@@ -1,0 +1,13 @@
+# Changes nothing. For a playbook that runs the product's code without
+# deploying it: checks that the host holds it.
+
+- name: Look for the product's code
+  ansible.builtin.stat:
+    path: "{{ software_product }}"
+  register: software_held
+
+- name: Check that the host holds it
+  ansible.builtin.assert:
+    that: software_held.stat.exists
+    fail_msg: "{{ inventory_hostname }} does not hold the product's code: deploy the site first (`site.yml`)."
+    quiet: true
