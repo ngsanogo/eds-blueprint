@@ -15,6 +15,9 @@ say what happened to them instead of naming them. They are looked for before
 anyone accepts: the second person sees how many they are, the first does not,
 and no one is added after.
 
+A medical emergency is told to the hospital's data-protection officer, from
+the moment it is accepted.
+
 This zone does not reach the warehouse: it says what is to be done there, or
 whom to look for, and is told the answer.
 
@@ -163,6 +166,19 @@ class Found(NamedTuple):
         return 0 < self.people <= MOST_PEOPLE
 
 
+class ToTell(NamedTuple):
+    """A medical emergency that opened identities, and that the officer was not told of yet."""
+
+    request: int
+    reference: str
+    people: int
+    recorded_by: str
+    recorded_at: datetime
+    decided_by: str
+    decided_at: datetime
+    open_until: datetime
+
+
 class Request(NamedTuple):
     """What the register says of a request. It names nobody."""
 
@@ -182,6 +198,8 @@ class Request(NamedTuple):
     open_until: datetime
     exercise: Exercise | None
     selection: Selection | None
+    # When the data-protection officer was told, for a medical emergency.
+    officer_told_at: datetime | None
 
     @property
     def is_stopped(self) -> bool:
@@ -267,7 +285,7 @@ CLOSED_READ = 100
 _REGISTER = SQL(
     "select number, purpose, reference, claim, received_on, request.people, recorded_by, "
     "recorded_at, decided_by, decided_at, accepted, open_until, "
-    "exercise.people, asked_at, done_at, handed_at, criteria, search, codes "
+    "exercise.people, asked_at, done_at, handed_at, criteria, search, codes, officer_told_at "
     "from correspondence.request left join correspondence.exercise on exercise.request = number "
 )
 
@@ -290,7 +308,7 @@ def _codes(held: Mapping[str, Mapping[str, str]]) -> Codes:
 
 
 def _read(row: tuple[Any, ...]) -> Request:
-    *held, known, asked_at, done_at, handed_at, criteria, search, codes = row
+    *held, known, asked_at, done_at, handed_at, criteria, search, codes, officer_told_at = row
     number, purpose, reference, claim, *rest = held
     exercise = Exercise(known, asked_at, done_at, handed_at) if asked_at is not None else None
     what = Claim(claim) if claim is not None else None
@@ -301,7 +319,9 @@ def _read(row: tuple[Any, ...]) -> Request:
             Search(search) if search is not None else None,
             _codes(codes) if codes is not None else None,
         )
-    return Request._make((number, Purpose(purpose), reference, what, *rest, exercise, selection))
+    return Request._make(
+        (number, Purpose(purpose), reference, what, *rest, exercise, selection, officer_told_at)
+    )
 
 
 def requests(connection: Connection) -> tuple[Request, ...]:
@@ -464,6 +484,17 @@ def selected(
 def search_stopped(connection: Connection, request: int) -> None:
     """Closes a request whose people will not be found: nobody is kept waiting for it."""
     connection.execute("select correspondence.search_stopped(%s)", [request])
+
+
+def to_tell(connection: Connection) -> tuple[ToTell, ...]:
+    """What the data-protection officer was not told yet, for the service that writes to them."""
+    rows = connection.execute("select * from correspondence.to_tell()").fetchall()
+    return tuple(ToTell._make(row) for row in rows)
+
+
+def told(connection: Connection, request: int) -> None:
+    """Writes down that the hospital's mail relay took the message about this request."""
+    connection.execute("select correspondence.told(%s)", [request])
 
 
 def close_requests(connection: Connection) -> int:

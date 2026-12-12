@@ -12,6 +12,8 @@ Where the inventory names a machine that deposits made-up patients, one of
 those is looked up and gets a copy of their data, and another, whom nobody
 will need again, leaves. Elsewhere the request names a pseudonym drawn here,
 which nobody has: no real person is looked up, copied or erased by the proofs.
+Where it names the machine that gets the officer's mail, one request is a medical
+emergency. Elsewhere none is: a real officer would be told of it.
 """
 
 from __future__ import annotations
@@ -47,6 +49,8 @@ from tests.deployment.observe import ASKED, FIELD, FORM, Answer, Caller, code_at
 
 DEPLOY = Path(__file__).parents[2] / "deploy"
 PLAYBOOK = Path(__file__).with_name("reidentify.yml")
+# Where the officer's mail arrives, on a machine that plays the hospital's side.
+OFFICERS_MAIL = "receives_the_officers_mail"
 # The name a site gives the door, when it is not its host's.
 NAME = "reidentification_name"
 # What the one who is not of the team holds: a profile, and not the right one.
@@ -64,6 +68,7 @@ COPIED = re.compile(r"<td>([a-z0-9-]+)</td></tr>")
 # What the door says once the warehouse has answered, and how long that may
 # take: what does it looks every minute.
 READY, DONE, ACCEPTS = "/copie", "<dt>Exécutée</dt>", 'value="accepter"'
+TOLD = "<dt>Délégué à la protection des données</dt><dd>message remis au relais de messagerie le "
 ANSWER_SECONDS = 150
 # How many people a request is about, then each one's number under the names of the columns.
 PEOPLE = re.compile(r"<h2>([0-9]+) personnes?</h2>")
@@ -119,6 +124,25 @@ class StudyTrial:
 
 
 @dataclass(frozen=True)
+class EmergencyTrial:
+    """A medical emergency, which the hospital's officer is told of."""
+
+    request: int
+    reference: str
+    asks: str
+    decides: str
+    # What the door answered, by what was tried of it.
+    statuses: dict[str, int]
+    # How many people the door then showed, and how many it had to.
+    found: int
+    known: int
+    # Whether the door came to say that the relay took the message to the officer.
+    told: bool
+    # What the message must not hold: whom the request names.
+    kept_back: list[str]
+
+
+@dataclass(frozen=True)
 class ReidentificationTrial:
     """What the door let each person do, and what its database refused its own account."""
 
@@ -141,6 +165,8 @@ class ReidentificationTrial:
     rights: RightsTrial | None
     # Whom a study then finds there.
     study: StudyTrial | None
+    # What the officer was told of, where the inventory says their mail arrives in made-up hands.
+    emergency: EmergencyTrial | None
     # What could not be removed at the end.
     left: list[str]
 
@@ -284,7 +310,9 @@ def try_reidentification(
     Where the proofs deposited patients, `deposit` says who they are.
     """
     intake, services = (topology.in_zone(zone)[0].name for zone in (Zone.INTAKE, Zone.SERVICES))
-    held = listed.get("_meta", {}).get("hostvars", {}).get(intake, {})
+    hosts = listed.get("_meta", {}).get("hostvars", {})
+    held = hosts.get(intake, {})
+    alerts = any(OFFICERS_MAIL in one for one in hosts.values())
     door = https(held.get(NAME, intake), port_of(matrix, "reidentification"))
     provider = https(services, port_of(matrix, "identity"))
     context = trusting(str(root))
@@ -307,7 +335,7 @@ def try_reidentification(
             visitors = {
                 name: Visitor(door, provider, Caller(context)) for name in (asks, decides, outside)
             }
-            trial = _work(visitors, people, (asks, decides, outside), deposit)
+            trial = _work(visitors, people, (asks, decides, outside), deposit, alerts=alerts)
         direct = team.run(
             "ask",
             {
@@ -334,6 +362,7 @@ def try_reidentification(
         turned_away=outside,
         rights=trial["rights"],
         study=trial["study"],
+        emergency=trial["emergency"],
         left=left,
     )
 
@@ -343,6 +372,8 @@ def _work(
     people: dict[str, MadeUp],
     parts: tuple[str, str, str],
     deposit: DepositTrial | None,
+    *,
+    alerts: bool,
 ) -> dict[str, Any]:
     deposited = deposit is not None
     asks, decides, outside = parts
@@ -372,17 +403,17 @@ def _work(
 
     drawn = secrets.token_hex(PSEUDONYM_BYTES)
 
-    def record(purpose: Purpose, whom: str, claim: Claim = Claim.ACCESS) -> int:
+    def record(
+        purpose: Purpose, whom: str, claim: Claim = Claim.ACCESS, reference: str = ""
+    ) -> int:
         page = first.visit(f"/demandes/nouvelle?motif={purpose}")
         numberings = [html.unescape(one) for one in NUMBERING.findall(page.body)]
         received = datetime.now(UTC).date().isoformat()
         given = (
             {"numerotation": numberings[0], "objet": claim, "recue": received} if numberings else {}
         )
-        reference = f"PREUVE-{secrets.token_hex(4)}"
-        return number_of(
-            first.submit("/demandes", motif=purpose, reference=reference, personnes=whom, **given)
-        )
+        given["reference"] = reference or f"PREUVE-{secrets.token_hex(4)}"
+        return number_of(first.submit("/demandes", motif=purpose, personnes=whom, **given))
 
     def decide(request: int, said: str) -> int:
         second.visit(f"/demandes/{request}")
@@ -415,6 +446,25 @@ def _work(
     first.visit(f"/demandes/{kept}")
     statuses["carried out without a claim"] = first.submit(f"/demandes/{kept}/execution").status
 
+    emergency = None
+    if alerts:
+        whom, reference = rows[0][1] if rows else drawn, f"PREUVE-{secrets.token_hex(4)}"
+        urgent = record(Purpose.MEDICAL_EMERGENCY, whom, reference=reference)
+        accepted = decide(urgent, "accepter")
+        # At once: whoever waits for an identity does not wait for the mail.
+        page = opened(first, urgent)
+        emergency = EmergencyTrial(
+            request=urgent,
+            reference=reference,
+            asks=asks,
+            decides=decides,
+            statuses={"accepted": accepted, "opened": page.status},
+            found=len(ROW.findall(page.body)),
+            known=1 if rows else 0,
+            told=_shows(first, urgent, TOLD, time.monotonic() + ANSWER_SECONDS),
+            kept_back=[whom, PATIENT],
+        )
+
     rights = study = None
     if deposit is not None:
         leaving = deposit.leaving
@@ -443,6 +493,7 @@ def _work(
         "refused": refused,
         "rights": rights,
         "study": study,
+        "emergency": emergency,
     }
 
 

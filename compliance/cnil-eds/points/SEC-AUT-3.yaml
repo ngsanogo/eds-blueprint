@@ -9,7 +9,7 @@ allows_na: false
 type: technical
 component: pki
 phase: 1
-state: delivered
+state: partial
 response: >-
   Les serveurs s'authentifient mutuellement par des certificats de l'autorité interne du site. Chaque
   serveur reçoit le sien au déploiement contre un jeton à usage unique, puis le renouvelle seul, en
@@ -18,20 +18,40 @@ response: >-
   le certificat de son serveur, et le déploiement l'administre par une requête que signe une clé restée
   sur ce serveur. Ne sont pas des flux automatiques, et ne présentent pas de certificat client, ceux
   qu'une personne déclenche : sa connexion au fournisseur d'identité, et l'échange qui l'achève
-  entre ce fournisseur et la page qu'elle ouvre.
+  entre ce fournisseur et la page qu'elle ouvre. Vers l'annuaire et le relais de messagerie de
+  l'établissement, la plateforme vérifie le certificat du serveur. L'annuaire la reconnaît à un
+  compte et à son mot de passe ; le relais, à l'adresse de son serveur, et à son certificat s'il le
+  demande. Ces deux flux ne sont donc pas mutuellement authentifiés au sens de cette exigence, sauf
+  celui du relais quand l'établissement lui fait demander ce certificat.
+planned: >-
+  La plateforme présentera aussi un certificat à l'annuaire de l'établissement, qui ne la reconnaît
+  aujourd'hui qu'à un compte et à son mot de passe.
 proofs:
 - id: client-certificate-required
   scope: deployment
   claim: >-
-    Un flux automatique entre serveurs est refusé sans certificat client valide émis par l'autorité
-    interne.
+    Un flux automatique entre serveurs de la plateforme est refusé sans certificat client valide émis
+    par l'autorité interne.
   test: tests/deployment/test_encryption.py::test_an_automatic_exchange_needs_a_certificate_of_the_authority
 - id: no-password-only-service-account
   scope: deployment
-  claim: Aucun compte de service ne s'authentifie par mot de passe seul.
+  claim: >-
+    Aucun compte de service des serveurs de la plateforme ne s'ouvre par un mot de passe.
   test: tests/deployment/test_encryption.py::test_no_service_account_opens_with_a_password
 - id: certificates-renewed
   scope: deployment
   claim: >-
     Les certificats des serveurs sont renouvelés automatiquement avant leur expiration.
   test: tests/deployment/test_encryption.py::test_every_host_renews_its_certificate
+- id: relay-may-ask-who-writes
+  scope: product
+  claim: >-
+    Un relais de messagerie qui demande un certificat reçoit celui du serveur, émis par l'autorité
+    interne du site.
+  test: tests/nominative/test_officer.py::test_a_relay_may_ask_who_writes
+- id: establishment-servers-know-the-platform
+  scope: deployment
+  claim: >-
+    Sur le site déployé, l'annuaire et le relais de messagerie de l'établissement reconnaissent la
+    plateforme à un certificat.
+  test: null

@@ -112,6 +112,9 @@ class Observation:
     intake: dict[str, Any] | None
     # There too: the door of the restricted team, its certificate and its keys.
     team: dict[str, Any] | None
+    officer: dict[str, Any] | None
+    # What a machine of the hospital's side got for the officer.
+    mail: list[dict[str, Any]] | None
     # On the warehouse's host: the site's vocabulary, and what it gives the codes.
     vocabulary: dict[str, Any] | None
     # And there: the report of how complete what was deposited is, made as it was asked for.
@@ -283,6 +286,10 @@ def observe(
                     "turned_away": reidentification.turned_away,
                     "turned_away_at": [str(topology.in_zone(Zone.INTAKE)[0].address)],
                 },
+                # Who asked for the trial's medical emergency: its message names them.
+                "told_about": reidentification.emergency.asks
+                if reidentification.emergency is not None
+                else None,
                 "out": str(out),
             }
         ),
@@ -332,6 +339,8 @@ def observe(
             databases=seen["databases"],
             intake=seen["intake"],
             team=seen["team"],
+            officer=seen["officer"],
+            mail=seen["mail"],
             vocabulary=seen["vocabulary"],
             completeness=seen["completeness"],
             backups=seen["backups"],

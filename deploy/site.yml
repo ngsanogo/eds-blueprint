@@ -29,6 +29,12 @@
         name: intake
         tasks_from: check
       when: inventory_hostname == groups['intake'] | first
+
+    - name: Check who is told of medical emergencies
+      ansible.builtin.import_role:
+        name: officer
+        tasks_from: check
+      when: inventory_hostname == groups['intake'] | first
   roles:
     - filtering
 
@@ -106,6 +112,7 @@
   roles:
     - intake
     - reidentification
+    - officer
 
 # Before the administrators' play: on a first deployment, that one closes the
 # servers to the account deploying.

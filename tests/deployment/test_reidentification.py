@@ -280,6 +280,66 @@ def test_a_study_finds_who_to_write_to(site: Site) -> None:
     _none(problems)
 
 
+def test_the_officer_is_told_of_each_medical_emergency(site: Site) -> None:
+    """An emergency opens at once, and the officer has a message about it within minutes.
+
+    Run where the officer's mail arrives in made-up hands: a lab. The message
+    says who asked, who accepted and under which reference. It holds neither
+    the number nor the pseudonym of who was looked up.
+    """
+    trial = site.reidentification.emergency
+    if trial is None:
+        pytest.skip("the inventory names no machine that gets a made-up officer's mail")
+    problems = _differences({"accepted": 303, "opened": 200}, dict(trial.statuses))
+    if trial.found != trial.known:
+        problems.append(f"the door shows {trial.found} people, not {trial.known}")
+    if not trial.told:
+        problems.append("the door does not say that the relay took the message")
+    received = [
+        message for name in site.witnesses for message in site.observations[name].mail or []
+    ]
+    if len(received) != 1:
+        problems.append(f"the officer received {len(received)} messages about it, not one")
+    for message in received:
+        said = (str(trial.request), trial.reference, trial.asks, trial.decides)
+        problems += [
+            f"the message does not say {one}" for one in said if one not in message["text"]
+        ]
+        if any(one in "".join(message.values()) for one in trial.kept_back):
+            problems.append("the message says whom it is about")
+    _none(problems)
+
+
+def test_the_hospitals_relay_would_take_a_message_to_the_officer(site: Site) -> None:
+    """What writes to the officer looks every minute, and the relay takes their address now.
+
+    Asked over TLS from the host that writes, as its account, up to the point
+    where a message would follow: none does.
+    """
+    problems = []
+    hosts = {
+        host.name: seen
+        for host in site.topology.hosts
+        if (seen := site.observations[host.name].officer)
+    }
+    if len(hosts) != 1:
+        problems.append(f"{len(hosts)} hosts write to the officer, not one")
+    for name, seen in hosts.items():
+        if seen["asked"]["code"] != 0:
+            problems.append(f"{name}: {seen['asked']['said']}")
+        timer, service = seen["timer"], seen["service"]
+        if {state: timer[state] for state in RUNNING} != RUNNING:
+            problems.append(f"{name}: nothing looks for emergencies to tell of: {timer}")
+        if service["User"] != LOADS or service["CapabilityBoundingSet"]:
+            problems.append(f"{name}: what writes to the officer has more rights than it needs")
+        if service["Result"] != "success":
+            problems.append(f"{name}: its last run ended in `{service['Result']}`")
+        owned = {"owner": "root", "group": seen["account"], "mode": "0o640", "lists": []}
+        if seen["settings"] != owned:
+            problems.append(f"{name}: its settings are held as {seen['settings']}")
+    _none(problems)
+
+
 def test_copies_of_peoples_data_are_in_memory_for_the_door_alone(site: Site) -> None:
     """What the warehouse answers waits in memory, and the door's account alone reads it."""
     problems = []

@@ -17,7 +17,7 @@ class SettingsError(Exception):
 
 
 class Server(Model):
-    host: str = Field(min_length=1)
+    host: str
     port: int = Field(ge=1, le=65535)
 
 
@@ -53,11 +53,16 @@ class Settings(Model):
         return Places(self.deposits, self.transit, owner.pw_uid, group.gr_gid)
 
 
-def read_settings(path: Path) -> Settings:
+def read[Told: Model](path: Path, shape: type[Told]) -> Told:
+    """What a file of settings says, or which of its fields are wrong, without their value."""
     try:
-        return Settings.model_validate_json(path.read_bytes())
+        return shape.model_validate_json(path.read_bytes())
     except OSError as error:
         raise SettingsError(f"{path}: cannot be read: {error.strerror}") from error
     except ValidationError as error:
         where = ", ".join(".".join(map(str, item["loc"])) or "JSON" for item in error.errors())
         raise SettingsError(f"{path}: is not written as it should be: {where}") from error
+
+
+def read_settings(path: Path) -> Settings:
+    return read(path, Settings)

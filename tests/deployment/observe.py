@@ -53,6 +53,8 @@ on the storage with the host's own key: the run must delete it.
 from __future__ import annotations
 
 import base64
+import email
+import email.policy
 import errno
 import grp
 import gzip
@@ -153,6 +155,9 @@ NOT_OFFERED = ("NO_PROTOCOLS_AVAILABLE", "NO_CIPHERS_AVAILABLE", "NO_SUITABLE_GR
 SIGNED = ["step", "crypto", "jwt", "sign", "--subtle"]
 # How long the identity provider is given to answer: it hashes a password on purpose slowly.
 PROVIDER_SECONDS = 20
+# How long the hospital's mail relay may take to say whether it would take a message: it is
+# asked ten things, and given up on when one of them takes it half a minute.
+RELAY_SECONDS = 360
 OK, CREATED, NO_CONTENT, BAD_REQUEST, UNAUTHORIZED = 200, 201, 204, 400, 401
 # What a trial makes at the identity provider is named so, and nothing else is.
 MADE_UP = re.compile(r"proof-[0-9a-f]{12}(-[a-z]+)?")
@@ -1840,6 +1845,33 @@ def team_state(team: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def officer_state(officer: dict[str, Any]) -> dict[str, Any]:
+    """How the data-protection officer is written to, and whether the relay would take it now."""
+    asked = subprocess.run(  # noqa: S603 - the role's own command, as a list
+        officer["asks"], capture_output=True, text=True, check=False, timeout=RELAY_SECONDS
+    )
+    return {
+        "service": unit_properties(officer["service"]),
+        "timer": unit_state(officer["timer"]),
+        "settings": held_as(Path(officer["settings"])),
+        "account": officer["account"],
+        "asked": {"code": asked.returncode, "said": asked.stderr.strip()},
+    }
+
+
+def mail_state(mail: dict[str, Any]) -> list[dict[str, Any]]:
+    """The messages that name someone, where the hospital keeps its officer's mail."""
+    found = []
+    for path in sorted(Path(mail["folder"]).glob("new/*")):
+        message = email.message_from_bytes(path.read_bytes(), policy=email.policy.default)
+        body = message.get_body(("plain",))
+        text = body.get_content() if body is not None else ""
+        if mail["about"] and mail["about"] in text:
+            headers = ("From", "To", "Subject", "Message-ID")
+            found.append({name: str(message[name]) for name in headers} | {"text": text})
+    return found
+
+
 def kept_folder(folder: Path) -> dict[str, Any]:
     """Where a folder of this host lives, and who it and what it holds are open to."""
     return {
@@ -2463,6 +2495,8 @@ def main() -> None:
         else None,
         "intake": intake_state(request["intake"]) if runs(request["intake"], "host") else None,
         "team": team_state(request["team"]) if runs(request["team"], "host") else None,
+        "officer": officer_state(request["officer"]) if runs(request["officer"], "host") else None,
+        "mail": mail_state(request["mail"]) if request["mail"] else None,
         "vocabulary": vocabulary_state(request["vocabulary"])
         if runs(request["vocabulary"], "host")
         else None,

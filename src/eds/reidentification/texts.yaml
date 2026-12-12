@@ -19,7 +19,9 @@ purposes:
     about: Avertir des personnes d'un risque auquel elles sont exposées.
   medical-emergency:
     label: Urgence médicale
-    about: Retrouver sans délai des patients à partir de leur pseudonyme.
+    about: >-
+      Retrouver sans délai des patients à partir de leur pseudonyme. Le délégué à la protection des
+      données en est prévenu.
 
 # What someone who exercises their rights asks for.
 claims:
@@ -125,6 +127,9 @@ problems:
   reference: >-
     Donnez la référence sous laquelle l'établissement classe cette demande : 64 caractères au plus,
     lettres sans accent, chiffres, points, tirets et barres.
+  reference-names: >-
+    Une référence ne désigne personne : ni nom, ni numéro de patient, ni pseudonyme. Elle se lit au
+    registre, dans les traces et dans les courriels.
   numbering: Choisissez l'établissement qui a donné ces numéros.
   claim: Choisissez ce que la personne demande.
   received: Donnez le jour où l'établissement a reçu la demande, au plus tard aujourd'hui.
@@ -217,3 +222,22 @@ copy_notice:
   - >-
     Les séjours et les prescripteurs sont numérotés dans ce seul document. Les codes sont suivis de
     leur signification quand l'entrepôt la connaît, parfois en anglais.
+
+# What the hospital's data-protection officer is written once a medical emergency is accepted.
+officer:
+  subject: "Entrepôt de données de santé : urgence médicale acceptée (demande n° {number})"
+  text: |
+    Bonjour,
+
+    Une demande d'urgence médicale acceptée permet à l'équipe de ré-identification de consulter l'identité de personnes que l'entrepôt ne connaît que sous un pseudonyme. Vous en êtes prévenu parce que vous êtes désigné comme délégué à la protection des données.
+
+    Demande : n° {number}
+    Référence dans l'établissement : {reference}
+    Enregistrée : le {recorded_at}, par {recorded_by}
+    Acceptée : le {decided_at}, par {decided_by}
+    Personnes désignées : {people}
+    Identités consultables jusqu'au : {open_until}
+
+    La plateforme n'ajoute à ce message ni identité ni pseudonyme de patient ; la référence est celle que l'équipe a saisie. Le registre des demandes garde la trace de chaque consultation.
+
+    Ne répondez pas à ce message, que la plateforme envoie elle-même : adressez-vous à l'équipe de ré-identification, avec ce numéro.

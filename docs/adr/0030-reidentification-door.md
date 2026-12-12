@@ -48,4 +48,4 @@ Two things decide where such a service can run. It needs the keys of the table o
 - The name the team types is the host's, unless the site gives another (`reidentification_name`), which its name servers must then know. Browsers must trust the site's root, as for the identity provider.
 - One server holds the sessions: restarting it signs everyone out.
 - **The proofs leave requests in the register**, recorded by made-up people named `proof-…`: nothing is ever erased from it. Where no made-up patient was deposited, they look up a pseudonym that nobody has.
-- The data-protection officer is not told of an emergency yet (SEC-REI-3), and the warehouse is not asked for someone's data by their pseudonym (SEC-REI-1). Note, 2026-12-12: it is since [ADR 31](0031-rights.md), by another service than this one.
+- The data-protection officer is not told of an emergency yet (SEC-REI-3), and the warehouse is not asked for someone's data by their pseudonym (SEC-REI-1). Note, 2026-12-12: it is since [ADR 31](0031-rights.md), by another service than this one; and the officer is written to since [ADR 33](0033-emergency-alert.md).

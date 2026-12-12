@@ -1,0 +1,9 @@
+[Unit]
+Description=Look every minute for medical emergencies the officer was not told of
+
+[Timer]
+OnCalendar=minutely
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

@@ -42,7 +42,8 @@ class Table:
 
     def __init__(self, nominative: Open, keys: Keys) -> None:
         self.keys = keys
-        self.intake, self.team = nominative(WRITES), nominative(READS)
+        self.nominative = nominative
+        self.intake, self.team = self.writes(), nominative(READS)
         self.owner = nominative(None)
         filed = Correspondence(self.intake, keys)
         with self.intake.transaction():
@@ -52,6 +53,10 @@ class Table:
                 [Newcomer(f"IPP{n}", {"nom": f"Exemple {n}"}, date(2026, 1, 1)) for n in (1, 2)],
             )
         self.first, self.second = given["IPP1"], given["IPP2"]
+
+    def writes(self) -> Connection:
+        """As the intake zone's service signs in: another connection each time."""
+        return self.nominative(WRITES)
 
     def ask(self, *pseudonyms: Pseudonym, by: str = ASKS) -> int:
         return ask(self.team, self.keys, by, Purpose.HEALTH_RISK, "D-1", pseudonyms=pseudonyms)
@@ -232,6 +237,7 @@ def test_the_register_says_who_asked_why_and_who_accepted(table: Table) -> None:
         first.decided_at,
         True,
         first.decided_at + timedelta(days=7),
+        None,
         None,
         None,
     )

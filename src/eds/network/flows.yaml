@@ -25,6 +25,10 @@ externals:
     site_port: true
   - id: dns
     label: Serveurs de noms de l'établissement
+  - id: mail-relay
+    label: Relais de messagerie de l'établissement
+    # The port is the site's: the one its relay takes messages on, under TLS.
+    site_port: true
   - id: ntp
     label: Serveurs de temps de l'établissement
   - id: package-mirror
@@ -141,6 +145,14 @@ flows:
     purpose: >-
       Vérification auprès du fournisseur d'identité de la connexion des membres de l'équipe
       restreinte de ré-identification
+  - id: officer-mail
+    source: intake
+    destination: mail-relay
+    protocol: tcp
+    channel: tls
+    purpose: >-
+      Message au délégué à la protection des données pour chaque demande d'urgence médicale
+      acceptée ; la plateforme n'y ajoute ni identité ni pseudonyme
   - id: backups
     source: services
     destination: backup-storage

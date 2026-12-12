@@ -5,8 +5,8 @@
 # platform needs is installed by the platform.
 #
 # `site` is the hospital's side of the lab: the package proxy its servers are
-# allowed to use, the storage they save to and the directory people sign in
-# with, on a machine that is not part of the platform.
+# allowed to use, the storage they save to, the directory people sign in with
+# and the mail relay, on a machine that is not part of the platform.
 FROM debian:13@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2 AS host
 
 RUN apt-get update \
@@ -51,6 +51,7 @@ RUN printf '%s\n' \
         apt-cacher-ng \
         ldap-utils \
         openssl \
+        python3-aiosmtpd \
         slapd \
     && rm -rf /var/lib/apt/lists/* \
     && sed -i 's|^SLAPD_SERVICES=.*|SLAPD_SERVICES="ldapi:///"|' /etc/default/slapd \
@@ -60,6 +61,11 @@ COPY lab-directory-setup.sh /usr/local/sbin/lab-directory-setup
 COPY lab-directory-setup.service /etc/systemd/system/lab-directory-setup.service
 RUN chmod 0755 /usr/local/sbin/lab-directory-setup \
     && systemctl enable lab-directory-setup.service
+
+# The mail relay, which takes what is written to the data-protection officer.
+COPY lab-mail-relay.py /usr/local/lib/lab-mail-relay.py
+COPY lab-mail-relay.service /etc/systemd/system/lab-mail-relay.service
+RUN systemctl enable lab-mail-relay.service
 
 # The backup storage: an SFTP account per platform host, named after it.
 COPY lab-backup-storage.conf /etc/ssh/sshd_config.d/lab-backup-storage.conf

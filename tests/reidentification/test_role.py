@@ -23,17 +23,25 @@ def read(path: Path) -> Any:
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
-def rendered(text: str, known: dict[str, Any]) -> str:
+def render(role: Path, text: str, known: dict[str, Any]) -> str:
+    """One of a role's templates, or an expression of its tasks."""
     environment = Environment(
-        loader=FileSystemLoader([ROLE / "templates", ROLES / "pki" / "templates"]),
+        loader=FileSystemLoader([role / "templates", ROLES / "pki" / "templates"]),
         undefined=StrictUndefined,
         trim_blocks=True,
         autoescape=select_autoescape(),
     )
     environment.filters["to_nice_json"] = lambda held, **_: json.dumps(held)
     environment.filters["dirname"] = lambda held: str(Path(held).parent)
+    environment.filters["dict2items"] = lambda held: [
+        {"key": key, "value": value} for key, value in held.items()
+    ]
     template = environment.get_template(text) if text.endswith(".j2") else None
     return (template or environment.from_string(text)).render(known)
+
+
+def rendered(text: str, known: dict[str, Any]) -> str:
+    return render(ROLE, text, known)
 
 
 GIVEN = {
@@ -63,14 +71,18 @@ def known(**set_by_the_site: Any) -> dict[str, Any]:
     return held
 
 
-def unit(name: str, **more: Any) -> dict[str, list[str]]:
+def parsed(unit: str) -> dict[str, list[str]]:
     """A unit's settings, each with every value it is given."""
     held: dict[str, list[str]] = {}
-    for line in rendered(name, known() | more).splitlines():
+    for line in unit.splitlines():
         if "=" in line and not line.startswith("#"):
             setting, _, value = line.partition("=")
             held.setdefault(setting, []).append(value)
     return held
+
+
+def unit(name: str, **more: Any) -> dict[str, list[str]]:
+    return parsed(rendered(name, known() | more))
 
 
 def test_the_service_reads_the_settings_the_role_writes() -> None:
@@ -214,7 +226,7 @@ def test_the_door_opens_once_its_host_has_what_it_needs() -> None:
     plays = read(DEPLOY / "site.yml")
     (play,) = [play for play in plays if "reidentification" in (play.get("roles") or [])]
     # The keys are drawn just before, by the service that loads deposits.
-    assert play["roles"] == ["intake", "reidentification"]
+    assert play["roles"] == ["intake", "reidentification", "officer"]
     assert play["hosts"] == "intake[0]"
     for playbook in ("unlock.yml", "renew.yml"):
         *_, last = [

@@ -1,0 +1,42 @@
+# The hospital's data-protection officer is written to when a medical emergency
+# opens identities (ADR 33), by the first host of the intake zone. To be
+# deployed after the role `reidentification`, whose requests it tells of.
+
+# The site declares, for every host, `eds_blueprint_officer`:
+#   address     the officer's mailbox
+#   sender      the address the platform writes from; the hospital's mail relay
+#               takes it from this host without a password. Someone reads it:
+#               what the relay could not deliver comes back there
+#   relay       the name on the relay's certificate, which this host resolves to
+#               an address of `mail-relay` in `eds_blueprint_externals`
+#   encryption  `tls` from the first byte, or `starttls`
+# and `officer_relay_root`, a PEM file of the deploying machine: the root of the
+# authority that signed the relay's certificate, unless Debian trusts it.
+
+# What the service reads (`OFFICER` in src/eds/host.py).
+officer_settings: /etc/eds-blueprint/officer.json
+officer_trusted: /etc/eds-blueprint/mail-root.pem
+officer_relay_port: "{{ eds_blueprint_externals['mail-relay'].port }}"
+# Asks the relay whether it would take a message to the officer, and sends
+# none: as the service does, with the host's certificate handed over for it.
+officer_asks:
+  - systemd-run
+  - --quiet
+  - --wait
+  - --pipe
+  - --collect
+  - --property=User={{ intake_account }}
+  - --property=Group={{ intake_account }}
+  - --property=LoadCredential=host.crt:{{ intake_certificate }}/host.crt
+  - --property=LoadCredential=host.key:{{ intake_certificate }}/host.key
+  - --property=NoNewPrivileges=true
+  - --property=ProtectSystem=strict
+  - --property=ProtectHome=true
+  - --property=PrivateTmp=true
+  - --property=RuntimeMaxSec=5min
+  - --
+  - /usr/bin/python3
+  - -I
+  - "{{ software_product }}"
+  - tell-officer
+  - --check

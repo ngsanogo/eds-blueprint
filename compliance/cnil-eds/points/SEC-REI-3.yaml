@@ -9,20 +9,76 @@ allows_na: true
 type: mixed
 component: rights
 phase: 5
-state: planned
-planned: >-
-  Une procédure d'urgence restituera l'identité d'un patient à partir de son pseudonyme, avec un
-  motif obligatoire et une alerte au délégué à la protection des données.
-establishment: L'établissement valide la procédure de ré-identification d'urgence.
+state: delivered
+response: >-
+  Un membre de l'équipe restreinte enregistre une demande au motif d'urgence médicale : pseudonymes
+  des patients et référence de l'établissement. Dès qu'un second membre l'accepte, son auteur, et lui
+  seul, lit à l'écran, pendant une semaine, les données identifiantes que donne la table de
+  correspondance ; la plateforme n'en produit pas de fichier. Un courriel au délégué à la protection
+  des données est proposé au relais de messagerie de l'établissement dans la minute, puis chaque
+  minute jusqu'à ce qu'il le prenne. Il donne le numéro de la demande, sa référence, les comptes des
+  deux membres et le nombre de patients ; la plateforme n'y ajoute ni identité ni pseudonyme de
+  patient. Elle sait que le relais l'a pris, non que le délégué l'a lu. Le registre garde la demande,
+  la décision, l'heure de remise au relais et chaque consultation.
+establishment: >-
+  L'établissement valide la procédure : qui peut déclarer une urgence, comment l'équipe vérifie que
+  la demande vient d'un professionnel de santé habilité, comment joindre deux de ses membres aux
+  heures où une urgence peut survenir, ce que le délégué fait de l'alerte, et qui le prévient, par
+  quel moyen, quand elle ne part pas. Il s'assure que son relais prend les messages de ce serveur,
+  pour le délégué seul, et qu'une boîte relevée reçoit les avis de non-remise. Il vérifie par un
+  exercice que le délégué reçoit le message.
 proofs:
 - id: emergency-reidentification
   scope: product
   claim: >-
-    La procédure d'urgence restitue l'identité à partir du pseudonyme, exige un motif et alerte le
-    délégué à la protection des données.
-  test: null
+    Une demande d'urgence médicale acceptée par un second membre restitue l'identité à partir du
+    pseudonyme ; l'alerte découle de cette acceptation, et aucune consultation ne peut la retirer.
+  test: tests/nominative/test_officer.py::test_nothing_opens_before_what_the_officer_is_told_is_written
+- id: emergency-officer-told
+  scope: product
+  claim: >-
+    Le relais de messagerie reçoit, pour le délégué à la protection des données, un message par
+    urgence médicale acceptée, qui dit qui l'a demandée et acceptée ; la plateforme n'y ajoute ni
+    identité ni pseudonyme de patient.
+  test: tests/nominative/test_officer.py::test_the_officer_is_told_of_an_emergency_once
+- id: emergency-reference-names-nobody
+  scope: product
+  claim: Une référence qui contient un pseudonyme est refusée, par la base elle-même.
+  test: tests/nominative/test_officer.py::test_a_reference_holds_no_pseudonym
+- id: emergency-alert-kept
+  scope: product
+  claim: >-
+    Une alerte que le relais de messagerie ne prend pas reste à envoyer, même une fois la demande
+    close.
+  test: tests/nominative/test_officer.py::test_what_the_relay_did_not_take_is_sent_again
+- id: emergency-alerts-apart
+  scope: product
+  claim: >-
+    Un message que le relais refuse, ou sur lequel il raccroche, n'empêche pas les suivants de partir.
+  test: tests/nominative/test_officer.py::test_a_message_the_relay_will_not_take_keeps_no_other_waiting
+- id: emergency-on-the-site
+  scope: deployment
+  claim: >-
+    Sur le site déployé, une urgence médicale acceptée ouvre l'identité aussitôt et le message
+    arrive dans la boîte du délégué à la protection des données.
+  test: tests/deployment/test_reidentification.py::test_the_officer_is_told_of_each_medical_emergency
+- id: emergency-relay-ready
+  scope: deployment
+  claim: >-
+    Le relais de messagerie de l'établissement accepterait, au moment de la vérification et par une
+    connexion chiffrée, un message de la plateforme pour le délégué à la protection des données.
+  test: tests/deployment/test_reidentification.py::test_the_hospitals_relay_would_take_a_message_to_the_officer
+- id: nominative-consultations-traced
+  scope: deployment
+  claim: >-
+    Sur le site déployé, une consultation d'identités se retrouve, avec son motif, dans l'entrepôt
+    de traces, même annulée par celui qui l'a faite.
+  test: tests/deployment/test_reidentification.py::test_a_consultation_is_in_the_trace_store_even_taken_back
 evidence:
 - kind: generated-report
   description: Trace de chaque ré-identification d'urgence
 - kind: site-document
   description: Procédure de ré-identification d'urgence validée
+- kind: site-attestation
+  description: >-
+    Exercice : le délégué à la protection des données a reçu le message d'une demande d'essai
