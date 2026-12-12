@@ -1,0 +1,33 @@
+[Unit]
+Description=Select in the traces what a person must read, and write it up, for every {{ traces_review_every }} due
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 {{ traces_review_tool }} --every {{ traces_review_every }}
+# A month of a large site's traces is read well within that.
+TimeoutStartSec=2h
+Nice=10
+IOSchedulingClass=idle
+# It reads the traces, writes its reports and nothing else, and talks to no one.
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ReadOnlyPaths={{ traces_store }}
+ReadWritePaths={{ traces_review_store }}
+ProtectHome=true
+PrivateTmp=true
+PrivateNetwork=true
+ProtectControlGroups=true
+UMask=0077
+{% if eds_blueprint_confine_system_calls | default(true) %}
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+{% endif %}

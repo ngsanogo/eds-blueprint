@@ -70,6 +70,7 @@ EXPORT_FOLDERS = {
     Export.HOST_RULESETS: "pieces/regles-de-filtrage",
     Export.TLS_PARAMETERS: "pieces/parametres-tls",
     Export.SIGN_IN_TRIAL: "pieces/essai-d-authentification",
+    Export.TRACE_REVIEW: "pieces/controle-des-traces",
     Export.ENTITLEMENT_PROFILES: "pieces/profils-d-habilitation",
 }
 # How to obtain a piece that is not attached; `eds audit` always attaches the others.

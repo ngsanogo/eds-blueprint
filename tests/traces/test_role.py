@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import ssl
 from pathlib import Path
 from typing import Any
@@ -8,8 +9,9 @@ import yaml
 
 from eds.backup.save import LONGEST_DAYS
 from eds.network.matrix import Channel, Zone, platform_matrix
+from eds.pki.emergency import EMERGENCY_PUBLIC_KEY, create_emergency_key
 from eds.pki.policy import GROUPS, suite_conforms
-from eds.traces import purge
+from eds.traces import purge, review
 from eds.traces.purge import retention
 
 DEPLOY = Path(__file__).parents[2] / "deploy"
@@ -60,3 +62,61 @@ def test_the_role_installs_the_purge_the_product_proves() -> None:
 def test_the_purge_counts_the_copies_the_backups_keep() -> None:
     """A trace's copy outlives it by what a backup lives on the storage, and no more."""
     assert defaults()["traces_copies_days"] == LONGEST_DAYS
+
+
+def test_the_role_installs_the_review_the_product_proves() -> None:
+    settings = defaults()
+    source = settings["traces_review_tool_source"].replace("{{ playbook_dir }}", str(DEPLOY))
+    assert Path(source).resolve() == Path(review.__file__).resolve()
+    # Every week or every month, as the review itself allows: at least every two months.
+    assert set(settings["traces_review_calendar"]) == set(review.EVERY)
+    assert settings["traces_review_every"] in review.EVERY
+    assert settings["traces_review_settings"] == str(review.SETTINGS)
+
+
+def test_the_review_is_set_within_what_it_accepts(tmp_path: Path) -> None:
+    """The role's settings, with the site's hosts, are taken by the review as they are."""
+    settings = defaults()
+    template = (ROLE / "templates" / "trace-review.json.j2").read_text(encoding="utf-8")
+    named = set(re.findall(r'^\s*"(\w+)":', template, flags=re.MULTILINE))
+    raw = {
+        "store": settings["traces_store"],
+        "reports": settings["traces_review_store"],
+        "collector": "svc",
+        "hosts": {"192.0.2.11": "svc"},
+        "working_hours": settings["traces_review_working_hours"],
+        "failures": settings["traces_review_failures"],
+        "volumes": settings["traces_review_volumes"],
+        "late_minutes": settings["traces_review_late_minutes"],
+        "emergency_authorities": [create_emergency_key(tmp_path, b"made up").read_text()],
+    }
+    assert named == set(raw)
+    taken = review.settings_from(raw)
+    assert (taken.failures, taken.zone.key) == (5, "Europe/Paris")
+    # The key the offline authority writes is the one the role hands to the review.
+    assert settings["traces_review_emergency_key"].endswith(f"/{EMERGENCY_PUBLIC_KEY}")
+    assert len(taken.emergency) == 1
+
+
+def test_the_review_reads_the_traces_writes_its_reports_and_reaches_no_one() -> None:
+    unit = (ROLE / "templates" / "eds-blueprint-traces-review.service.j2").read_text(
+        encoding="utf-8"
+    )
+    lines = set(unit.splitlines())
+    assert {
+        "NoNewPrivileges=true",
+        "CapabilityBoundingSet=",
+        "ProtectSystem=strict",
+        "ReadOnlyPaths={{ traces_store }}",
+        "ReadWritePaths={{ traces_review_store }}",
+        "PrivateNetwork=true",
+        "UMask=0077",
+    } <= lines
+    assert "--every {{ traces_review_every }}" in unit
+    assert [line for line in lines if line.startswith("ReadWritePaths=")] == [
+        "ReadWritePaths={{ traces_review_store }}"
+    ]
+
+
+def test_the_reports_are_purged_with_the_traces_they_quote() -> None:
+    assert "traces_review_store" in defaults()["traces_stores"]

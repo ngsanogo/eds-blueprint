@@ -43,6 +43,7 @@ from eds.network.topology import Topology, resolve
 from eds.pki.policy import GROUPS, OUTSIDE_TLS12, WEAK_GROUP
 from tests.deployment.access import Access
 from tests.deployment.directory import DirectoryTrial
+from tests.deployment.reviewing import Review
 
 DEPLOY = Path(__file__).parents[2] / "deploy"
 PLAYBOOK = Path(__file__).with_name("observe.yml")
@@ -115,6 +116,8 @@ class Site:
     access: Access
     # What people of the establishment's directory met when they signed in, then.
     directory: DirectoryTrial
+    # The report of the traces of all that, asked for as an operator does.
+    review: Review
 
     def outcome(self, machine: str, address: object, port: int) -> str:
         return self.observations[machine].connections[(str(address), port)]

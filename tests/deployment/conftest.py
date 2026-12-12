@@ -13,8 +13,8 @@ installation you answer for.
 They run on an administrator's workstation, as the administrator the
 inventory deploys with. An administrator's tries come first (`access.py`),
 then people of the establishment's directory sign in (`directory.py`), then
-the site is observed once per session (`observing.py`); the tests only read
-what was seen.
+the site is observed once per session (`observing.py`), then the traces of
+all that are reviewed (`reviewing.py`); the tests only read what was seen.
 """
 
 from __future__ import annotations
@@ -37,6 +37,7 @@ from tests.deployment.observing import (
     observe,
     resolve_target,
 )
+from tests.deployment.reviewing import ask_review
 
 
 @pytest.fixture(scope="session")
@@ -90,6 +91,7 @@ def site(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactor
         tmp_path_factory.mktemp("observations"),
         access.request(topology),
     )
+    review = ask_review(inventory, tmp_path_factory.mktemp("review"))
     return Site(
         matrix=matrix,
         topology=topology,
@@ -100,4 +102,5 @@ def site(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactor
         observations=observations,
         access=access,
         directory=directory,
+        review=review,
     )

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Review of the traces** ([ADR 19](docs/adr/0019-trace-review.md), SEC-JOU-3). The trace collector writes, every month or every week, the report of the traces it received: repeated failures, accounts the identity provider closed, access outside working hours, unusual volumes, gaps in the collection, and what administrators did. `review.yml` writes the report of any days asked for and hands the reports over. An inventory needs nothing new; `traces_review_*` in the role's defaults says what a site may set.
+
 What the repository says is brought in line with what it does and proves.
 
 - **Registry.** Each point carries a `state` (`delivered`, `partial`, `planned`, `site`) that the loader checks against its proofs. Its text is split by what it can claim: `response` holds only what the platform does today and a test proves, `planned` holds what is not built yet, in the future tense, and `establishment` holds what only the establishment can establish. A planned or partly delivered point is never answered "Vrai".

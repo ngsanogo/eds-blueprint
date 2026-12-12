@@ -15,6 +15,16 @@
   run_once: true
   changed_when: false
 
+- name: Check that the traces are reviewed every month or every week
+  ansible.builtin.assert:
+    that: traces_review_every in traces_review_calendar
+    fail_msg: >-
+      The référentiel asks for a review of the traces at least every two months: set
+      traces_review_every to one of {{ traces_review_calendar | list | join(', ') }}, not
+      {{ traces_review_every }}.
+    quiet: true
+  run_once: true
+
 - name: Install the trace service
   ansible.builtin.apt:
     name: [rsyslog, rsyslog-relp]
@@ -48,6 +58,56 @@
     owner: root
     group: root
     mode: "0600"
+
+- name: Review the traces on a schedule, on the collector (ADR 19)
+  when: inventory_hostname == traces_collector
+  block:
+    - name: Install the review of the traces
+      ansible.builtin.copy:
+        src: "{{ traces_review_tool_source }}"
+        dest: "{{ traces_review_tool }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Create the store of the review's reports
+      ansible.builtin.file:
+        path: "{{ traces_review_store }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Have the review check what it is to select, before it is kept
+      ansible.builtin.command:
+        argv: [/usr/bin/python3, "{{ traces_review_tool }}", --check]
+        stdin: "{{ lookup('ansible.builtin.template', 'trace-review.json.j2') }}"
+      changed_when: false
+
+    - name: Say what the review selects
+      ansible.builtin.template:
+        src: trace-review.json.j2
+        dest: "{{ traces_review_settings }}"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Install the scheduled review
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+      loop: [eds-blueprint-traces-review.service, eds-blueprint-traces-review.timer]
+      register: traces_review
+
+    - name: Review on schedule, from now on and after a boot
+      ansible.builtin.systemd_service:
+        name: eds-blueprint-traces-review.timer
+        enabled: true
+        state: "{{ 'restarted' if traces_review is changed else 'started' }}"
+        daemon_reload: "{{ traces_review is changed }}"
 
 - name: Install the daily purge
   ansible.builtin.template:

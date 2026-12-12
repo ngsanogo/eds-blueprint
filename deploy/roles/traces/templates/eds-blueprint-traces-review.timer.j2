@@ -1,0 +1,10 @@
+[Unit]
+Description=Write the report of the traces of every {{ traces_review_every }} due, for a person to read
+
+[Timer]
+OnCalendar={{ traces_review_calendar[traces_review_every] }}
+# Run at the next start when the host was down: the review writes every report it owes.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

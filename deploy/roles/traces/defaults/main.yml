@@ -47,7 +47,44 @@ traces_sessions_authorities: /etc/eds-blueprint/sessions-authorities.crt
 # What the store negotiates, within the platform's TLS policy (OpenSSL's names).
 traces_sessions_tls12: [ECDHE-ECDSA-AES256-GCM-SHA384, ECDHE-ECDSA-AES128-GCM-SHA256]
 traces_sessions_tls13: [TLS_AES_256_GCM_SHA384, TLS_AES_128_GCM_SHA256, TLS_CHACHA20_POLY1305_SHA256]
+# The periodic review of the traces (ADR 19): the collector writes, every
+# month, or every week, the report of what a program selects in the traces of
+# the period before, for a holder of the profile `trace-reviewer` to read.
+traces_review_every: month
+traces_review_store: /var/log/eds-blueprint/reviews
+traces_review_tool: /usr/local/lib/eds-blueprint/review_traces.py
+# The review, as the product ships it.
+traces_review_tool_source: "{{ playbook_dir }}/../src/eds/traces/review.py"
+# Where the review reads them: `SETTINGS` in src/eds/traces/review.py.
+traces_review_settings: /etc/eds-blueprint/trace-review.json
+# The site's working hours: a sign-in, an SSH connection or an action as root
+# outside them is selected.
+traces_review_working_hours:
+  zone: Europe/Paris
+  days: [mon, tue, wed, thu, fri]
+  from: "07:00"
+  until: "20:00"
+# Failures selected: this many within so many minutes, of one account or from one address.
+traces_review_failures:
+  count: 5
+  within_minutes: 60
+# A day selected: an account did one thing at least `least` times, and more
+# than `factor` times as often as on its median day of the period.
+traces_review_volumes:
+  factor: 3
+  least: 20
+# A trace selected for arriving this many minutes after it was written, or before.
+traces_review_late_minutes: 60
+# The emergency authority's public key, beside the site's root (`eds pki emergency-key`):
+# every connection with a certificate it signed is selected, whatever the certificate says.
+traces_review_emergency_key: "{{ pki_root_dir }}/ssh_emergency_ca.pub"
+# When the schedule writes: the first of the month, or Monday, early.
+traces_review_calendar:
+  month: "*-*-01 05:00:00 UTC"
+  week: "Mon *-*-* 05:00:00 UTC"
+
 # Every store this host keeps, purged with the same retention.
 traces_stores: >-
-  {{ ([traces_store, traces_sessions_store] if inventory_hostname == traces_collector else [])
+  {{ ([traces_store, traces_sessions_store, traces_review_store]
+      if inventory_hostname == traces_collector else [])
      + [traces_held_store] }}
