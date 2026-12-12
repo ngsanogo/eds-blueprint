@@ -190,7 +190,8 @@ def test_no_task_runs_once_within_a_block_that_skips_hosts() -> None:
 
 
 ROLES = DEPLOY / "roles"
-VARIABLE = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b")
+# A variable's name, unless the expression says what to take when nothing defines it.
+VARIABLE = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b(?!\s*\|\s*default\()")
 
 
 class Reached:

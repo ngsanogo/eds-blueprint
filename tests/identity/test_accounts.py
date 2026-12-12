@@ -133,7 +133,7 @@ def test_administration_passwords_renew_on_a_schedule(shipped: Profiles) -> None
 
 
 def test_the_realm_names_who_manages_accounts_and_who_renews(shipped: Profiles) -> None:
-    given = realm(shipped)
+    given = realm(shipped, "https://reidentification.example.org")
     assert given["identity_manager"] == IDENTITY_MANAGER
     assert set(given["manager_roles"]) == MANAGER_ROLES
     assert set(given["privileged_groups"]) == privileged_groups(shipped)

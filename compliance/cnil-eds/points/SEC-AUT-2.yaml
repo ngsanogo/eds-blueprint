@@ -12,10 +12,10 @@ state: partial
 response: >-
   L'accès d'administration délègue l'authentification au fournisseur d'identité : seul un certificat
   délivré après une connexion à deux facteurs ouvre les serveurs, hors certificat d'urgence, signé
-  hors ligne et nommé comme tel.
+  hors ligne et nommé comme tel. La porte de l'équipe de ré-identification délègue de même.
 planned: >-
-  Tous les points d'entrée, internes comme externes, délégueront l'authentification au fournisseur
-  d'identité : les espaces de travail et le portail suivront.
+  Tous les autres points d'entrée, internes comme externes, délégueront l'authentification au
+  fournisseur d'identité : les espaces de travail et le portail suivront.
 proofs:
 - id: administration-delegates
   scope: deployment
@@ -23,6 +23,12 @@ proofs:
     L'accès d'administration aux serveurs n'est ouvert que par un certificat que l'autorité délivre
     après une connexion à deux facteurs auprès du fournisseur d'identité.
   test: tests/deployment/test_administration.py::test_only_a_certificate_the_platform_signed_for_the_person_opens_the_servers
+- id: reidentification-behind-two-factors
+  scope: deployment
+  claim: >-
+    La porte de l'équipe de ré-identification n'ouvre de session qu'après celle du fournisseur
+    d'identité, mot de passe et second facteur compris.
+  test: tests/deployment/test_reidentification.py::test_only_the_restricted_team_comes_in
 - id: every-entry-point-delegates
   scope: deployment
   claim: >-

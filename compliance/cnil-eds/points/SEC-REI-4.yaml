@@ -8,17 +8,20 @@ allows_na: false
 type: mixed
 component: rights
 phase: 5
-state: planned
-planned: >-
-  Seuls les membres de l'équipe restreinte de ré-identification pourront exécuter ces procédures.
+state: delivered
+response: >-
+  Une identité ne se consulte qu'à une porte de la plateforme, qui n'ouvre qu'aux titulaires du profil
+  de ré-identification, après une authentification à deux facteurs. Qui n'a pas ce profil est refusé,
+  et ce refus est tracé.
 establishment: >-
   L'établissement forme spécifiquement les membres de cette équipe et en garde les attestations.
 proofs:
 - id: reidentification-team-only
   scope: deployment
   claim: >-
-    Seuls les membres de l'équipe restreinte de ré-identification peuvent exécuter ces procédures.
-  test: null
+    Sur le site déployé, seuls les titulaires du profil de ré-identification peuvent enregistrer une
+    demande, en décider ou consulter une identité.
+  test: tests/deployment/test_reidentification.py::test_only_the_restricted_team_comes_in
 evidence:
 - kind: site-document
   description: Attestations de formation des membres de l'équipe restreinte

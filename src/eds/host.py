@@ -13,6 +13,7 @@ The deployment hands each host that needs it the product's code in one file
     python3 -I eds.pyz keep-to-retention
     python3 -I eds.pyz lend-renewal | end-renewal
     python3 -I eds.pyz renew-keys [--check]
+    python3 -I eds.pyz open-reidentification
 
 A command says on its standard output what it did, one thing per line, and
 nothing when it did nothing. What keeps it from its work is said on its
@@ -51,6 +52,8 @@ CANNOT_RUN = 2
 # where systemd hands that service the keys and the certificate it signs in with.
 INTAKE = Path("/etc/eds-blueprint/intake.json")
 CREDENTIALS = "CREDENTIALS_DIRECTORY"
+# What it writes of the restricted team's door (role `reidentification`).
+REIDENTIFICATION = Path("/etc/eds-blueprint/reidentification.json")
 # Where the deployment puts what the site gives of OMOP's vocabulary, and finds
 # the codes that have no meaning in it (role `vocabulary`).
 VOCABULARY = Path("/var/lib/eds-blueprint-vocabulary")
@@ -328,6 +331,21 @@ def _renew_keys(settings: Path, credentials: Path, *, check: bool) -> int:
         raise CannotError(f"the keys are the ones before: {_about(error)}") from error
 
 
+def _open_reidentification(settings: Path) -> int:
+    from eds.intake.settings import SettingsError
+    from eds.nominative.keys import KeysError
+    from eds.reidentification.serve import serve
+    from eds.reidentification.settings import read_settings
+
+    try:
+        serve(read_settings(settings))
+    except (SettingsError, KeysError) as error:
+        raise CannotError(str(error)) from error
+    except OSError as error:
+        raise CannotError(f"the door cannot open: {_about(error)}") from error
+    return 0
+
+
 def _credentials() -> Path:
     return Path(os.environ.get(CREDENTIALS, "/nonexistent"))
 
@@ -369,6 +387,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     renewal.add_argument(
         "--check", action="store_true", help="only print the rank of the keys that open it"
     )
+    commands.add_parser(
+        "open-reidentification", help="serve the pages the restricted team looks identities up in"
+    )
     arguments = parser.parse_args(argv)
     try:
         match arguments.command:
@@ -390,6 +411,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _lend_renewal(arguments.command == "lend-renewal")
             case "renew-keys":
                 return _renew_keys(INTAKE, _credentials(), check=arguments.check)
+            case "open-reidentification":
+                return _open_reidentification(REIDENTIFICATION)
             case _:
                 return _load_deposits(INTAKE, _credentials())
     except CannotError as error:

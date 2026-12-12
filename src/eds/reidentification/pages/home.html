@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% macro listed(requests) %}
+<ul class="demandes">
+{% for one in requests %}
+<li><a href="/demandes/{{ one.number }}">
+<span class="numero">n° {{ one.number }}</span>
+<span class="motif">{{ purposes[one.purpose].label }}</span>
+<span>{{ one.reference }}</span>
+<span>{{ one.people | people }}</span>
+<span class="suite">
+{%- if one.accepted is none and one.open_until > now %}enregistrée par {{ one.recorded_by }}
+{%- elif one.accepted is none %}close sans décision
+{%- elif not one.accepted %}refusée par {{ one.decided_by }}
+{%- elif one.open_until > now %}ouverte jusqu’au {{ one.open_until | moment }}
+{%- else %}close, acceptée par {{ one.decided_by }}
+{%- endif %}</span>
+</a></li>
+{% endfor %}
+</ul>
+{% endmacro %}
+{% block title %}Demandes{% endblock %}
+{% block content %}
+<h1>Demandes</h1>
+<p class="chapeau">Une identité se consulte pour une demande qu’une personne enregistre et qu’une autre accepte.</p>
+<p class="actions"><a class="bouton principal" href="/demandes/nouvelle">Enregistrer une demande</a></p>
+<h2>À décider</h2>
+{% if to_decide %}{{ listed(to_decide) }}{% else %}<p class="rien">Aucune demande n’attend votre décision.</p>{% endif %}
+{% if to_open %}<h2>Acceptées, à ouvrir</h2>{{ listed(to_open) }}{% endif %}
+{% if waiting %}<h2>Les vôtres, en attente d’une autre personne</h2>{{ listed(waiting) }}{% endif %}
+{% if others %}<h2>Les autres</h2>{{ listed(others) }}{% endif %}
+{% endblock %}

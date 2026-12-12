@@ -132,13 +132,31 @@ def ask(
     return int(row[0])
 
 
+# How many of the requests that are closed are read: the register keeps them all.
+CLOSED_READ = 100
+
+
 def requests(connection: Connection) -> tuple[Request, ...]:
-    """Every request recorded, the last one first."""
+    """The requests that are open and the last of the others, the latest first."""
     rows = connection.execute(
         "select number, purpose, reference, people, recorded_by, recorded_at, decided_by, "
-        "decided_at, accepted, open_until from correspondence.request order by number desc"
+        "decided_at, accepted, open_until from correspondence.request "
+        "where open_until > now() or number in (select number from correspondence.request "
+        "where open_until <= now() order by number desc limit %s) order by number desc",
+        [CLOSED_READ],
     ).fetchall()
     return tuple(Request(row[0], Purpose(row[1]), *row[2:]) for row in rows)
+
+
+def request(connection: Connection, number: int) -> Request:
+    row = connection.execute(
+        "select number, purpose, reference, people, recorded_by, recorded_at, decided_by, "
+        "decided_at, accepted, open_until from correspondence.request where number = %s",
+        [number],
+    ).fetchone()
+    if row is None:
+        raise RequestError(Reason.UNKNOWN)
+    return Request(row[0], Purpose(row[1]), *row[2:])
 
 
 def named(connection: Connection, keys: Keys, request: int) -> tuple[Pseudonym | Named, ...]:

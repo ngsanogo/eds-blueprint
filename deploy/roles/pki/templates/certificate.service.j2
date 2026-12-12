@@ -1,0 +1,23 @@
+[Unit]
+Description=Renew {{ pki_renewed }} from the internal authority
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+{% if pki_renewed_account != 'root' %}
+User={{ pki_renewed_account }}
+Group={{ pki_renewed_account }}
+CapabilityBoundingSet=
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths={{ pki_renewed_files | dirname }}
+ProtectHome=true
+PrivateTmp=true
+UMask=0077
+# The tool keeps nothing: it is told all it needs below.
+Environment=STEPPATH=/tmp/step
+{% endif %}
+# Runs only once the certificate has lived {{ pki_renew_after_percent }} % of its life.
+ExecCondition=/usr/bin/step certificate needs-renewal {{ pki_renewed_files }}.crt --expires-in {{ pki_renew_after_percent }}%%
+ExecStart=/usr/bin/step ca renew --force --ca-url {{ pki_authority_url }} --root {{ pki_tls }}/root_ca.crt {{ pki_renewed_files }}.crt {{ pki_renewed_files }}.key

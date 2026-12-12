@@ -1,0 +1,50 @@
+# Keeps one client of the realm (`identity_wanted`) as the product defines it:
+# one that differs is made again.
+
+- name: Ask for a token with the deployment key
+  ansible.builtin.include_tasks: token.yml
+
+- name: Look for the client
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/clients?clientId={{ identity_wanted.clientId }}"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+  register: identity_found_client
+  no_log: true
+
+- name: Compare it with what the product defines
+  ansible.builtin.command:
+    argv: [eds, identity, client-drift]
+    stdin: "{{ {'wanted': identity_wanted, 'held': identity_found_client.json[0]} | to_json }}"
+  delegate_to: localhost
+  become: false
+  register: identity_client_drift
+  changed_when: false
+  when: identity_found_client.json | length > 0
+
+- name: Remove the client, which differs from its definition
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/clients/{{ identity_found_client.json[0].id }}"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+    status_code: 204
+  when: identity_found_client.json | length > 0 and identity_client_drift.stdout | from_json | length > 0
+  changed_when: true
+  no_log: true
+
+- name: Make the client from its definition
+  ansible.builtin.uri:
+    url: "{{ identity_admin }}/{{ identity_realm.name }}/clients"
+    ca_path: "{{ identity_certificate }}/root_ca.crt"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ identity_token.json.access_token }}"
+    body_format: json
+    body: "{{ identity_wanted }}"
+    status_code: 201
+  when: identity_found_client.json | length == 0 or identity_client_drift.stdout | from_json | length > 0
+  changed_when: true
+  no_log: true

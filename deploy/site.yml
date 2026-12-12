@@ -99,12 +99,13 @@
     - completeness
 
 # Before the backups, which save the secrets store once it holds the keys drawn here.
-- name: Let the declared sources deposit, and load what they deposit
+- name: Let the declared sources deposit, load what they deposit, and let the restricted team ask who is who
   hosts: intake[0]
   any_errors_fatal: true
   become: true
   roles:
     - intake
+    - reidentification
 
 # Before the administrators' play: on a first deployment, that one closes the
 # servers to the account deploying.

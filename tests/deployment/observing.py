@@ -45,6 +45,7 @@ from eds.pki.policy import GROUPS, OUTSIDE_TLS12, WEAK_GROUP
 from tests.deployment.access import Access
 from tests.deployment.depositing import DepositTrial
 from tests.deployment.directory import DirectoryTrial
+from tests.deployment.reidentifying import ReidentificationTrial
 from tests.deployment.reviewing import Review
 
 DEPLOY = Path(__file__).parents[2] / "deploy"
@@ -61,7 +62,7 @@ COLLECTION_SECONDS = 20
 EXAMPLE_PASSWORD = {"length": 14, "kinds": ["upper", "lower", "digit"]}
 # The flows that end in a database, and what they ask it for.
 ENDS_IN_A_DATABASE = {
-    flow: {"database": DATABASES[zone].name, "account": DATABASES[zone].signs_in}
+    flow: {"database": DATABASES[zone].name, "account": DATABASES[zone].fed_by}
     for flow, zone in (("identities", "nominative"), ("warehouse-loading", "warehouse"))
 }
 # Passwords the identity provider is asked to take: the example, then weaker ones.
@@ -109,9 +110,11 @@ class Observation:
     databases: dict[str, Any] | None
     # On the host deposits come in at: where they pass, and who gets at them.
     intake: dict[str, Any] | None
+    # There too: the door of the restricted team, its certificate and its keys.
+    team: dict[str, Any] | None
     # On the warehouse's host: the site's vocabulary, and what it gives the codes.
     vocabulary: dict[str, Any] | None
-    # There too: the report of how complete what was deposited is, made as it was asked for.
+    # And there: the report of how complete what was deposited is, made as it was asked for.
     completeness: dict[str, Any] | None
     # On a host that saves: one more backup, what reached the storage, and a
     # restore of it rehearsed apart.
@@ -138,6 +141,8 @@ class Site:
     directory: DirectoryTrial
     # What became of made-up patients deposited, where the inventory lets the proofs do it.
     deposit: DepositTrial | None
+    # What the restricted team did at its door, and what its database refused.
+    reidentification: ReidentificationTrial
     # The report of the traces of all that, asked for as an operator does.
     review: Review
 
@@ -228,6 +233,7 @@ def observe(
     matrix: FlowMatrix,
     out: Path,
     access: dict[str, Any],
+    reidentification: ReidentificationTrial,
 ) -> tuple[dict[str, Observation], x509.Certificate, tuple[datetime, datetime]]:
     """What every machine reports, the root certificate the administrators hold, and when."""
     variables = out / "request.json"
@@ -267,6 +273,13 @@ def observe(
                     "copier": directory.MAPPER_TYPE,
                 },
                 "access": access,
+                # What the trial left for the trace store to show, and where from.
+                "team": {
+                    "consulted": reidentification.consulted,
+                    "consulted_at": [str(topology.in_zone(Zone.NOMINATIVE)[0].address)],
+                    "turned_away": reidentification.turned_away,
+                    "turned_away_at": [str(topology.in_zone(Zone.INTAKE)[0].address)],
+                },
                 "out": str(out),
             }
         ),
@@ -315,6 +328,7 @@ def observe(
             administration=seen["administration"],
             databases=seen["databases"],
             intake=seen["intake"],
+            team=seen["team"],
             vocabulary=seen["vocabulary"],
             completeness=seen["completeness"],
             backups=seen["backups"],

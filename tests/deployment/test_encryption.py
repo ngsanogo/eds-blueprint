@@ -17,7 +17,7 @@ from eds.pki.policy import GROUPS, PROTOCOLS, WEAK_GROUP, certificate_problems, 
 from eds.pki.report import TlsService, render_tls_report
 from tests.deployment.observing import Site
 
-# Every TLS flow of the matrix is in one of these three sets. A flow machines
+# Every TLS flow of the matrix is in one of these four sets. A flow machines
 # start on their own is added to the first: its service must then end the
 # session of a caller that shows no certificate of the authority. A flow in
 # the second is started by a person, who proves who they are once the session
@@ -28,8 +28,14 @@ from tests.deployment.observing import Site
 MUTUALLY_AUTHENTICATED = frozenset(
     {"certificate-authority", "traces", "sessions", "identities", "warehouse-loading"}
 )
-STARTED_BY_PEOPLE = frozenset({"identity", "administrator-sign-in", "administrator-certificates"})
+STARTED_BY_PEOPLE = frozenset(
+    {"identity", "administrator-sign-in", "administrator-certificates", "reidentification"}
+)
 TO_THE_ESTABLISHMENT = frozenset({"directory"})
+# The provider takes no certificate from the restricted team's door, which
+# asks it, as any browser may, to exchange a person's code: it proves with
+# PKCE that it asked for that code (`test_reidentification.py`).
+FOR_PEOPLE = frozenset({"reidentification-sign-in"})
 # The authority lets a host in to enrol with a token: it asks for the
 # certificate when a host renews one, not when the session opens.
 ASKED_ON_RENEWAL = frozenset({"certificate-authority"})
@@ -215,7 +221,11 @@ def test_an_automatic_exchange_needs_a_certificate_of_the_authority(site: Site) 
     problems = [
         f"`{flow}`: nothing here proves who calls"
         for flow in sorted(
-            over_tls - MUTUALLY_AUTHENTICATED - STARTED_BY_PEOPLE - TO_THE_ESTABLISHMENT
+            over_tls
+            - MUTUALLY_AUTHENTICATED
+            - STARTED_BY_PEOPLE
+            - TO_THE_ESTABLISHMENT
+            - FOR_PEOPLE
         )
     ]
     problems += _sessions(site)

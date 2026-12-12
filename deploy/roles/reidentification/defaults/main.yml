@@ -1,0 +1,26 @@
+# The door of the restricted team that looks identities up (ADR 30), on the
+# first host of the intake zone: the keys of the table of correspondence are
+# there. To be deployed after the role `intake`, which draws them.
+
+# The name the team types in a browser, after `https://`. A site that sets it
+# has its name servers give it this host's address.
+reidentification_name: "{{ groups['intake'] | first }}"
+# The port of the flow `reidentification` in the flow matrix.
+reidentification_port: 443
+reidentification_url: "https://{{ reidentification_name }}"
+
+# The service's account, and what its certificate names: the nominative zone's
+# database lets in, as the team, who shows that one (role `database`).
+reidentification_account: eds-reidentification
+reidentification_etc: /etc/eds-blueprint/reidentification
+# What the service reads (`REIDENTIFICATION` in src/eds/host.py).
+reidentification_settings: /etc/eds-blueprint/reidentification.json
+# Its copy of the keys, in memory: it reads them, and cannot change them.
+reidentification_keys: /run/eds-blueprint-reidentification/keys.json
+
+# The realm people sign in to, as the role `identity` names the provider.
+reidentification_issuer: "https://{{ identity_name | default(groups['services'] | first) }}/realms/eds-blueprint"
+# The root this host trusts (role `pki`), and the server of the nominative
+# zone's database (role `database`).
+reidentification_root: /etc/eds-blueprint/tls/root_ca.crt
+reidentification_database_port: 5432

@@ -926,6 +926,27 @@ def store_state(traces: dict[str, Any]) -> dict[str, Any]:
         held = store.stat()
         state |= {
             "marked": marked(store, traces["marker"], traces["senders"], traces["wait"]),
+            # What the restricted team's trial left: the database's own lines and the door's.
+            "consulted": [
+                marked(
+                    store,
+                    one["member"],
+                    traces["consulted_at"],
+                    traces["wait"],
+                    said(
+                        f"identities consulted by {one['member']}:",
+                        f" request {one['request']}, purpose {one['purpose']},",
+                    ),
+                )
+                for one in traces["consulted"]
+            ],
+            "turned_away": marked(
+                store,
+                traces["turned_away"],
+                traces["turned_away_at"],
+                traces["wait"],
+                said("turned away: ", f"`{traces['turned_away']}`"),
+            ),
             # The secrets store's record of the request it was just made to refuse.
             "refusals": marked(
                 store, traces["refused"], traces["refused_by"], traces["wait"], recorded
@@ -975,6 +996,7 @@ class Caller:
     """One caller of the identity provider, with cookies of its own, as a browser has."""
 
     def __init__(self, context: ssl.SSLContext) -> None:
+        self.context = context
         self.opener = urllib.request.build_opener(
             urllib.request.HTTPSHandler(context=context),
             urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),
@@ -1340,6 +1362,67 @@ def said(*words: str) -> Callable[[bytes, str], bool]:
     return shows
 
 
+def made_up_person(
+    name: str, password: str, seed: str | None, shape: dict[str, Any]
+) -> dict[str, Any]:
+    """Someone as the provider takes them: with a password and, given a seed, an authenticator."""
+    credentials: list[dict[str, Any]] = [
+        {"type": "password", "value": password, "temporary": False}
+    ]
+    if seed is not None:
+        held = {
+            "subType": "totp",
+            "digits": shape["digits"],
+            "period": shape["seconds"],
+            "algorithm": shape["digest"],
+        }
+        credentials.append(
+            {
+                "type": "otp",
+                "userLabel": "proof",
+                "secretData": json.dumps({"value": seed}),
+                "credentialData": json.dumps(held),
+            }
+        )
+    return {
+        "username": name,
+        "enabled": True,
+        "firstName": "Proof",
+        "lastName": "Person",
+        "email": f"{name}@example.org",
+        "emailVerified": True,
+        "credentials": credentials,
+    }
+
+
+def drawn_seed() -> str:
+    return base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
+
+
+def keep_people(asked: dict[str, Any]) -> dict[str, Any]:
+    """Makes the people of a trial, with the profiles each is to hold; or removes them.
+
+    Their passwords and seeds are drawn here and returned: they are made up,
+    and gone with the people.
+    """
+    kept: dict[str, Any] = {"made": [], "left": [], "problem": None}
+    provider = Provider(asked["identity"])
+    if not provider.sign_in():
+        return kept | {"problem": "the identity provider does not let deployment in"}
+    kept["left"] = provider.sweep()
+    for name, profiles in asked.get("people", {}).items():
+        password, seed = made_up_password(asked["shape"]), drawn_seed()
+        person = made_up_person(name, password, seed, asked["code"])
+        answer = provider.administer("POST", f"{provider.admin}/users", person)
+        if answer.status != CREATED:
+            return kept | {"problem": f"`{name}` was not made: {answer.status}"}
+        known = answer.location.rsplit("/", 1)[1]
+        if not all(provider.join(known, profile) for profile in profiles):
+            return kept | {"problem": f"`{name}` could not be given {profiles}"}
+        kept["made"].append({"name": name, "password": password, "seed": seed})
+    return kept
+
+
 def sign_in_trial(
     provider: Provider, identity: dict[str, Any], traces: dict[str, Any] | None
 ) -> dict[str, Any]:
@@ -1352,7 +1435,7 @@ def sign_in_trial(
     run = f"proof-{secrets.token_hex(6)}"
     enrolled, bare = f"{run}-enrolled", f"{run}-bare"
     password = made_up_password(identity["conforming"])
-    seed = base64.b32encode(secrets.token_bytes(20)).decode().rstrip("=")
+    seed = drawn_seed()
     shape = identity["code"]
     tried: dict[str, Any] = {"swept": provider.sweep()}
     try:
@@ -1366,33 +1449,7 @@ def sign_in_trial(
         }
         made = {"client": provider.administer("POST", f"{provider.admin}/clients", client)}
         for name in (enrolled, bare):
-            credentials: list[dict[str, Any]] = [
-                {"type": "password", "value": password, "temporary": False}
-            ]
-            if name == enrolled:
-                held = {
-                    "subType": "totp",
-                    "digits": shape["digits"],
-                    "period": shape["seconds"],
-                    "algorithm": shape["digest"],
-                }
-                credentials.append(
-                    {
-                        "type": "otp",
-                        "userLabel": "proof",
-                        "secretData": json.dumps({"value": seed}),
-                        "credentialData": json.dumps(held),
-                    }
-                )
-            person = {
-                "username": name,
-                "enabled": True,
-                "firstName": "Proof",
-                "lastName": "Person",
-                "email": f"{name}@example.org",
-                "emailVerified": True,
-                "credentials": credentials,
-            }
+            person = made_up_person(name, password, seed if name == enrolled else None, shape)
             made[name] = provider.administer("POST", f"{provider.admin}/users", person)
         tried["made"] = all(answer.status == CREATED for answer in made.values())
         if not tried["made"]:
@@ -1648,17 +1705,27 @@ def databases_state(
     databases: dict[str, Any], pki: dict[str, Any] | None, timeout: float
 ) -> dict[str, Any]:
     """What this host keeps of the zones' databases, and what each answers when it knocks."""
+    # The host's own certificate, then that of a service which has one apart.
+    shown: dict[str, tuple[str, str]] = {}
+    if pki is not None and held_identity(pki) is not None:
+        shown["host"] = (pki["certificate"], pki["key"])
+    team = databases["team"]
+    if team["host"]:
+        shown["team"] = (team["certificate"], team["key"])
     doors = []
     for zone, door in databases["doors"].items():
         target = (door["address"], int(databases["port"]))
         reached = attempt(*target, timeout)
         for account in door["accounts"]:
-            answer = {"outcome": reached}
-            if reached == "open" and pki is not None and held_identity(pki) is not None:
-                wanted = {"account": account, "database": door["database"]}
-                context = trusting(pki["root"], pki["certificate"], pki["key"])
+            asked = {"zone": zone, "account": account}
+            if reached != "open" or pki is None:
+                doors.append(asked | {"shown": "nothing", "outcome": reached})
+                continue
+            wanted = {"account": account, "database": door["database"]}
+            for whose, (certificate, key) in shown.items():
+                context = trusting(pki["root"], certificate, key)
                 answer = session(context, target, timeout, wanted)
-            doors.append({"zone": zone, "account": account} | answer)
+                doors.append(asked | {"shown": whose} | answer)
     return {"kept": kept_database() if databases["kept"] else None, "doors": doors}
 
 
@@ -1710,6 +1777,25 @@ def door_settings(settings: str) -> dict[str, str]:
     """What the sources' SSH server runs with, as sshd itself reads its settings."""
     said = output_of(["sshd", "-T", "-f", settings]) or ""
     return dict(line.split(" ", 1) for line in said.splitlines() if " " in line)
+
+
+def team_state(team: dict[str, Any]) -> dict[str, Any]:
+    """How the restricted team's door runs, with which certificate and which keys."""
+    held = Path(team["certificate"])
+    return {
+        "service": unit_state(team["service"]),
+        "timer": unit_state(team["timer"]),
+        "last_renewal": unit_state(team["renewal"])["result"],
+        "read_at": datetime.now(UTC).isoformat(),
+        "certificate": held.read_text() if held.is_file() else None,
+        "key": held_as(Path(team["key"])),
+        "keys": kept_in_memory(Path(team["keys"])) if Path(team["keys"]).is_file() else None,
+        "keys_held": held_as(Path(team["keys"])),
+        "account": team["account"],
+        "holds": sorted(
+            group.gr_name for group in grp.getgrall() if team["account"] in group.gr_mem
+        ),
+    }
 
 
 def unit_properties(name: str) -> dict[str, str]:
@@ -2283,6 +2369,9 @@ def runs(described: dict[str, Any] | None, service: str) -> bool:
 def main() -> None:
     warnings.simplefilter("ignore", DeprecationWarning)  # offering old protocols is the point
     request = json.loads(sys.argv[1])
+    if "people" in request:
+        json.dump(keep_people(request["people"]), sys.stdout)
+        return
     timeout: float = request["timeout"]
     identity = held_identity(request["pki"])
     targets: list[tuple[str, int]] = [(address, port) for address, port in request["targets"]]
@@ -2319,6 +2408,7 @@ def main() -> None:
         if request["databases"]
         else None,
         "intake": intake_state(request["intake"]) if runs(request["intake"], "host") else None,
+        "team": team_state(request["team"]) if runs(request["team"], "host") else None,
         "vocabulary": vocabulary_state(request["vocabulary"])
         if runs(request["vocabulary"], "host")
         else None,

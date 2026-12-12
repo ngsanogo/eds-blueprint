@@ -212,7 +212,9 @@
 
 - name: Read the realm the product defines
   ansible.builtin.set_fact:
-    identity_realm: "{{ lookup('ansible.builtin.pipe', 'eds identity realm') | from_json }}"
+    identity_realm: >-
+      {{ lookup('ansible.builtin.pipe', 'eds identity realm --reidentification ' ~ (identity_reidentification_url | quote))
+         | from_json }}
 
 - name: Look for the realm
   ansible.builtin.uri:

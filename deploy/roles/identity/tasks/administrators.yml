@@ -2,8 +2,7 @@
 # site declares (`eds_blueprint_administrators`), and nobody else, hold the
 # administrator profile. Each one deployment makes is given a temporary
 # password, written on the deploying machine to be handed over; their first
-# sign-in changes it and adds their second factor. The client they get their
-# SSH certificates through is kept as the product defines it.
+# sign-in changes it and adds their second factor.
 
 - name: Read who may administer the servers
   ansible.builtin.set_fact:
@@ -13,51 +12,6 @@
 
 - name: Ask for a token with the deployment key
   ansible.builtin.include_tasks: token.yml
-
-- name: Look for the client administrators get their SSH certificates through
-  ansible.builtin.uri:
-    url: "{{ identity_admin }}/{{ identity_realm.name }}/clients?clientId={{ identity_realm.administrators_client.clientId }}"
-    ca_path: "{{ identity_certificate }}/root_ca.crt"
-    headers:
-      Authorization: "Bearer {{ identity_token.json.access_token }}"
-  register: identity_ssh_client
-  no_log: true
-
-- name: Compare it with what the product defines
-  ansible.builtin.command:
-    argv: [eds, identity, client-drift]
-    stdin: "{{ identity_ssh_client.json[0] | to_json }}"
-  delegate_to: localhost
-  become: false
-  register: identity_ssh_drift
-  changed_when: false
-  when: identity_ssh_client.json | length > 0
-
-- name: Remove that client, which differs from its definition
-  ansible.builtin.uri:
-    url: "{{ identity_admin }}/{{ identity_realm.name }}/clients/{{ identity_ssh_client.json[0].id }}"
-    ca_path: "{{ identity_certificate }}/root_ca.crt"
-    method: DELETE
-    headers:
-      Authorization: "Bearer {{ identity_token.json.access_token }}"
-    status_code: 204
-  when: identity_ssh_client.json | length > 0 and identity_ssh_drift.stdout | from_json | length > 0
-  changed_when: true
-  no_log: true
-
-- name: Make the client from its definition
-  ansible.builtin.uri:
-    url: "{{ identity_admin }}/{{ identity_realm.name }}/clients"
-    ca_path: "{{ identity_certificate }}/root_ca.crt"
-    method: POST
-    headers:
-      Authorization: "Bearer {{ identity_token.json.access_token }}"
-    body_format: json
-    body: "{{ identity_realm.administrators_client }}"
-    status_code: 201
-  when: identity_ssh_client.json | length == 0 or identity_ssh_drift.stdout | from_json | length > 0
-  changed_when: true
-  no_log: true
 
 - name: Find the administrator profile's group
   ansible.builtin.uri:

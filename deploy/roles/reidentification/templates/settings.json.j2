@@ -1,0 +1,15 @@
+{{ {
+  'address': eds_blueprint_address,
+  'port': reidentification_port,
+  'url': reidentification_url,
+  'issuer': reidentification_issuer,
+  'certificate': reidentification_etc ~ '/service.crt',
+  'key': reidentification_etc ~ '/service.key',
+  'root': reidentification_root,
+  'keys': reidentification_keys,
+  'nominative': {
+    'host': hostvars[groups['nominative'] | first].eds_blueprint_address,
+    'port': reidentification_database_port,
+  },
+  'numberings': reidentification_doors.numberings,
+} | to_nice_json(sort_keys=true) }}

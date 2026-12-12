@@ -10,14 +10,12 @@ allows_na: false
 type: mixed
 component: rights
 phase: 5
-state: partial
+state: delivered
 response: >-
   La base nominative ne restitue une identité que pour une demande enregistrée, qui dit d'avance son
   motif, sa référence et les personnes visées, et qu'une seconde personne a acceptée. Seul son auteur
-  l'ouvre, pendant une semaine, et chaque ouverture est écrite dans un registre.
-planned: >-
-  Sur le site, l'équipe restreinte n'aura pas d'autre moyen d'atteindre une identité que ces
-  demandes.
+  l'ouvre, pendant une semaine, et chaque ouverture est écrite dans un registre. L'équipe restreinte
+  n'a pas d'autre moyen d'atteindre une identité que ces demandes.
 establishment: >-
   Le délégué à la protection des données de l'établissement contrôle périodiquement le journal de
   ces procédures.
@@ -41,7 +39,7 @@ proofs:
   scope: deployment
   claim: >-
     Sur le site déployé, une identité ne s'obtient pas sans demande acceptée par une seconde personne.
-  test: null
+  test: tests/deployment/test_reidentification.py::test_an_identity_needs_a_request_another_person_accepted
 evidence:
 - kind: generated-report
   description: Journal des procédures de ré-identification

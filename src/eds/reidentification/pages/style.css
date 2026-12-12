@@ -1,0 +1,81 @@
+:root {
+  color-scheme: light dark;
+  --papier: #fdfdfb; --bief: #eef3f1; --champ: #ffffff; --trait: #b9c7c3;
+  --encre: #15262b; --encre-douce: #4a5b61;
+  --oui: #1d6b4f; --non: #a3262c; --attente: #8a5a00;
+  --texte: Charter, "Bitstream Charter", "Sitka Text", Cambria, "Noto Serif", serif;
+  --interface: Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", "Noto Sans", sans-serif;
+  --code: ui-monospace, "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --papier: #10191c; --bief: #1a272b; --champ: #0b1214; --trait: #42545a;
+    --encre: #e9efed; --encre-douce: #a9b8b6;
+    --oui: #7fd0ae; --non: #f09a9d; --attente: #e6b968;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--papier); color: var(--encre); font: 1.0625rem/1.55 var(--texte); }
+h1, h2, p, ul, dl, dd, fieldset { margin: 0; padding: 0; }
+ul { list-style: none; }
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--encre); outline-offset: 2px; border-radius: 2px; }
+code { font: 0.875rem/1.5 var(--code); overflow-wrap: anywhere; }
+
+.haut { border-bottom: 2px solid var(--encre); font: 0.9375rem/1.4 var(--interface); }
+.haut > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; max-width: 64rem; margin: 0 auto; padding: 0.75rem 1.5rem; }
+.haut .nom { margin-right: auto; font-weight: 600; text-decoration: none; }
+main { max-width: 64rem; margin: 0 auto; padding: 2.5rem 1.5rem 5rem; }
+h1 { font-size: 2rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; }
+h2 { margin-top: 2.75rem; font-size: 1.25rem; line-height: 1.3; font-weight: 600; }
+.chapeau { max-width: 42rem; margin-top: 0.75rem; color: var(--encre-douce); }
+.rien { margin-top: 0.75rem; color: var(--encre-douce); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
+
+button, .bouton {
+  display: inline-block; padding: 0.6rem 1.1rem; border: 1px solid var(--encre); border-radius: 3px;
+  background: transparent; color: var(--encre); font: 600 0.9375rem/1.3 var(--interface);
+  text-decoration: none; cursor: pointer;
+}
+button:hover, .bouton:hover { background: var(--bief); }
+.principal { background: var(--encre); color: var(--papier); }
+.principal:hover { background: var(--encre-douce); }
+.haut button { padding: 0.3rem 0.7rem; border-color: var(--trait); font-weight: 400; }
+
+.demandes { margin-top: 0.75rem; border-top: 1px solid var(--trait); }
+.demandes a { display: grid; grid-template-columns: 4rem minmax(0, 1.4fr) minmax(0, 1fr) 8rem minmax(0, 1.3fr); gap: 0.25rem 1rem; padding: 0.75rem 0.5rem; border-bottom: 1px solid var(--trait); text-decoration: none; font: 0.9375rem/1.45 var(--interface); }
+.demandes a:hover { background: var(--bief); }
+.demandes .motif { font-weight: 600; }
+.demandes .numero, .demandes .suite { color: var(--encre-douce); }
+@media (max-width: 46rem) { .demandes a { grid-template-columns: 3rem minmax(0, 1fr); } .demandes a > :nth-child(n + 3) { grid-column: 2; } }
+
+.motifs { display: grid; gap: 0.75rem; margin-top: 1.75rem; }
+.motifs a { display: block; padding: 1rem 1.25rem; border: 1px solid var(--trait); border-radius: 3px; text-decoration: none; }
+.motifs a:hover { border-color: var(--encre); background: var(--bief); }
+.motifs strong { display: block; font: 600 1.0625rem/1.4 var(--interface); }
+.motifs span { color: var(--encre-douce); }
+
+form.saisie { display: grid; gap: 1.5rem; max-width: 42rem; margin-top: 2rem; }
+.saisie label { display: block; font: 600 1rem/1.4 var(--interface); }
+.saisie label + select { margin-top: 0.5rem; }
+.saisie .aide { margin: 0.15rem 0 0.5rem; color: var(--encre-douce); font-size: 1rem; }
+.saisie input, .saisie select, .saisie textarea { width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--encre-douce); border-radius: 3px; background: var(--champ); color: inherit; font: 1rem/1.4 var(--interface); }
+.saisie textarea { min-height: 11rem; font: 0.9375rem/1.5 var(--code); resize: vertical; }
+.saisie [aria-invalid="true"] { border: 2px solid var(--non); }
+.probleme { margin: 0.4rem 0 0; color: var(--non); font: 600 0.9375rem/1.4 var(--interface); }
+
+.fiche { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.5rem 2rem; margin-top: 1.75rem; }
+.fiche dt { color: var(--encre-douce); font: 0.9375rem/1.65 var(--interface); }
+.etat { display: inline-block; margin-top: 1rem; padding-left: 0.75rem; border-left: 4px solid var(--attente); font: 600 1rem/1.4 var(--interface); }
+.etat.oui { border-color: var(--oui); color: var(--oui); }
+.etat.non { border-color: var(--non); color: var(--non); }
+.personnes { columns: 18rem; column-gap: 2rem; margin-top: 0.75rem; }
+.decision { max-width: 42rem; margin-top: 2.5rem; padding: 1.25rem 1.5rem; border: 1px solid var(--trait); border-radius: 3px; background: var(--bief); }
+.decision h2 { margin: 0 0 0.5rem; }
+.tableau { margin-top: 1.5rem; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font: 0.9375rem/1.45 var(--interface); }
+th, td { padding: 0.6rem 1rem 0.6rem 0; border-bottom: 1px solid var(--trait); text-align: left; vertical-align: top; }
+th { border-bottom: 2px solid var(--encre); font-weight: 600; }
+@media print { .haut, .actions, .decision { display: none; } main { padding: 0; } }

@@ -14,7 +14,7 @@ Delivered, in this repository today:
 
 - **The registry and its gate**: the 116 points of the check-list under [`compliance/`](compliance/), each with its state, its proofs and what only the hospital can supply; `eds registry check` validates it and `eds gate` refuses a change whose proofs are not green.
 - **The dossier generator**: `eds audit` answers the check-list point by point from the recorded proofs and a site's declarations.
-- **Eleven Ansible roles** under [`deploy/roles/`](deploy/roles/). The deployment proofs under [`tests/deployment/`](tests/deployment/) check, on an installation, what they install:
+- **Twelve Ansible roles** under [`deploy/roles/`](deploy/roles/). The deployment proofs under [`tests/deployment/`](tests/deployment/) check, on an installation, what they install:
   - `filtering`: a default-deny firewall on every host, generated from a declared flow matrix;
   - `software`: what does not come from Debian, installed from a lock of versions and checksums;
   - `pki`: the site's internal authority, TLS between hosts, certificates that renew themselves;
@@ -24,6 +24,7 @@ Delivered, in this repository today:
   - `database`: the databases of the nominative zone and of the warehouse, each on its own server, which the intake zone's certificate alone opens, and the identity provider's;
   - `vocabulary`: what the codes of the warehouse mean, from the two files a site gives;
   - `intake`: the door where each source deposits its files, and the service that checks, pseudonymises and loads them;
+  - `reidentification`: the pages where the restricted team records a request, has a colleague accept it and looks identities up, behind the identity provider;
   - `backup`: nightly backups encrypted on the host, and a restore rehearsed apart;
   - `administration`: a bastion, SSH certificates for named administrators, recorded root sessions.
 - **The deposit format** of the warehouse: a closed data dictionary drawn from the [common core of French hospital warehouses](docs/adr/0020-deposit-format.md), and `eds intake check`, which refuses whatever it does not declare. The same check runs on a site, on every deposit.
@@ -40,12 +41,12 @@ What the registry says of the 116 points today:
 <!-- registry-coverage:start -->
 | Type of point | Points | Delivered | Partly delivered | Planned | Site alone |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Technical | 42 | 26 | 9 | 7 | 0 |
-| Mixed | 33 | 10 | 6 | 17 | 0 |
+| Technical | 42 | 27 | 8 | 7 | 0 |
+| Mixed | 33 | 13 | 4 | 16 | 0 |
 | Organisational | 41 | 0 | 0 | 0 | 41 |
-| **Total** | **116** | **36** | **15** | **24** | **41** |
+| **Total** | **116** | **40** | **12** | **23** | **41** |
 
-The registry names 211 proofs: 156 name a test, 55 wait for theirs.
+The registry names 213 proofs: 162 name a test, 51 wait for theirs.
 <!-- registry-coverage:end -->
 
 - **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.
@@ -112,7 +113,9 @@ The two keys of the table of correspondence are drawn at the first deployment an
 cd deploy && uv run ansible-playbook --inventory inventories/<site> renew.yml
 ```
 
-The nominative zone and the warehouse each keep a PostgreSQL database on the first host of their zone ([ADR 23](docs/adr/0023-zone-databases.md)), which the certificate of the intake zone's host opens and no password does. A site whose server has the memory for it says so to PostgreSQL in its inventory, for that host: `database_settings: {shared_buffers: 16GB, work_mem: 128MB}`.
+Who is behind a pseudonym, or which pseudonym a patient was given, is looked up by a small team at `https://<intake host>`, and by nobody else ([ADR 30](docs/adr/0030-reidentification-door.md)). One of them records a request, with its purpose and the reference the hospital files it under; another accepts it; the first then opens it, for a week. The team is whoever holds the profile `reidentification` at the identity provider: two people at least. A site says where their browsers come from (`workstations` in `eds_blueprint_externals`) and may give the door another name than its host's (`reidentification_name`). After a start of the intake zone's host, `unlock.yml` opens it again.
+
+The nominative zone and the warehouse each keep a PostgreSQL database on the first host of their zone ([ADR 23](docs/adr/0023-zone-databases.md)), which a certificate opens, as one account, and no password does. A site whose server has the memory for it says so to PostgreSQL in its inventory, for that host: `database_settings: {shared_buffers: 16GB, work_mem: 128MB}`.
 
 Each source of the warehouse deposits its files over SFTP, in a folder of its own on the intake zone's host, and reads there what became of them ([ADR 24](docs/adr/0024-intake-service.md)). A site declares its sources in a catalogue its committee validates (`eds intake sources` checks it, `intake_sources` names it), hands over each one's public key as `<source>.pub` (`intake_keys_dir`), and gives their addresses (`source-systems` in `eds_blueprint_externals`). `eds intake dictionary` prints what a source's team needs to write a deposit and send it. Until a source is declared, the door lets nobody in. The catalogue also says how long the site keeps what it is given (`retention_years`, 20 when it says nothing, and at most): every night, what is older is destroyed ([ADR 27](docs/adr/0027-retention.md)), and so is what the site withdraws because no study needs it any more (`withdrawn`: the source, its tables, the decision and its day); `journalctl -u eds-blueprint-intake-retention` says how much.
 

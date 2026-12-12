@@ -199,7 +199,7 @@ def test_the_intake_service_alone_writes_in_the_warehouse(site: Site) -> None:
         and held.databases["kept"]
         and warehouse.name in held.databases["kept"]["writing"]
     ]
-    if writing != [sorted([warehouse.signs_in, warehouse.owner])]:
+    if writing != [sorted([warehouse.fed_by, warehouse.owner])]:
         problems.append(f"the accounts that write in the warehouse are {writing}")
     let_in = [
         (host.name, door["account"])
@@ -208,7 +208,7 @@ def test_the_intake_service_alone_writes_in_the_warehouse(site: Site) -> None:
         if door["zone"] == Zone.WAREHOUSE and door["outcome"] == "kept"
     ]
     (serving,) = [name for name, held in site.observations.items() if held.intake is not None]
-    if let_in != [(serving, warehouse.signs_in)]:
+    if let_in != [(serving, warehouse.fed_by)]:
         problems.append(f"the warehouse lets in {let_in}")
     intake = _intake(site)
     if intake["certificate"] != {"owner": "root", "open_to_others": False}:

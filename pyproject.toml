@@ -12,7 +12,10 @@ dependencies = [
     "jinja2>=3.1",
     "psycopg>=3.2",
     "pydantic>=2.12",
+    "pyjwt>=2.10",
     "pyyaml>=6.0.2",
+    "starlette>=0.46",
+    "uvicorn>=0.32",
 ]
 
 [project.urls]
@@ -30,6 +33,7 @@ eds_evidence = "eds.compliance.pytest_plugin"
 dev = [
     "ansible-lint>=26.11.1",
     "coverage>=7.10",
+    "httpx>=0.28",
     "mypy>=1.18",
     "psycopg[binary]>=3.2",
     "pytest>=8.4",

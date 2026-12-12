@@ -1,6 +1,6 @@
 # Written by the deployment: whose certificate opens which account.
 {% for way in database_ways %}
 {% for host in way.hosts %}
-eds_blueprint  {{ host }}  {{ way.account }}
+eds_blueprint  {{ way.certificate | default(host) }}  {{ way.account }}
 {% endfor %}
 {% endfor %}

@@ -47,3 +47,8 @@
       ansible.builtin.import_role:
         name: intake
         tasks_from: seal
+
+    - name: Give the door of the restricted team the new keys
+      ansible.builtin.import_role:
+        name: reidentification
+        tasks_from: keys

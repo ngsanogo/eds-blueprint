@@ -234,6 +234,7 @@ def test_keys_are_renewed_in_an_order_that_loses_nothing() -> None:
         ("secrets", "save"),
         ("backup", "now"),
         ("intake", "seal"),
+        ("reidentification", "keys"),
     ]
     assert [play["hosts"] for play in plays] == ["intake[0]", "services[0]", "intake[0]"]
     assert all(play["any_errors_fatal"] is True for play in plays)
@@ -283,4 +284,5 @@ def test_the_keys_are_given_back_when_the_store_is_opened() -> None:
         for task in play["tasks"]
     ]
     assert {"name": "intake", "tasks_from": "keys"} in given
+    assert {"name": "reidentification", "tasks_from": "keys"} in given
     assert given[0]["name"] == "secrets"

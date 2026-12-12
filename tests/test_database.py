@@ -102,7 +102,7 @@ def test_a_zones_database_is_made_once(server: Server, zone: str) -> None:
 
 
 @pytest.mark.parametrize("zone", sorted(DATABASES))
-def test_one_account_of_a_zone_signs_in_and_none_administers(server: Server, zone: str) -> None:
+def test_few_accounts_of_a_zone_sign_in_and_none_administers(server: Server, zone: str) -> None:
     wanted = DATABASES[zone]
     name = server.make(zone)
     accounts = [wanted.owner, *wanted.accounts]
@@ -114,8 +114,8 @@ def test_one_account_of_a_zone_signs_in_and_none_administers(server: Server, zon
             accounts,
         )
         assert held == []
-        sign_in = "select rolname from pg_roles where rolname = any(%s) and rolcanlogin"
-        assert ask(owner, sign_in, accounts) == [(wanted.signs_in,)]
+        sign_in = "select rolname from pg_roles where rolname = any(%s) and rolcanlogin order by 1"
+        assert ask(owner, sign_in, accounts) == sorted((name,) for name in wanted.signs_in)
         # What runs with its owner's rights runs with no administrator's.
         assert ask(
             owner,
@@ -151,7 +151,7 @@ def test_the_errors_of_who_brings_rows_in_are_not_written_by_the_server(server: 
     with server.connect("postgres") as owner:
         # What another account is refused stays in the journal.
         expected = [
-            (name, ["log_min_messages=log"] if name == wanted.signs_in else None)
+            (name, ["log_min_messages=log"] if name in wanted.signs_in else None)
             for name in sorted(accounts)
         ]
         assert ask(owner, settings, accounts) == expected

@@ -11,8 +11,10 @@ component: intake
 phase: 2
 state: delivered
 response: >-
-  L'entrepôt n'est alimenté que par dépôt de fichiers : la plateforme ne fournit aucun logiciel de
-  saisie ou de consultation manuelle, et aucun flux n'y conduit.
+  L'entrepôt n'est alimenté que par dépôt de fichiers : la plateforme ne fournit aucun logiciel pour
+  y saisir des données. Le seul écran servi depuis la zone d'alimentation est celui de l'équipe
+  restreinte de ré-identification : il enregistre ses demandes, ne modifie aucune donnée de patient
+  et ne s'ouvre qu'après une authentification à deux facteurs (SEC-REI-5, SEC-AUT-1.1).
 na_by_design: >-
   EDS Blueprint exclut de son périmètre tout logiciel de saisie manuelle ; la preuve du point montre
   que le dépôt de fichiers est la seule entrée de l'alimentation.
@@ -21,5 +23,5 @@ proofs:
   scope: product
   claim: >-
     L'alimentation n'a pas d'autre entrée que le dépôt de fichiers : le produit ne livre aucun écran
-    ni service de saisie manuelle.
+    ni service qui permette de saisir des données de patients.
   test: tests/test_intake_doors.py::test_files_are_the_only_way_in_for_data

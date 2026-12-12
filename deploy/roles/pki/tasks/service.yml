@@ -1,0 +1,59 @@
+# The certificate of one service of this host, apart from the host's own: what
+# it opens, the host's does not, nor the other way round. The service's own
+# account holds it and renews it.
+#
+# Asked with: `pki_service` (the service's account, which the certificate
+# names), `pki_service_names` (the names and addresses people or programs
+# reach it by) and `pki_service_tls` (the directory of its certificate and key).
+# Says in `pki_service_enrolled` whether it was given one that is not a renewal:
+# the service may still hold the one before, which had expired.
+
+- name: Create the directory of the service's certificate
+  ansible.builtin.file:
+    path: "{{ pki_service_tls }}"
+    state: directory
+    owner: "{{ pki_service }}"
+    group: "{{ pki_service }}"
+    mode: "0700"
+
+- name: Check the certificate the service holds, by each name it is reached by
+  ansible.builtin.command:
+    argv:
+      - step
+      - certificate
+      - verify
+      - "{{ pki_service_tls }}/service.crt"
+      - --roots={{ pki_tls }}/root_ca.crt
+      - --host={{ item }}
+  loop: "{{ pki_service_names }}"
+  register: pki_service_held
+  changed_when: false
+  failed_when: false
+
+- name: Say whether it has to be given another
+  ansible.builtin.set_fact:
+    pki_service_enrolled: "{{ pki_service_held.results | map(attribute='rc') | select | list | length > 0 }}"
+
+- name: Enrol the service
+  ansible.builtin.include_tasks: enrol.yml
+  vars:
+    pki_enrolled: "{{ pki_service }}"
+    pki_enrolled_names: "{{ pki_service_names }}"
+    pki_enrolled_files: "{{ pki_service_tls }}/service"
+  when: pki_service_enrolled
+
+- name: Give the service its certificate and key
+  ansible.builtin.file:
+    path: "{{ pki_service_tls }}/service.{{ item }}"
+    owner: "{{ pki_service }}"
+    group: "{{ pki_service }}"
+    mode: "0600"
+  loop: [crt, key]
+
+- name: Have the service's account renew it
+  ansible.builtin.include_tasks: renewal.yml
+  vars:
+    pki_renewed: the certificate of {{ pki_service }}
+    pki_renewed_unit: "eds-blueprint-certificate-{{ pki_service }}"
+    pki_renewed_files: "{{ pki_service_tls }}/service"
+    pki_renewed_account: "{{ pki_service }}"

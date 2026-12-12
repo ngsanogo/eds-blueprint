@@ -1,0 +1,13 @@
+# After a start of the host, or a renewal of the keys: hands them to the
+# service, which waits for them to start and reads them again at each request.
+
+- name: Give the service the keys
+  ansible.builtin.import_tasks: hand.yml
+
+- name: Open the door, if it waited for them
+  ansible.builtin.systemd_service:
+    name: eds-blueprint-reidentification.service
+    state: started
+
+- name: Wait until the team can work
+  ansible.builtin.include_tasks: ready.yml

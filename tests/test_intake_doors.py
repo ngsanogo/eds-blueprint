@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, ed25519, rsa
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from eds.cli import main
+from eds.database import DATABASES
 from eds.intake.dictionary import platform_dictionary
 from eds.intake.doors import DoorsError, doors
 from eds.intake.example import SOURCE, example_catalogue
@@ -115,11 +116,13 @@ def test_deployment_asks_the_command(
 
 
 def test_files_are_the_only_way_in_for_data() -> None:
-    """Nothing the product ships takes data in by hand: no flow leads to a form.
+    """Nothing the product ships takes patients' data in by hand: no flow leads to such a form.
 
     From outside, the zones that hold data are reached by administrators
-    through the bastion, and by sources that deposit files; the warehouse is
-    reached by the intake zone, and by nobody else.
+    through the bastion, by sources that deposit files, and by the restricted
+    team that looks identities up, whose account writes requests and changes
+    nobody's data; the warehouse is reached by the intake zone, and by nobody
+    else.
     """
     matrix = platform_matrix()
     outside = {external.id for external in matrix.externals}
@@ -129,7 +132,14 @@ def test_files_are_the_only_way_in_for_data() -> None:
         ("source-systems", Zone.INTAKE, Channel.SSH),
         (Zone.INTAKE, Zone.NOMINATIVE, Channel.TLS),
         (Zone.INTAKE, Zone.WAREHOUSE, Channel.TLS),
+        ("workstations", Zone.INTAKE, Channel.TLS),
     ]
-    assert {flow.id for flow in entering if flow.source in outside} == {"deposits"}
+    assert {flow.id for flow in entering if flow.source in outside} == {
+        "deposits",
+        "reidentification",
+    }
+    # What that team's door signs in as, where the identities are and nowhere else.
+    assert DATABASES["nominative"].asked_by not in (None, DATABASES["nominative"].fed_by)
+    assert DATABASES["warehouse"].asked_by is None
     everywhere = [flow.id for flow in matrix.flows if flow.destination == "platform"]
     assert everywhere == ["administration"]

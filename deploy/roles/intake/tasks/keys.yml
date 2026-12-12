@@ -1,7 +1,10 @@
-# Gives the service the keys of the table of correspondence, read from the
-# secrets store and kept in memory, never on a disk of the host. After a start
-# of the host they are gone until the store is opened (`unlock.yml`): deposits
-# are still taken, and wait.
+# Gives a service of this host the keys of the table of correspondence, read
+# from the secrets store and kept in memory, never on a disk of the host. After
+# a start of the host they are gone until the store is opened (`unlock.yml`):
+# deposits are still taken, and wait; nobody looks an identity up.
+#
+# Asked with `intake_keys_for`: the file they go to, the group that reads it
+# and, as the service is given them, its mode and its directory's.
 
 - name: Read the keys of the table of correspondence
   ansible.builtin.include_role:
@@ -23,23 +26,23 @@
 
 - name: Create, at each start of the host, the place in memory where they are kept
   ansible.builtin.copy:
-    content: "d {{ intake_keys | dirname }} 0700 root root -\n"
-    dest: /etc/tmpfiles.d/eds-blueprint-intake.conf
+    content: "d {{ intake_keys_for.path | dirname }} {{ intake_keys_for.directory }} root {{ intake_keys_for.group }} -\n"
+    dest: "/etc/tmpfiles.d/{{ intake_keys_for.path | dirname | basename }}.conf"
     owner: root
     group: root
     mode: "0600"
 
 - name: Create that place now
   ansible.builtin.file:
-    path: "{{ intake_keys | dirname }}"
+    path: "{{ intake_keys_for.path | dirname }}"
     state: directory
     owner: root
-    group: root
-    mode: "0700"
+    group: "{{ intake_keys_for.group }}"
+    mode: "{{ intake_keys_for.directory }}"
 
 - name: Look at the keys the service was given
   ansible.builtin.stat:
-    path: "{{ intake_keys }}"
+    path: "{{ intake_keys_for.path }}"
     checksum_algorithm: sha256
   register: intake_given
 
@@ -48,11 +51,19 @@
     intake_written: >-
       {{ {'sealing': secrets_read.sealing, 'finding': secrets_read.finding} | to_json(sort_keys=true) }}
   ansible.builtin.command:
-    argv: [install, --mode=0400, --owner=root, --group=root, /dev/stdin, "{{ intake_keys }}"]
+    argv:
+      - install
+      - --mode={{ intake_keys_for.mode }}
+      - --owner=root
+      - --group={{ intake_keys_for.group }}
+      - /dev/stdin
+      - "{{ intake_keys_for.path }}"
     stdin: "{{ intake_written }}"
     stdin_add_newline: false
   when: >-
     not intake_given.stat.exists
     or intake_given.stat.checksum != intake_written | hash('sha256')
+    or intake_given.stat.mode != intake_keys_for.mode
+    or intake_given.stat.gr_name != intake_keys_for.group
   changed_when: true
   no_log: true

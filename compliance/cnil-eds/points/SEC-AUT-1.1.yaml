@@ -17,10 +17,11 @@ response: >-
   échange d'un mot de passe. Il en va de même pour les personnes de l'annuaire de l'établissement :
   l'annuaire vérifie leur mot de passe, le second facteur est celui de la plateforme. Le bastion y
   passe : un administrateur n'y entre qu'avec un certificat que l'autorité de la plateforme lui
-  délivre après sa connexion au fournisseur (SEC-JOU-2). Aucun service de la plateforme n'ouvre
-  encore de données personnelles de l'entrepôt.
+  délivre après sa connexion au fournisseur (SEC-JOU-2). L'équipe de ré-identification y passe aussi :
+  la seule porte qui ouvre des identités n'admet personne autrement. Aucun service n'ouvre encore à
+  des personnes les données pseudonymisées de l'entrepôt.
 planned: >-
-  Chaque accès aux données personnelles passera par le fournisseur d'identité : les espaces de
+  Chaque autre accès aux données personnelles passera par le fournisseur d'identité : les espaces de
   travail et le portail lui délégueront l'authentification.
 proofs:
 - id: second-factor-required
@@ -38,6 +39,12 @@ proofs:
     Une personne de l'annuaire de l'établissement n'obtient de session qu'avec son mot de passe et le
     code d'une application d'authentification, qu'elle enregistre à sa première connexion.
   test: tests/deployment/test_directory.py::test_a_person_of_the_directory_signs_in_only_with_a_second_factor
+- id: reidentification-behind-two-factors
+  scope: deployment
+  claim: >-
+    La porte de l'équipe de ré-identification n'ouvre de session qu'après celle du fournisseur
+    d'identité, mot de passe et second facteur compris.
+  test: tests/deployment/test_reidentification.py::test_only_the_restricted_team_comes_in
 - id: data-access-through-the-provider
   scope: deployment
   claim: >-

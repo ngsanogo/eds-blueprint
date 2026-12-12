@@ -10,15 +10,13 @@ allows_na: true
 type: mixed
 component: nominative
 phase: 2
-state: partial
+state: delivered
 response: >-
   Une identité ne se consulte que pour une demande enregistrée dans la base nominative, avec un motif
   de la liste fermée du référentiel et sa référence, puis acceptée par une seconde personne. La base
-  écrit chaque consultation dans un registre, avec la demande, la date et le nombre de personnes. Le
-  compte qui dépose les identités ne peut pas les relire.
-planned: >-
-  Sur le site, l'accès à la zone nominative passera uniquement par des procédures fondées sur cette
-  règle, et chaque consultation sera tracée avec son motif.
+  écrit chaque consultation dans un registre, avec la demande, la date et le nombre de personnes, et
+  dans le journal du serveur, donc dans l'entrepôt de traces, d'où personne ne l'efface. Le compte
+  qui dépose les identités ne peut pas les relire.
 establishment: >-
   Le délégué à la protection des données de l'établissement revoit les motifs d'accès.
 proofs:
@@ -40,7 +38,7 @@ proofs:
   claim: >-
     Sur le site déployé, une consultation d'identités se retrouve, avec son motif, dans l'entrepôt
     de traces, même annulée par celui qui l'a faite.
-  test: null
+  test: tests/deployment/test_reidentification.py::test_a_consultation_is_in_the_trace_store_even_taken_back
 evidence:
 - kind: generated-report
   description: Journal des accès à la zone nominative, avec leur motif

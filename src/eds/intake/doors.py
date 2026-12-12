@@ -96,6 +96,10 @@ def doors(catalogue: Catalogue | None, handed: Path | None) -> dict[str, Any]:
         "incoming": INCOMING,
         "reports": REPORTS,
         "sources": let_in,
+        # Whose patient numbers the table of correspondence will know.
+        "numberings": sorted({source.numbering for source in catalogue.sources})
+        if catalogue is not None
+        else [],
     }
 
 

@@ -61,6 +61,10 @@ def test_the_file_holds_what_the_code_reads_and_nothing_compiled(tmp_path: Path)
         for migration in migrations(database.package):
             assert f"{folder}/migrations/{migration.name}" in held
     assert "eds/intake/dictionary.yaml" in held
+    assert {
+        f"eds/reidentification/{name}"
+        for name in ("texts.yaml", "pages/base.html", "pages/style.css")
+    } <= set(held)
     assert not [name for name in held if "__pycache__" in name or name.endswith(".pyc")]
 
 
@@ -88,8 +92,12 @@ ROLES = Path(__file__).parents[1] / "deploy" / "roles"
 # What Debian's packages are imported as.
 IMPORTED_AS = {
     "python3-cryptography": "cryptography",
+    "python3-jinja2": "jinja2",
+    "python3-jwt": "jwt",
     "python3-psycopg": "psycopg",
     "python3-pydantic": "pydantic",
+    "python3-starlette": "starlette",
+    "python3-uvicorn": "uvicorn",
     "python3-yaml": "yaml",
 }
 # A host that has Python and these libraries alone.
@@ -118,6 +126,7 @@ main({command})
         ("intake", ["take-deposits"]),
         ("intake", ["load-deposits"]),
         ("intake", ["keep-to-retention"]),
+        ("reidentification", ["open-reidentification"]),
     ],
 )
 def test_a_role_installs_what_the_command_it_runs_needs(role: str, command: list[str]) -> None:
@@ -130,7 +139,7 @@ def test_a_role_installs_what_the_command_it_runs_needs(role: str, command: list
     ]
     absent = set(IMPORTED_AS.values()) - {IMPORTED_AS[library] for library in installed}
     done = subprocess.run(  # noqa: S603 - this Python, with a program written here
-        [sys.executable, "-c", BARE_HOST.format(absent=absent | {"jinja2"}, command=command)],
+        [sys.executable, "-c", BARE_HOST.format(absent=absent, command=command)],
         capture_output=True,
         text=True,
         check=False,

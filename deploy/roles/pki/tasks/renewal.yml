@@ -1,0 +1,23 @@
+# Has a certificate of this host renewed on a schedule, by whoever holds it:
+# what it proves is who it already is.
+#
+# Asked with: `pki_renewed` (what the certificate is, for the journal),
+# `pki_renewed_unit` (the name of its service and timer), `pki_renewed_files`
+# (its path, without `.crt`) and `pki_renewed_account` (who renews it).
+
+- name: Install the renewal of {{ pki_renewed }}
+  ansible.builtin.template:
+    src: "certificate.{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ pki_renewed_unit }}.{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+  loop: [service, timer]
+  register: pki_renewal
+
+- name: Check on a schedule whether it is due, now and at boot
+  ansible.builtin.systemd_service:
+    name: "{{ pki_renewed_unit }}.timer"
+    enabled: true
+    state: "{{ 'restarted' if pki_renewal is changed else 'started' }}"
+    daemon_reload: "{{ pki_renewal is changed }}"
