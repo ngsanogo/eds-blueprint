@@ -1,8 +1,6 @@
 -- A project, and the pseudonyms drawn for it. They stay here: the workspace
 -- receives the new numbers only (ADR 34).
 --
--- pgcrypto is created by prepare() before this file runs, as the server's
--- administrator: the owner of these tables is not one, and could not create it.
 
 create schema project;
 comment on schema project is 'Projects and the pseudonyms drawn for them; not part of the warehouse a study reads';
@@ -173,7 +171,7 @@ begin
     select opened.project_id, 'person', person.person_id,
            project.numbered(opened.project_id, 'person')
                + row_number() over (order by person.person_id),
-           encode(public.gen_random_bytes(16), 'hex')
+           replace(gen_random_uuid()::text, '-', '')
     from omop.person as person
     where (opened.year_from is null or person.year_of_birth >= opened.year_from)
       and (opened.year_to is null or person.year_of_birth <= opened.year_to)
@@ -213,7 +211,7 @@ begin
         select opened.project_id, 'visit_occurrence', row.visit_occurrence_id,
                project.numbered(opened.project_id, 'visit_occurrence')
                    + row_number() over (order by row.visit_occurrence_id),
-               encode(public.gen_random_bytes(16), 'hex')
+               replace(gen_random_uuid()::text, '-', '')
         from omop.visit_occurrence as row
         join project.alias as people
           on people.project_id = opened.project_id and people.relation = 'person'

@@ -219,10 +219,6 @@ def prepare(connect: Callable[[str], Connection], wanted: Database) -> tuple[str
             )
         )
     with connect(wanted.name) as owner, owner.transaction():
-        # The project's pseudonyms are drawn in the database. Only an
-        # administrator can create the extension; the tables' owner is not one.
-        if wanted.package == "eds.warehouse":
-            owner.execute("create extension if not exists pgcrypto")
         # A project's member is a role of this server. Only an administrator
         # can hand that out, and the function that does it runs as the owner.
         if wanted.package == "eds.workspaces":
