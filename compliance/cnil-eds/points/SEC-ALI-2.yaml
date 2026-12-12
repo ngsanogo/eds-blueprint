@@ -3,7 +3,8 @@ row: 64
 section: 10.SEC-ALI
 title: Saisie manuelle sous authentification forte
 criterion: >-
-  Logiciels de saisie/consultation sécurisés via authentification forte (SEC-AUT-1).
+  Si l'entrepôt est alimenté à la main par un logiciel de saisie, qui permet aussi d'en consulter les
+  données, ce logiciel n'est accessible que par une authentification forte (SEC-AUT-1).
 checklist_page: 15
 allows_na: true
 type: technical
@@ -12,9 +13,10 @@ phase: 2
 state: delivered
 response: >-
   L'entrepôt n'est alimenté que par dépôt de fichiers : la plateforme ne fournit aucun logiciel pour
-  y saisir des données. Le seul écran servi depuis la zone d'alimentation est celui de l'équipe
-  restreinte de ré-identification : il enregistre ses demandes, ne modifie aucune donnée de patient
-  et ne s'ouvre qu'après une authentification à deux facteurs (SEC-REI-5, SEC-AUT-1.1).
+  y saisir des données. L'équipe restreinte de ré-identification dispose d'un écran, qui n'alimente
+  ni l'entrepôt ni la table de correspondance : le numéro du patient qu'une demande désigne y est
+  saisi, gardé chiffré avec cette demande et oublié quand elle se ferme. Cet écran demande une
+  authentification à deux facteurs (SEC-AUT-1.1).
 na_by_design: >-
   EDS Blueprint exclut de son périmètre tout logiciel de saisie manuelle ; la preuve du point montre
   que le dépôt de fichiers est la seule entrée de l'alimentation.
@@ -22,6 +24,13 @@ proofs:
 - id: deposit-is-the-only-intake
   scope: product
   claim: >-
-    L'alimentation n'a pas d'autre entrée que le dépôt de fichiers : le produit ne livre aucun écran
-    ni service qui permette de saisir des données de patients.
+    L'alimentation n'a pas d'autre entrée que le dépôt de fichiers : aucun écran ni service du
+    produit n'alimente l'entrepôt ou la table de correspondance à partir d'une saisie.
   test: tests/test_intake_doors.py::test_files_are_the_only_way_in_for_data
+- id: nominative-identities-write-only
+  scope: product
+  claim: >-
+    Le compte qui dépose les identités dans la zone nominative ne peut ni les relire, ni les
+    supprimer, ni consulter le registre des consultations ; celui qui ré-identifie n'a aucun accès
+    direct aux identités.
+  test: tests/nominative/test_correspondence.py::test_each_account_can_do_its_part_and_no_more

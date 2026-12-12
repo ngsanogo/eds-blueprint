@@ -3,7 +3,8 @@
 # there. To be deployed after the role `intake`, which draws them.
 
 # The name the team types in a browser, after `https://`. A site that sets it
-# has its name servers give it this host's address.
+# does so for every host, since the identity provider sends browsers back to it,
+# and has its name servers give it this host's address.
 reidentification_name: "{{ groups['intake'] | first }}"
 # The port of the flow `reidentification` in the flow matrix.
 reidentification_port: 443

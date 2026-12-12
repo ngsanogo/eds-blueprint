@@ -34,7 +34,7 @@ STARTED_BY_PEOPLE = frozenset(
 TO_THE_ESTABLISHMENT = frozenset({"directory"})
 # The provider takes no certificate from the restricted team's door, which
 # asks it, as any browser may, to exchange a person's code: it proves with
-# PKCE that it asked for that code (`test_reidentification.py`).
+# PKCE that it asked for that code (`tests/reidentification/test_signin.py`).
 FOR_PEOPLE = frozenset({"reidentification-sign-in"})
 # The authority lets a host in to enrol with a token: it asks for the
 # certificate when a host renews one, not when the session opens.

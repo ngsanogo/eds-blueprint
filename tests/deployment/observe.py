@@ -1789,6 +1789,7 @@ def team_state(team: dict[str, Any]) -> dict[str, Any]:
         "read_at": datetime.now(UTC).isoformat(),
         "certificate": held.read_text() if held.is_file() else None,
         "key": held_as(Path(team["key"])),
+        "folder": held_as(Path(team["key"]).parent),
         "keys": kept_in_memory(Path(team["keys"])) if Path(team["keys"]).is_file() else None,
         "keys_held": held_as(Path(team["keys"])),
         "account": team["account"],

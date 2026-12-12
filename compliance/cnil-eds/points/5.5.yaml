@@ -13,10 +13,12 @@ phase: 2
 state: delivered
 response: >-
   Une identité ne se consulte que pour une demande enregistrée dans la base nominative, avec un motif
-  de la liste fermée du référentiel et sa référence, puis acceptée par une seconde personne. La base
-  écrit chaque consultation dans un registre, avec la demande, la date et le nombre de personnes, et
-  dans le journal du serveur, donc dans l'entrepôt de traces, d'où personne ne l'efface. Le compte
-  qui dépose les identités ne peut pas les relire.
+  de la liste fermée du référentiel (celle de ce point, l'exercice des droits et l'urgence médicale,
+  que prévoient SEC-REI-1 et SEC-REI-3) et sa référence, puis acceptée par une seconde personne. La
+  base écrit chaque consultation dans un registre, avec la demande, la date et le nombre de
+  personnes, et dans le journal du serveur, donc dans l'entrepôt de traces : qui consulte ne peut pas
+  l'y effacer, et elle y reste le temps de conservation des traces (SEC-JOU-4). Le compte qui dépose
+  les identités ne peut pas les relire.
 establishment: >-
   Le délégué à la protection des données de l'établissement revoit les motifs d'accès.
 proofs:

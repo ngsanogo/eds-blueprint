@@ -20,7 +20,7 @@ from eds import host
 from eds.intake.settings import SettingsError
 from eds.nominative.keys import Keys
 from eds.pki.policy import GROUPS, OUTSIDE_TLS12, suite_conforms
-from eds.reidentification import serve
+from eds.reidentification import connections, serve
 from eds.reidentification.settings import Settings, read_settings
 from tests.reidentification.certificates import Root
 from tests.reidentification.conftest import Provides
@@ -62,7 +62,9 @@ def settings(root: Root) -> Settings:
 def served(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
     """The real server, in a thread of this process."""
     monkeypatch.setattr(serve, "CERTIFICATE_SECONDS", 0.05)
-    loop = asyncio.new_event_loop()
+    monkeypatch.setattr(connections, "REQUEST_SECONDS", 1)
+    monkeypatch.setattr(connections, "CONNECTIONS_EACH", 5)
+    loop = connections.Loop()
     opened = serve.door(settings, Keys.draw, Provides())
     task = loop.create_task(serve._serve(settings, opened))
 
@@ -133,6 +135,89 @@ def test_the_code_a_sign_in_brings_back_is_written_nowhere(
     said = "".join(capfd.readouterr())
     assert "nobody signed in" in said
     assert "made-up-code" not in said
+
+
+def _is_closed(held: socket.socket, seconds: float) -> bool:
+    """Whether the other side gives this connection up in time, whatever it says before."""
+    held.settimeout(seconds)
+    try:
+        while held.recv(65536):
+            pass
+    except TimeoutError:
+        return False
+    except OSError:
+        pass
+    return True
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        b"",
+        b"GET / HTTP/1.1\r\nHost: ",
+        b"POST /demandes HTTP/1.1\r\nHost: x\r\nContent-Length: 9\r\n\r\nmo",
+        b"GET / HTTP/1.1\r\nHost: x\r\n\r\nGET / HTTP/1.1\r\nHost: ",
+    ],
+    ids=["nothing", "half a request", "half a form", "half a second request"],
+)
+def test_who_comes_in_and_does_not_say_what_they_want_is_given_up(
+    served: Settings, said: bytes
+) -> None:
+    with _joined(served, _context(served)) as held:
+        held.sendall(said)
+        # Word by word is not sooner.
+        for _ in range(3):
+            time.sleep(0.2)
+            if said:
+                held.sendall(said[-1:])
+        assert _is_closed(held, 3)
+
+
+def test_who_does_not_finish_coming_in_is_given_up(served: Settings) -> None:
+    with socket.create_connection((served.address, served.port), 5) as held:
+        assert _is_closed(held, 3)
+
+
+def test_a_request_is_given_the_time_it_takes_to_answer(served: Settings) -> None:
+    """The deadline is the caller's: a second one, on the same connection, has its own."""
+    with _joined(served, _context(served)) as held:
+        for _ in range(3):
+            held.sendall(f"GET /etat/vivant HTTP/1.1\r\nHost: {NAME}\r\n\r\n".encode())
+            said = b""
+            while not said.endswith(b"vivant\n"):
+                part = held.recv(65536)
+                assert part, said
+                said += part
+            time.sleep(0.6)
+
+
+def test_the_door_runs_with_these_bounds(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.keys.write_text(Keys.draw().written(), encoding="ascii")
+    ran: list[type] = []
+
+    async def serves(*_: object) -> None:
+        ran.append(type(asyncio.get_running_loop()))
+
+    monkeypatch.setattr(serve, "_serve", serves)
+    serve.serve(settings)
+    assert ran == [connections.Loop]
+
+
+def test_one_address_does_not_keep_the_others_out(served: Settings) -> None:
+    """It holds its share and no more: what is left is for whoever calls from elsewhere."""
+    context = _context(served)
+    held = [_joined(served, context) for _ in range(connections.CONNECTIONS_EACH)]
+    try:
+        with contextlib.suppress(OSError), _joined(served, context) as more:
+            assert _is_closed(more, 0.5)
+        assert not any(_is_closed(one, 0.01) for one in held[:2])
+    finally:
+        for one in held:
+            one.close()
+    _within(lambda: _get(served, "/etat/vivant").endswith("vivant\n"))
+    assert connections.CONNECTIONS_EACH * 4 < connections.CONNECTIONS
 
 
 def test_its_tls_keeps_to_the_policy(served: Settings) -> None:

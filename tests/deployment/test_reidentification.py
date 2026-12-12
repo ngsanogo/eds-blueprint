@@ -56,7 +56,11 @@ def test_only_the_restricted_team_comes_in(site: Site) -> None:
     }
     problems = _differences(wanted, dict(trial.entries))
     problems += _differences(
-        {"nobody records": 401, "nobody opens": 401, "outside the team records": 401},
+        {
+            f"{who} {what}": 401
+            for who in ("nobody", "outside the team")
+            for what in ("records", "decides", "opens")
+        },
         dict(trial.statuses),
     )
     stores = [
@@ -98,6 +102,9 @@ def test_identities_open_to_the_restricted_team_alone(site: Site) -> None:
         key = team["key"] or {}
         if (key.get("owner"), key.get("mode"), key.get("lists")) != (team["account"], "0o600", []):
             problems.append(f"the key of the door's certificate is open to others: {key}")
+        folder = team["folder"] or {}
+        if (folder.get("owner"), folder.get("mode")) != ("root", "0o750"):
+            problems.append(f"the door's account may put something else there: {folder}")
         if team["holds"]:
             problems.append(f"the door's account belongs to {team['holds']}")
     _none(problems)

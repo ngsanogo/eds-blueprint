@@ -12,7 +12,8 @@ state: delivered
 response: >-
   Une identité ne se consulte qu'à une porte de la plateforme, qui n'ouvre qu'aux titulaires du profil
   de ré-identification, après une authentification à deux facteurs. Qui n'a pas ce profil est refusé,
-  et ce refus est tracé.
+  et ce refus est tracé. Un administrateur du serveur qui la porte pourrait agir à la place de ce
+  service : ses sessions sont enregistrées (SEC-JOU-2).
 establishment: >-
   L'établissement forme spécifiquement les membres de cette équipe et en garde les attestations.
 proofs:

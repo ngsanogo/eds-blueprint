@@ -23,6 +23,7 @@ from eds.database import DATABASES
 from eds.nominative.keys import Keys
 from eds.reidentification.address import BACK
 from eds.reidentification.app import Door, Walls, say
+from eds.reidentification.connections import CONNECTIONS, Loop, Patience
 from eds.reidentification.settings import Settings
 from eds.reidentification.signin import Keycloak, Provider, Sessions
 
@@ -33,8 +34,6 @@ CONNECT_SECONDS = 10
 STATEMENT_SECONDS = 60
 # How often the certificate's files are looked at.
 CERTIFICATE_SECONDS = 60
-# Far more browsers than the team has.
-CONNECTIONS = 200
 # What TLS 1.2 may use; `eds.pki.policy` is what the proofs hold it to.
 SUITES = "ECDHE+AESGCM:ECDHE+CHACHA20"
 CURVE = "prime256v1"
@@ -123,7 +122,7 @@ async def _serve(settings: Settings, opened: Door) -> None:
         proxy_headers=False,
         ws="none",
         lifespan="off",
-        http="h11",
+        http=Patience,
         limit_concurrency=CONNECTIONS,
         timeout_graceful_shutdown=10,
     )
@@ -143,4 +142,4 @@ def serve(settings: Settings) -> None:
     # Read again for each request: a renewal puts new ones there (ADR 28).
     keys = partial(Keys.read, settings.keys)
     keys()  # refuses to start without them
-    asyncio.run(_serve(settings, door(settings, keys)))
+    asyncio.run(_serve(settings, door(settings, keys)), loop_factory=Loop)

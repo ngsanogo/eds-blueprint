@@ -167,6 +167,28 @@ def test_the_door_opens_once_its_host_has_what_it_needs() -> None:
         assert last == ("reidentification", "keys"), playbook
 
 
+def test_the_door_cannot_lead_root_to_another_file() -> None:
+    """Root writes beside the certificate, and gives it: the folder is not the account's."""
+    tasks = read(ROLES / "pki" / "tasks" / "service.yml")
+    folder, given = (
+        next(task["ansible.builtin.file"] for task in tasks if task["name"].startswith(name))
+        for name in ("Create the directory", "Give the service")
+    )
+    assert (folder["owner"], folder["mode"]) == ("root", "0750")
+    assert given["follow"] is False
+
+
+def test_the_doors_certificate_bears_no_name_it_is_not_reached_by() -> None:
+    (named,) = (
+        task["vars"]["pki_service_names"]
+        for task in read(ROLE / "tasks" / "main.yml")
+        if "pki_service_names" in (task.get("vars") or {})
+    )
+    site = known(reidentification_name="qui-est-qui.example.org")
+    listed = named.replace(" }}", " | join(' ') }}")
+    assert rendered(listed, site) == "qui-est-qui.example.org 192.0.2.12"
+
+
 def test_the_door_starts_again_with_the_certificate_a_deployment_gives_it() -> None:
     """The one it held had expired, and it looks for another once a minute only."""
     given = (ROLES / "pki" / "tasks" / "service.yml").read_text(encoding="utf-8")

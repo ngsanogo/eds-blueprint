@@ -1,6 +1,8 @@
-# The certificate of one service of this host, apart from the host's own: what
-# it opens, the host's does not, nor the other way round. The service's own
-# account holds it and renews it.
+# The certificate of one service of this host, apart from the host's own: a
+# database lets each in as another account. It names the service, and the names
+# it is reached by: where those are the host's, whatever asks a caller for the
+# host's name alone takes it for the host. The service's own account holds it
+# and renews it.
 #
 # Asked with: `pki_service` (the service's account, which the certificate
 # names), `pki_service_names` (the names and addresses people or programs
@@ -8,13 +10,15 @@
 # Says in `pki_service_enrolled` whether it was given one that is not a renewal:
 # the service may still hold the one before, which had expired.
 
+# Root writes there too: were it the service's, a link it left would have root
+# write, or give it, another file. A renewal writes in the files themselves.
 - name: Create the directory of the service's certificate
   ansible.builtin.file:
     path: "{{ pki_service_tls }}"
     state: directory
-    owner: "{{ pki_service }}"
+    owner: root
     group: "{{ pki_service }}"
-    mode: "0700"
+    mode: "0750"
 
 - name: Check the certificate the service holds, by each name it is reached by
   ansible.builtin.command:
@@ -45,6 +49,7 @@
 - name: Give the service its certificate and key
   ansible.builtin.file:
     path: "{{ pki_service_tls }}/service.{{ item }}"
+    follow: false
     owner: "{{ pki_service }}"
     group: "{{ pki_service }}"
     mode: "0600"

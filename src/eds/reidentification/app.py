@@ -1,7 +1,8 @@
 """The pages the restricted team works in.
 
 Nothing answers before someone signed in with the team's profile, but the way
-in and the page's style. What a form says is checked here for the person's
+in, the page's style, and whether this service runs and reaches its database,
+for who operates it. What a form says is checked here for the person's
 sake, and again by the database, which holds the rules.
 
 What cannot be done is told in a sentence, with what to do next. The journal

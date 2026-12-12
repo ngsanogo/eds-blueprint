@@ -35,7 +35,7 @@
     tasks_from: service
   vars:
     pki_service: "{{ reidentification_account }}"
-    pki_service_names: "{{ [reidentification_name, inventory_hostname, eds_blueprint_address] | unique }}"
+    pki_service_names: "{{ [reidentification_name, eds_blueprint_address] }}"
     pki_service_tls: "{{ reidentification_etc }}"
 
 - name: Give it the keys of the table of correspondence

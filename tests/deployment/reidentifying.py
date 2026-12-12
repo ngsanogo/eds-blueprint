@@ -284,15 +284,20 @@ def _work(
     for what, where in (("the list", "/"), ("a request", "/demandes/1")):
         stranger.visit(where)
         entries[f"nobody, at {what}"] = {"ends": stranger.where()}
-    statuses["nobody records"] = stranger.submit("/demandes", motif=Purpose.HEALTH_RISK).status
-    statuses["nobody opens"] = stranger.submit("/demandes/1/ouverture").status
 
+    def tried(who: str, visitor: Visitor) -> None:
+        for what, where, form in (
+            ("records", "/demandes", {"motif": Purpose.HEALTH_RISK}),
+            ("decides", "/demandes/1/decision", {"decision": "accepter"}),
+            ("opens", "/demandes/1/ouverture", {}),
+        ):
+            statuses[f"{who} {what}"] = visitor.submit(where, **form).status
+
+    tried("nobody", stranger)
     entries["outside the team"] = third.sign_in(people[outside])
     again = third.visit()
     entries["outside the team, again"] = {"ends": third.where(), "status": again.status}
-    statuses["outside the team records"] = third.submit(
-        "/demandes", motif=Purpose.HEALTH_RISK
-    ).status
+    tried("outside the team", third)
     entries["who asks"] = first.sign_in(people[asks])
     entries["who decides"] = second.sign_in(people[decides])
 

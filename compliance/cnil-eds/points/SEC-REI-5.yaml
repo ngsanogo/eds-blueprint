@@ -15,7 +15,9 @@ response: >-
   La base nominative ne restitue une identité que pour une demande enregistrée, qui dit d'avance son
   motif, sa référence et les personnes visées, et qu'une seconde personne a acceptée. Seul son auteur
   l'ouvre, pendant une semaine, et chaque ouverture est écrite dans un registre. L'équipe restreinte
-  n'a pas d'autre moyen d'atteindre une identité que ces demandes.
+  n'a pas d'autre moyen d'atteindre une identité que ces demandes. La base tient du service qui
+  l'interroge le nom de chacune des deux personnes : un administrateur de ce serveur pourrait se
+  faire passer pour elles, et ses sessions sont enregistrées (SEC-JOU-2).
 establishment: >-
   Le délégué à la protection des données de l'établissement contrôle périodiquement le journal de
   ces procédures.

@@ -14,15 +14,16 @@ Delivered, in this repository today:
 
 - **The registry and its gate**: the 116 points of the check-list under [`compliance/`](compliance/), each with its state, its proofs and what only the hospital can supply; `eds registry check` validates it and `eds gate` refuses a change whose proofs are not green.
 - **The dossier generator**: `eds audit` answers the check-list point by point from the recorded proofs and a site's declarations.
-- **Twelve Ansible roles** under [`deploy/roles/`](deploy/roles/). The deployment proofs under [`tests/deployment/`](tests/deployment/) check, on an installation, what they install:
+- **Thirteen Ansible roles** under [`deploy/roles/`](deploy/roles/). The deployment proofs under [`tests/deployment/`](tests/deployment/) check, on an installation, what they install:
   - `filtering`: a default-deny firewall on every host, generated from a declared flow matrix;
   - `software`: what does not come from Debian, installed from a lock of versions and checksums;
   - `pki`: the site's internal authority, TLS between hosts, certificates that renew themselves;
   - `secrets`: a secrets store that only its administrators' key shares open;
   - `traces`: every host's journal collected in one store, kept for a bounded time, and reviewed every month by a program that selects what a person must read;
   - `identity`: sign-in with a password and a second factor, reading the establishment's directory;
-  - `database`: the databases of the nominative zone and of the warehouse, each on its own server, which the intake zone's certificate alone opens, and the identity provider's;
+  - `database`: the databases of the nominative zone and of the warehouse, each on its own server, which only the services of the intake zone's host open, each with its own certificate, and the identity provider's;
   - `vocabulary`: what the codes of the warehouse mean, from the two files a site gives;
+  - `completeness`: every week, what each source's extraction is missing;
   - `intake`: the door where each source deposits its files, and the service that checks, pseudonymises and loads them;
   - `reidentification`: the pages where the restricted team records a request, has a colleague accept it and looks identities up, behind the identity provider;
   - `backup`: nightly backups encrypted on the host, and a restore rehearsed apart;
@@ -46,7 +47,7 @@ What the registry says of the 116 points today:
 | Organisational | 41 | 0 | 0 | 0 | 41 |
 | **Total** | **116** | **40** | **12** | **23** | **41** |
 
-The registry names 213 proofs: 162 name a test, 51 wait for theirs.
+The registry names 215 proofs: 164 name a test, 51 wait for theirs.
 <!-- registry-coverage:end -->
 
 - **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.
