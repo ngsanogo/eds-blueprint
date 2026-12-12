@@ -195,7 +195,8 @@ def test_a_database_that_fails_keeps_the_deposit_for_the_next_run(host: Host) ->
 
     def closed(zone: str) -> Connection:
         asked.append(zone)
-        if zone == "warehouse":
+        # It answers when it is first asked who left it, and not when all is ready to be loaded.
+        if asked.count("warehouse") == 2:
             raise psycopg.OperationalError("connection refused\nmore of it")
         return host.connect(zone)
 
@@ -206,7 +207,7 @@ def test_a_database_that_fails_keeps_the_deposit_for_the_next_run(host: Host) ->
     assert said.text == (
         f"`20261130-1` of `{SOURCE}`: not loaded, will be tried again: connection refused"
     )
-    assert asked == ["nominative", "warehouse"]
+    assert asked == ["warehouse", "nominative", "warehouse"]
     assert list(host.door.reports.iterdir()) == []
     assert [line.failed for line in host.load()] == [False, False]
     assert host.door.taken == []

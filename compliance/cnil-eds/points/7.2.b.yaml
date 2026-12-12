@@ -10,14 +10,22 @@ allows_na: false
 type: technical
 component: retention
 phase: 2
-state: planned
-planned: >-
-  Quand les données d'un patient auront toutes été purgées, ses données identifiantes et sa ligne de
-  correspondance seront supprimées de la zone nominative.
+state: delivered
+response: >-
+  Quand il ne reste rien d'un patient dans l'entrepôt, la même purge supprime de la zone nominative
+  ses données identifiantes, sa ligne de correspondance et celles de ses séjours. Si la zone
+  nominative ne répond pas, rien n'est détruit cette nuit-là et la purge échoue visiblement. Une
+  table de correspondance restaurée d'une sauvegarde oublie de nouveau ceux qui en étaient sortis.
 proofs:
 - id: identifiers-purged-with-data
   scope: product
   claim: >-
     Quand toutes les données d'un patient sont purgées, ses données identifiantes et sa ligne de correspondance
     le sont aussi.
-  test: null
+  test: tests/intake/test_retention.py::test_who_has_nothing_left_is_forgotten_with_their_identity
+- id: identifiers-purged-after-restore
+  scope: product
+  claim: >-
+    Une table de correspondance restaurée d'une sauvegarde antérieure à la purge perd de nouveau les
+    personnes purgées.
+  test: tests/intake/test_retention.py::test_a_table_of_correspondence_brought_back_forgets_again

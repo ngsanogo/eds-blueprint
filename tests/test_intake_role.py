@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import configparser
 import json
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoes
 from eds import host
 from eds.database import DATABASES
 from eds.intake.doors import GROUP, doors
+from eds.intake.service import LONGEST_WAIT
 from eds.intake.settings import Settings
 from eds.network.matrix import platform_matrix
 
@@ -135,6 +137,35 @@ def test_what_loads_has_the_keys_and_no_other_right() -> None:
     credentials = dict(one.split(":", 1) for one in held["LoadCredential"])
     assert set(credentials) == {"host.crt", "host.key", "root_ca.crt", "keys.json"}
     assert credentials["keys.json"].startswith("/run/")
+
+
+def test_what_destroys_at_night_is_given_no_key_and_writes_no_file() -> None:
+    held = unit("eds-blueprint-intake-retention.service")
+    assert held["ExecStart"][0].split()[-1] == "keep-to-retention"
+    assert held["User"] == [KNOWN["intake_account"]]
+    assert held["CapabilityBoundingSet"] == held["AmbientCapabilities"] == [""]
+    credentials = {one.split(":", 1)[0] for one in held["LoadCredential"]}
+    assert credentials == {"host.crt", "host.key", "root_ca.crt"}
+    assert held["ProtectSystem"] == ["strict"]
+    assert "ReadWritePaths" not in held
+    # Longer than it may wait for a deposit being loaded, with time left to work.
+    assert held["TimeoutStartSec"] == ["12h"]
+    assert timedelta(hours=12) >= 4 * LONGEST_WAIT
+
+
+def test_what_was_kept_long_enough_goes_before_the_nights_backups() -> None:
+    """Saved first, it would stay in the backups for as long again."""
+    timer = configparser.ConfigParser(strict=False)
+    timer.read_string(written("eds-blueprint-intake-retention.timer.j2"))
+    assert timer["Timer"]["Persistent"] == "true"
+    night, saved = (
+        str(held).split()[1]
+        for held in (
+            timer["Timer"]["OnCalendar"],
+            read(DEPLOY / "roles" / "backup" / "defaults" / "main.yml")["backup_calendar"],
+        )
+    )
+    assert night < saved
 
 
 @pytest.mark.parametrize("name", ["take", "load"])

@@ -9,13 +9,15 @@ deposit removed, as soon as its fate is known.
 When the platform is at fault (a database that does not answer, keys that
 are not there), the deposit waits for the next run, and those of the same
 source behind it: they are loaded in their order.
+
+Every night it also destroys what has been kept long enough.
 """
 
 from __future__ import annotations
 
 import shutil
-from collections.abc import Callable, Iterator
-from datetime import datetime
+from collections.abc import Callable, Iterator, Mapping
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import psycopg
@@ -27,15 +29,28 @@ from eds.intake.dictionary import Dictionary
 from eds.intake.pseudonymise import UnknownIdentifierError, pseudonymise
 from eds.intake.settings import Servers
 from eds.intake.sources import Catalogue
-from eds.intake.transit import Places, Said, order, sent_as, taken_as, write_report
-from eds.nominative.correspondence import forgotten
+from eds.intake.transit import (
+    BusyError,
+    Places,
+    Said,
+    alone,
+    order,
+    sent_as,
+    taken_as,
+    write_report,
+)
+from eds.nominative.correspondence import forgotten, leave
 from eds.nominative.keys import Keys, KeysError
 from eds.warehouse.loading import LoadRefusedError, forget, load
+from eds.warehouse.retention import Withdrawn, gone, purge
 
 # Opens the database of a zone, as the account this service signs in as there.
 type Connect = Callable[[str], Connection]
 
 CONNECT_SECONDS = 10
+# How long the night's run waits for a deposit to be loaded: a site's first
+# one may take hours, and the next night is soon enough.
+LONGEST_WAIT = timedelta(hours=3)
 
 
 def connector(servers: Servers, credentials: Path) -> Connect:
@@ -89,13 +104,18 @@ def _load(
     if not report.accepted:
         rules = ", ".join(sorted({refusal.rule for refusal in report.refusals}))
         return report, f"refused ({rules})"
+    with connect("warehouse") as warehouse:
+        left = gone(warehouse)
     with connect("nominative") as nominative:
+        # First: whoever comes back gets another pseudonym, even in a table
+        # brought back from a backup.
+        leave(nominative, left)
         pseudonymised = pseudonymise(checked, nominative, keys)
-        gone = forgotten(nominative)
+        unknown = forgotten(nominative)
     try:
         with connect("warehouse") as warehouse:
             # Apart from what follows: it is done even when the deposit is refused below.
-            forget(gone, warehouse)
+            forget(unknown, warehouse)
             loaded = load(pseudonymised, warehouse)
     except LoadRefusedError as refused:
         refusals = (Refusal(rule=refused.rule),)
@@ -108,6 +128,51 @@ def _load(
     return report.model_copy(update={"loaded_at": clock(), "opposed": opposed}), fate
 
 
+def keep_to_retention(
+    places: Places, dictionary: Dictionary, catalogue: Catalogue, connect: Connect, today: date
+) -> Iterator[Said]:
+    """Destroys what was kept long enough, in both zones, and settles who has left either.
+
+    To be run every night. It also has a zone brought back from a backup
+    forget again whoever the other no longer has.
+    """
+    everything = tuple(table.id for table in dictionary.reaching)
+    try:
+        with (
+            alone(places, LONGEST_WAIT),
+            connect("nominative") as nominative,
+            connect("warehouse") as warehouse,
+        ):
+            forget(forgotten(nominative), warehouse)
+            purged = purge(
+                warehouse,
+                catalogue.oldest(today),
+                today,
+                {source.id: source.kept_until for source in catalogue.sources},
+                [
+                    Withdrawn(one.source, one.tables or everything, one.decision, one.decided_on)
+                    for one in catalogue.withdrawn
+                ],
+                lambda left: leave(nominative, left),
+            )
+    except BusyError as busy:
+        yield Said(f"nothing is destroyed tonight: {busy}", failed=True)
+    except Error as error:
+        yield Said(f"nothing is destroyed tonight: {what_failed(error)}", failed=True)
+    else:
+        rows = _rows_of(purged.rows)
+        for one in purged.withdrawn:
+            yield Said(f"`{one.source}`, withdrawn on {one.decided_on}: {_rows_of(one.rows)}")
+        yield Said(
+            f"kept from {purged.kept_from}: {rows or 'no row'} destroyed; nothing is left of "
+            f"{purged.people} people, {purged.stays} stays, {purged.professionals} professionals"
+        )
+
+
+def _rows_of(rows: Mapping[str, int]) -> str:
+    return ", ".join(f"{count} of {table}" for table, count in sorted(rows.items()))
+
+
 def load_taken(
     places: Places,
     dictionary: Dictionary,
@@ -116,7 +181,23 @@ def load_taken(
     keys: Keys,
     clock: Callable[[], datetime],
 ) -> Iterator[Said]:
-    """Gives every deposit taken its fate, source by source and in their order."""
+    """Gives every deposit taken its fate; leaves them to the next run when another is at work."""
+    try:
+        with alone(places):
+            yield from _load_waiting(places, dictionary, catalogue, connect, keys, clock)
+    except BusyError as busy:
+        yield Said(f"deposits wait for the next run: {busy}")
+
+
+def _load_waiting(
+    places: Places,
+    dictionary: Dictionary,
+    catalogue: Catalogue,
+    connect: Connect,
+    keys: Keys,
+    clock: Callable[[], datetime],
+) -> Iterator[Said]:
+    """Source by source, and in their order."""
     waiting = sorted(
         (sent_as(folder.name) for folder in places.taken.iterdir()),
         key=lambda sent: (sent.source, order(sent.deposit)),

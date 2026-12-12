@@ -22,6 +22,7 @@ from eds.intake.pseudonymise import Kept, PseudonymisedDeposit
 from eds.intake.values import Kind
 from eds.nominative.correspondence import Forgotten
 from eds.warehouse.omop import LOCK, count_touched, transform
+from eds.warehouse.retention import keep_until
 
 _TYPES = {Kind.DATE: "date", Kind.MOMENT: "timestamp", Kind.NUMBER: "numeric"}
 
@@ -123,6 +124,7 @@ def load(given: PseudonymisedDeposit, connection: Connection) -> Loaded:
             "on conflict (source, name) do update set loaded_at = now()",
             [given.source, given.deposit, given.extracted_at],
         )
+        keep_until(connection, given.source, given.kept_until)
         connection.execute(
             "create temp table incoming_deposit on commit drop as "
             "select deposit_id, source from core.deposit where false"

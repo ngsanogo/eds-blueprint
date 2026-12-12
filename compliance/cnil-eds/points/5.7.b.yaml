@@ -8,18 +8,33 @@ allows_na: false
 type: mixed
 component: retention
 phase: 2
-state: planned
-planned: >-
-  Une catégorie ou une source de données que la gouvernance juge inutile sera supprimée par une
-  opération dédiée, qui produira un procès-verbal de suppression.
-establishment: La gouvernance de l'établissement décide de chaque suppression.
+state: delivered
+response: >-
+  L'établissement inscrit au catalogue des sources ce qu'il juge devenu inutile, une source entière
+  ou certaines de ses tables, avec la décision et sa date. La nuit suivante, toutes les lignes
+  concernées sont détruites dans l'entrepôt, quel que soit leur âge, et les patients dont il ne
+  reste rien sont oubliés de la zone nominative. Le procès-verbal cite la décision et le nombre de
+  lignes par table. Ce qui est retiré ne peut plus être déposé.
+establishment: >-
+  La gouvernance de l'établissement décide de chaque suppression et l'inscrit au catalogue des
+  sources.
 proofs:
 - id: category-deletion
   scope: product
   claim: >-
     La suppression d'une catégorie de données retire de l'entrepôt toutes les lignes concernées et
     produit un procès-verbal.
-  test: null
+  test: tests/intake/test_retention.py::test_a_category_the_site_withdraws_is_destroyed_and_the_report_says_why
+- id: source-deletion
+  scope: product
+  claim: >-
+    La suppression d'une source retire tout ce qu'elle a donné, et oublie les patients dont il ne
+    reste rien.
+  test: tests/intake/test_retention.py::test_a_source_the_site_withdraws_leaves_nothing
+- id: withdrawn-data-not-deposited
+  scope: product
+  claim: Un catalogue qui retire une donnée et la fait encore déposer est refusé.
+  test: tests/intake/test_sources.py::test_what_cannot_be_withdrawn_is_said_before_anything_is_destroyed
 evidence:
 - kind: generated-report
   description: Procès-verbaux de suppression

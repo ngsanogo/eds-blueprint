@@ -1,0 +1,36 @@
+[Unit]
+Description=Destroy what the warehouse and the nominative zone have kept as long as they may
+# Until a site declares its sources, there is nothing to destroy.
+ConditionPathExists={{ intake_catalogue }}
+
+[Service]
+Type=oneshot
+User={{ intake_account }}
+Group={{ intake_account }}
+ExecStart=/usr/bin/python3 -I {{ software_product }} keep-to-retention
+# What opens the two databases. It names nobody, and is not given the keys
+# that would: a pseudonym is enough to forget someone.
+LoadCredential=host.crt:{{ intake_certificate }}/host.crt
+LoadCredential=host.key:{{ intake_certificate }}/host.key
+LoadCredential=root_ca.crt:{{ intake_certificate }}/root_ca.crt
+# It waits for a deposit being loaded, then works.
+TimeoutStartSec=12h
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectControlGroups=true
+UMask=0077
+{% if eds_blueprint_confine_system_calls | default(true) %}
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+{% endif %}

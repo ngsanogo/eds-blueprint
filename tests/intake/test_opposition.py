@@ -2,13 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
 
 import pytest
 from psycopg import errors
-from psycopg.sql import SQL, Identifier
 
 from eds.intake.dictionary import (
     CHANNEL,
@@ -22,13 +19,11 @@ from eds.intake.dictionary import (
     WHO,
     platform_dictionary,
 )
-from eds.intake.pseudonymise import PseudonymisedDeposit, pseudonymise
-from eds.nominative.correspondence import Purpose, consult, forgotten
-from eds.nominative.keys import Keys
-from eds.warehouse.loading import Loaded, forget, load
+from eds.nominative.correspondence import forgotten
+from eds.warehouse.loading import forget, load
 from tests.databases import Server, ask
-from tests.intake.deposits import CHECKED, EXTRACTED, Deposit, Rows
-from tests.warehouse.vocabulary import write_vocabulary
+from tests.intake.deposits import EXTRACTED, Deposit, Rows
+from tests.intake.zones import Zones
 
 CHANNELS = sorted(platform_dictionary().values["canal-opposition"])
 TODAY = EXTRACTED.date().isoformat()
@@ -36,73 +31,6 @@ TODAY = EXTRACTED.date().isoformat()
 
 def word(who: str, says: str = OPPOSES, on: str = TODAY, channel: str = "courrier") -> Rows:
     return [{WHO: who, SAYS: says, CHANNEL: channel, SAID_ON: on}]
-
-
-class Zones:
-    """The two databases, and what the service of the intake zone does with them."""
-
-    def __init__(self, server: Server) -> None:
-        self.keys = Keys.draw()
-        names = {zone: server.make(zone) for zone in ("nominative", "warehouse")}
-        self.intake = server.connect(names["nominative"], "eds_pseudonymisation")
-        self.team = server.connect(names["nominative"], "eds_reidentification")
-        self.nominative = server.connect(names["nominative"])
-        self.loader = server.connect(names["warehouse"], "eds_loading")
-        self.warehouse = server.connect(names["warehouse"])
-        write_vocabulary(self.warehouse)
-
-    def close(self) -> None:
-        for one in (self.intake, self.team, self.nominative, self.loader, self.warehouse):
-            one.close()
-
-    def take_out(self, deposit: Deposit) -> PseudonymisedDeposit:
-        return pseudonymise(deposit.check(CHECKED), self.intake, self.keys)
-
-    def load(self, deposit: Deposit) -> Loaded:
-        given = self.take_out(deposit)
-        forget(forgotten(self.intake), self.loader)
-        return load(given, self.loader)
-
-    def known(self, who: str) -> str | None:
-        """The pseudonym of a patient of the hospital, if they have one."""
-        found = consult(
-            self.team,
-            self.keys,
-            Purpose.EXERCISE_OF_RIGHTS,
-            "D-1",
-            identifiers=[("hopital-exemple", who)],
-        )
-        return found[0].pseudonym if found else None
-
-    def holds(self, schema: str) -> dict[str, list[dict[str, Any]]]:
-        """Every row of a schema of the warehouse, by table."""
-        tables = ask(
-            self.warehouse, "select tablename from pg_tables where schemaname = %s", schema
-        )
-        return {
-            str(table): [
-                row[0]
-                for row in self.warehouse.execute(
-                    SQL("select to_jsonb(held) from {} as held").format(Identifier(schema, table))
-                ).fetchall()
-            ]
-            for (table,) in tables
-        }
-
-    def number(self, pseudonym: str) -> int | None:
-        found = ask(
-            self.warehouse,
-            "select person_id from core.person where pseudonym = decode(%s, 'hex')",
-            pseudonym,
-        )
-        return int(found[0][0]) if found else None
-
-
-@pytest.fixture
-def zones(server: Server) -> Iterator[Zones]:
-    made = Zones(server)
-    yield made
-    made.close()
 
 
 def rows_about(zones: Zones, person: int) -> dict[str, int]:
@@ -187,8 +115,11 @@ def test_an_opposition_takes_out_of_the_warehouse_what_was_loaded(
     # Of everyone else, nothing is missing.
     for schema, tables in before.items():
         for table, rows in tables.items():
-            gone = about[f"{schema}.{table}"] if table != "stay" else len(stays)
-            assert len(after[schema][table]) == len(rows) - gone, f"{schema}.{table}"
+            if table != "gone":
+                left = about[f"{schema}.{table}"] if table != "stay" else len(stays)
+                assert len(after[schema][table]) == len(rows) - left, f"{schema}.{table}"
+    # Their pseudonyms are remembered, and nothing else of them.
+    assert len(after["core"]["gone"]) == 1 + len(stays)
     assert zones.known(opposed) is None
     # Told again, as it is at every load, the warehouse has nothing left to forget.
     assert forget(forgotten(zones.intake), zones.loader) == 0

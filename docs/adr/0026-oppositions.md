@@ -16,7 +16,7 @@ A patient may oppose being in the warehouse, by any means, and from the moment t
 
 **Whoever opposes is set aside before anyone gets a pseudonym**: every row about them, or about a stay of theirs. Their identity is not filed. The source is told how many of its patients were set aside.
 
-**Whoever had a pseudonym loses it.** Their identity and their stays leave the table of correspondence, and their pseudonym goes to a list of those that stand for nobody. At every load, before anything else is loaded, the warehouse is told that whole list and takes out whatever it still holds of them, in what was deposited and in OMOP. So a run cut short is finished by the next, and a warehouse restored from a backup forgets again whoever left it since. The same is done of a stay the hospital had under another patient's name, and which turns out to be theirs.
+**Whoever had a pseudonym loses it.** Their identity and their stays leave the table of correspondence, and their pseudonym goes to a list of those that stand for nobody. At every load, before anything else is loaded, the warehouse is told that list and takes out whatever it still holds of them, in what was deposited and in OMOP. So a run cut short is finished by the next, and a warehouse restored from a backup forgets again whoever left it since. The same is done of a stay the hospital had under another patient's name, and which turns out to be theirs.
 
 **The account that pseudonymises still deletes nobody.** Two functions of the database do it with their owner's rights, and only for people whose last word in the register is an opposition.
 
@@ -31,7 +31,7 @@ A patient may oppose being in the warehouse, by any means, and from the moment t
 - Who no longer opposes comes back with the next deposit that speaks of them, under a new pseudonym. Nothing ties it to the old one.
 - An opposition holds for one numbering. Someone the hospital knows under two numbers, or who also is in a past research, is opposed for each number deposited: the office that answers them has to send each.
 - The backups keep what they hold until they expire, 63 days at most ([ADR 16](0016-backups.md)). Restoring the nominative zone brings the register back to the night before: a source that always sends all its oppositions loses none.
-- Between a restore of the warehouse and the next deposit loaded, the restored warehouse holds again whoever left it since the backup.
+- Between a restore of the warehouse and the next deposit loaded, or the next night ([ADR 27](0027-retention.md)), the restored warehouse holds again whoever left it since the backup.
 - What already left the warehouse is not called back. Nothing can leave it yet.
 - The opposition of professionals, which the référentiel subjects to conditions (9.3), is not handled.
 - Every table that names a stay has an index on it: forgetting a hundred people of a warehouse of 20,000 made-up patients takes 0.7 seconds on a laptop, with the database in memory, against 7 without them. Loading takes as long as before, and the database is 4% larger.

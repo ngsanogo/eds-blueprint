@@ -12,6 +12,11 @@ intake_largest_gib: 50
 # How often deposits are looked for, as systemd writes it.
 intake_calendar: "*:0/5"
 
+# When what was kept long enough is destroyed (systemd calendar): before the
+# night's backups, so that they do not keep it longer. How long that is, the
+# catalogue of sources says (`retention_years`, 20 at most).
+intake_retention_calendar: "*-*-* 00:30:00 UTC"
+
 # Who may deposit and how they are let in: what this command answers.
 intake_asked: >-
   {{ ['eds', 'intake', 'doors']
