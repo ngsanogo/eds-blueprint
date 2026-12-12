@@ -173,6 +173,8 @@ class Table(Model):
             )
         analysed = any(f.kind is Kind.ANALYSIS and f.required for f in self.fields)
         for field in self.fields:
+            if field.kind is Kind.IDENTIFIER and field.refers is None and field.id != self.key:
+                raise ValueError(f"`{self.id}.{field.id}` identifies no row of any table")
             if field.kind is Kind.UNIT and not analysed:
                 raise ValueError(f"`{self.id}.{field.id}` is the unit of no analysis")
             if field.given_with is not None and (
@@ -190,6 +192,11 @@ class Table(Model):
     def by_id(self) -> dict[str, DataField]:
         return {field.id: field for field in self.fields}
 
+    @cached_property
+    def reaching(self) -> tuple[DataField, ...]:
+        """The fields the warehouse gets something of, in the table's order."""
+        return tuple(field for field in self.fields if field.reaches is not Reaches.NEVER)
+
 
 class Analysis(Model):
     """A test or a measure a deposit may hold values of."""
@@ -205,6 +212,10 @@ class Analysis(Model):
         if not mod10(self.code.replace("-", "")):
             raise ValueError(f"{self.code} is not a LOINC code: its check digit is wrong")
         return self
+
+
+# The two tables whose rows have an identifier of their own.
+PATIENT, STAY = "patient", "sejour"
 
 
 class Dictionary(Model):
@@ -237,6 +248,22 @@ class Dictionary(Model):
         with_analyses = {
             table.id for table in self.tables if any(f.kind is Kind.ANALYSIS for f in table.fields)
         }
+        # The correspondence knows people and their stays, and nothing else (`eds.nominative`).
+        if {table.id for table in self.tables if table.key is not None} != {PATIENT, STAY}:
+            raise ValueError(f"`{PATIENT}` and `{STAY}`, and no other table, have a key")
+        if not any(field.refers == PATIENT and field.required for field in seen[STAY].fields):
+            raise ValueError(f"a `{STAY}` names its `{PATIENT}`")
+        lost = [
+            f"`{table.id}.{field.id}`"
+            for table in self.tables
+            for field in table.fields
+            if field.reaches is Reaches.NEVER and table.id != PATIENT
+        ]
+        if lost:
+            raise ValueError(
+                f"{', '.join(lost)} would be lost: what the warehouse never gets is part of a "
+                f"patient's identity (`{PATIENT}`)"
+            )
         if {analysis.table for analysis in self.analyses} != with_analyses:
             raise ValueError("every table of results, and no other, has its list of analyses")
         codes = [(analysis.table, analysis.code) for analysis in self.analyses]
@@ -247,6 +274,21 @@ class Dictionary(Model):
     @cached_property
     def by_id(self) -> dict[str, Table]:
         return {table.id: table for table in self.tables}
+
+    @cached_property
+    def identity(self) -> tuple[DataField, ...]:
+        """What says who a patient is, which the nominative zone keeps whole."""
+        patient = self.by_id[PATIENT]
+        return tuple(
+            field
+            for field in patient.fields
+            if field.reaches is Reaches.NEVER
+            or (
+                field.category is Category.IDENTITY
+                and field.kind is not Kind.IDENTIFIER
+                and field.id != patient.collected
+            )
+        )
 
     @cached_property
     def values(self) -> dict[str, dict[str, str]]:

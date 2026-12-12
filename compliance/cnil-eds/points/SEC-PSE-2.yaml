@@ -9,13 +9,19 @@ allows_na: true
 type: technical
 component: pseudonymisation
 phase: 2
-state: planned
+state: partial
+response: >-
+  Tout identifiant d'un dépôt est remplacé par un nouveau pseudonyme tiré au hasard, y compris
+  lorsqu'il est déjà un pseudonyme attribué par la source.
 planned: >-
-  Tout identifiant reçu, y compris un pseudonyme attribué par la source, sera remplacé par un
-  nouveau pseudonyme propre à l'entrepôt.
+  Le chargement de l'entrepôt ne recevra que ces nouveaux pseudonymes.
 proofs:
 - id: existing-pseudonym-replaced
   scope: product
   claim: >-
     Un identifiant déjà pseudonymisé à la source est remplacé par un nouveau pseudonyme propre à l'entrepôt.
+  test: tests/intake/test_pseudonymise.py::test_a_source_already_pseudonymised_gets_new_pseudonyms
+- id: pseudonymised-before-load
+  scope: product
+  claim: Le chargeur de l'entrepôt ne reçoit que des enregistrements déjà pseudonymisés.
   test: null

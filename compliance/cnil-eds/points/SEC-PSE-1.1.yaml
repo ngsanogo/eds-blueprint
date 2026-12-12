@@ -9,11 +9,13 @@ allows_na: false
 type: technical
 component: pseudonymisation
 phase: 2
-state: planned
+state: partial
+response: >-
+  Le pseudonyme est tiré au hasard : l'identifiant de la source n'entre pas dans son calcul, et nul
+  ne passe de l'un à l'autre sans la table de correspondance.
 planned: >-
   Aucun identifiant du système source n'entrera dans l'entrepôt : ni comme clé, ni dans les champs
-  qui conservent la valeur d'origine. Le pseudonyme sera tiré au hasard, sans que l'identifiant
-  source entre dans son calcul.
+  qui conservent la valeur d'origine.
 proofs:
 - id: source-identifier-not-stored
   scope: product
@@ -25,4 +27,4 @@ proofs:
   claim: >-
     Le pseudonyme est tiré au hasard, sans que l'identifiant source entre dans son calcul : hors de
     la table de correspondance, le même identifiant source reçoit un autre pseudonyme.
-  test: null
+  test: tests/nominative/test_correspondence.py::test_two_warehouses_give_the_same_person_different_pseudonyms

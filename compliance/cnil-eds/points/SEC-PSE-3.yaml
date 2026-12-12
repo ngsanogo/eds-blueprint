@@ -8,13 +8,19 @@ allows_na: true
 type: technical
 component: pseudonymisation
 phase: 2
-state: planned
+state: partial
+response: >-
+  Le numéro RPPS du prescripteur, seule donnée de professionnel qu'un dépôt accepte, est remplacé
+  par un pseudonyme tiré au hasard, le même dans tous les dépôts.
 planned: >-
-  Les identifiants des professionnels de santé seront remplacés par des pseudonymes à
-  l'alimentation, comme ceux des patients.
+  Le chargement de l'entrepôt ne recevra que ce pseudonyme.
 proofs:
 - id: provider-pseudonymised
   scope: product
   claim: >-
     Les identifiants des professionnels de santé sont remplacés par des pseudonymes avant chargement.
+  test: tests/intake/test_pseudonymise.py::test_a_professional_is_one_pseudonym_everywhere
+- id: pseudonymised-before-load
+  scope: product
+  claim: Le chargeur de l'entrepôt ne reçoit que des enregistrements déjà pseudonymisés.
   test: null

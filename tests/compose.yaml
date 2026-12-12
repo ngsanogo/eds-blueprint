@@ -1,0 +1,21 @@
+# The database server the tests run against: the major version Debian 13
+# ships, which the platform's hosts run. Started once by the tests that need
+# it (`tests/databases.py`), in memory, on a port of this machine alone, and
+# destroyed at the end.
+services:
+  postgres:
+    image: postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    # Nothing here outlives the tests: no write waits for a disk.
+    command: ["postgres", "-c", "fsync=off", "-c", "full_page_writes=off"]
+    environment:
+      POSTGRES_PASSWORD: ${EDS_TEST_PASSWORD:?drawn by tests/databases.py}
+    tmpfs:
+      - /var/lib/postgresql/data
+    ports:
+      - 127.0.0.1::5432
+    healthcheck:
+      # Over the network: the server also starts once before it is ready, on its socket alone.
+      test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=postgres"]
+      interval: 30s
+      start_period: 60s
+      start_interval: 250ms

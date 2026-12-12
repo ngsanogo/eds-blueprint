@@ -8,19 +8,25 @@ allows_na: false
 type: technical
 component: pseudonymisation
 phase: 2
-state: planned
+state: partial
+response: >-
+  Le pseudonyme est fait de 128 bits tirés du générateur aléatoire cryptographique du système. Il
+  n'a de sens que dans l'entrepôt qui l'a tiré : un autre en tire un autre pour la même personne.
 planned: >-
-  Le pseudonyme sera tiré d'un générateur aléatoire cryptographique et n'aura de sens que dans un
-  seul entrepôt.
+  Le chargement de l'entrepôt ne recevra que ces pseudonymes.
 proofs:
 - id: pseudonym-from-csprng
   scope: product
   claim: >-
     Le pseudonyme est produit par un générateur aléatoire cryptographique, avec au moins 128 bits
     d'aléa.
-  test: null
+  test: tests/nominative/test_correspondence.py::test_a_pseudonym_is_drawn_and_not_computed
 - id: pseudonym-warehouse-specific
   scope: product
   claim: >-
     Deux entrepôts distincts attribuent des pseudonymes différents à la même personne.
+  test: tests/nominative/test_correspondence.py::test_two_warehouses_give_the_same_person_different_pseudonyms
+- id: pseudonymised-before-load
+  scope: product
+  claim: Le chargeur de l'entrepôt ne reçoit que des enregistrements déjà pseudonymisés.
   test: null

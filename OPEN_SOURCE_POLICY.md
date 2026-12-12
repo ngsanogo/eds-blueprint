@@ -71,10 +71,14 @@ No container engine is in this list: the roles run no container on a host.
 | --- | --- |
 | cryptography | Apache-2.0 OR BSD-3-Clause |
 | Jinja2 | BSD-3-Clause |
+| psycopg | LGPL-3.0-only |
 | pydantic | MIT |
 | PyYAML | MIT |
 
-`uv.lock` holds the complete list, with what those four require in turn.
+`uv.lock` holds the complete list, with what those five require in turn.
+psycopg is used as it is published, as a library the package imports: its
+LGPL asks nothing of the package's own code, and this repository holds no copy
+of it.
 
 ## What the repository quotes
 
@@ -101,11 +105,12 @@ publications that are not software.
 - **The development tools** pinned in `mise.toml` and `uv.lock` (among them
   uv, ruff, mypy, pytest, ansible-lint, actionlint, zizmor, shellcheck and
   Gitleaks) are open-source programs the project runs and never ships.
-- **The lab** needs a container engine with Compose, and it is the only part
-  of the repository that does. `make lab` calls `docker compose`: Docker
+- **The lab and the tests** need a container engine with Compose, and they are
+  the only parts of the repository that do. Both call `docker compose`: Docker
   Engine with its Compose plugin (both Apache-2.0) is enough, and no
   proprietary desktop product is required. The lab's images are built from
-  Debian 13 and are not published.
+  Debian 13 and are not published. The tests run PostgreSQL's official image
+  (PostgreSQL licence).
 
 ## Out of the default path
 

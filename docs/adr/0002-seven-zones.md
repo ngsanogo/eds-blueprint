@@ -24,6 +24,8 @@ Note, 2026-12-11: zones, each host's filtering and the flow matrix are implement
 
 Note, 2026-12-11: the table describes the target, not what is delivered. The roles under `deploy/` deliver the `admin` and `services` zones as described. The five other zones exist as inventory groups, with their hosts' filtering, certificates, traces and administrators' access. What they are to hold is planned and not built: intake and pseudonymisation, the correspondence table, a PostgreSQL warehouse in OMOP CDM 5.4, the workspaces, the airlock.
 
+Note, 2026-12-12: pseudonymisation and the table of correspondence are written ([ADR 21](0021-pseudonyms.md)). No role installs them yet.
+
 A small hospital may place several zones on one host, a large one may spread a zone over several. Whatever the format, these never share a host:
 
 - `nominative` and `warehouse` (identifying and pseudonymised data);

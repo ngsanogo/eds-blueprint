@@ -14,8 +14,9 @@ uv sync        # Python and the dependencies, at the versions locked in uv.lock
 make check     # what continuous integration runs first
 ```
 
-`make help` lists the other targets. `make lab` needs Docker and about three
-minutes once the images exist.
+`make help` lists the other targets. `make check` needs Docker with Compose,
+for the PostgreSQL server its tests start and destroy; `make lab` needs it
+too, and about three minutes once the images exist.
 
 ## Rules that do not bend
 
@@ -59,7 +60,7 @@ GitHub reports them):
 
 A job added to CI joins `ci-ok`, not the ruleset. Workflows pin each action to
 a full commit SHA. Dependabot opens weekly updates for uv, Actions and the
-lab's Docker files ([ADR 14](docs/adr/0014-ci-supply-chain.md)).
+lab's and the tests' Docker files ([ADR 14](docs/adr/0014-ci-supply-chain.md)).
 
 Secret scanning and push protection are on for the repository, and Gitleaks
 still runs in `CI` over the whole history (`make secrets`). Dependabot alerts

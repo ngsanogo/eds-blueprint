@@ -84,6 +84,16 @@ def test_whatever_names_someone_is_replaced_or_stays_behind() -> None:
     assert platform_dictionary().by_id["patient"].by_id["date_naissance"].reaches is Reaches.YEAR
 
 
+def test_an_identity_is_whole_in_the_nominative_zone() -> None:
+    identity = [f.id for f in platform_dictionary().identity]
+    assert identity == ["nom", "prenom", "date_naissance", "sexe", "ins"]
+    # Nothing the warehouse never gets is left out of it.
+    never = {f.id for t in platform_dictionary().tables for f in t.fields} - {
+        f.id for t in platform_dictionary().tables for f in t.reaching
+    }
+    assert never == {"nom", "prenom", "ins"}
+
+
 def _set(table: str, name: str, **values: Any) -> Callable[[dict[str, Any]], object]:
     return lambda said: field(said, table, name).update(values)
 
@@ -106,6 +116,10 @@ def _set(table: str, name: str, **values: Any) -> Callable[[dict[str, Any]], obj
         (_set("sejour", "date_fin", after="date_naissance"), "comes after no field"),
         (_set("sejour", "date_fin", after="finess"), "comes after no field"),
         (_set("sejour", "sejour_id", required=False), "the key is a required identifier"),
+        (_set("sejour", "patient_id", refers=None), "identifies no row of any table"),
+        (_set("sejour", "patient_id", required=False), "a `sejour` names its `patient`"),
+        (_set("mesure", "valeur", reaches="never"), "`mesure.valeur` would be lost"),
+        (lambda said: said["tables"][2].update(key="sejour_id"), "no other table, have a key"),
         (_set("administration", "unite", **{"with": "voies"}), "given with no optional field"),
         (_set("biologie", "code_loinc", required=False), "is the unit of no analysis"),
         (_set("biologie", "valeur", comment="?"), "Extra inputs"),
