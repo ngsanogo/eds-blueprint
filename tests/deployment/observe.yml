@@ -73,6 +73,12 @@
         tasks_from: describe
       when: inventory_hostname in platform
 
+    - name: Find where a project runs
+      ansible.builtin.import_role:
+        name: workspaces
+        tasks_from: describe
+      when: inventory_hostname in platform
+
     - name: Find where the warehouse's completeness is told
       ansible.builtin.import_role:
         name: completeness
@@ -142,6 +148,7 @@
           intake: "{{ intake_observed if on_the_platform else none }}"
           vocabulary: "{{ vocabulary_observed if on_the_platform else none }}"
           completeness: "{{ completeness_observed if on_the_platform else none }}"
+          workspace: "{{ (workspaces_observed | default({})).host | default(false) }}"
           backups: "{{ backup_observed if on_the_platform else none }}"
       register: observation
       changed_when: false

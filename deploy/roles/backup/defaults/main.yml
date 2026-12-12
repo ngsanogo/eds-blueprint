@@ -93,6 +93,15 @@ backup_components:
           + (SELECT count(*) FROM core.deposit)
           + (SELECT count(*) FROM omop.person)
           + (SELECT count(*) FROM omop.measurement)
+  - id: workspaces
+    what: the workspaces, one schema per project
+    host: "{{ groups['workspaces'] | first }}"
+    dumps:
+      - argv: [runuser, --user, postgres, --, pg_dump, --format=custom, workspaces]
+        into: /var/backups/eds-blueprint/workspaces/workspaces.dump
+        counted: >-
+          SELECT (SELECT count(*) FROM public.eds_migration)
+          + (SELECT count(*) FROM study.member)
   # Written to while they are saved: a file may grow, or change, after its copy.
   - id: traces
     what: the traces and the administrators' sessions

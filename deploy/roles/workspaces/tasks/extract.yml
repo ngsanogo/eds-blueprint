@@ -1,0 +1,47 @@
+# On the warehouse's host: copy each open project. The workspace never opens
+# the warehouse. Run after that host already has the product's code.
+
+- name: Create the account that copies projects
+  ansible.builtin.user:
+    name: "{{ workspaces_account }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Install the code that copies a project
+  ansible.builtin.import_role:
+    name: software
+    tasks_from: product
+  vars:
+    software_libraries: [python3-psycopg]
+
+- name: Write where a project is copied to
+  ansible.builtin.template:
+    src: extract.json.j2
+    dest: "{{ workspaces_settings }}"
+    owner: root
+    group: postgres
+    mode: "0640"
+
+- name: Install the service that copies each open project
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/etc/systemd/system/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+  loop:
+    - { src: eds-blueprint-extract.service.j2, dest: eds-blueprint-extract.service }
+    - { src: eds-blueprint-extract.timer.j2, dest: eds-blueprint-extract.timer }
+  loop_control:
+    label: "{{ item.dest }}"
+
+- name: Copy the projects once, and again on the schedule
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop:
+    - eds-blueprint-extract.service
+    - eds-blueprint-extract.timer

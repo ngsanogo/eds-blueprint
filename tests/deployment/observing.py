@@ -63,7 +63,11 @@ EXAMPLE_PASSWORD = {"length": 14, "kinds": ["upper", "lower", "digit"]}
 # The flows that end in a database, and what they ask it for.
 ENDS_IN_A_DATABASE = {
     flow: {"database": DATABASES[zone].name, "account": DATABASES[zone].fed_by}
-    for flow, zone in (("identities", "nominative"), ("warehouse-loading", "warehouse"))
+    for flow, zone in (
+        ("identities", "nominative"),
+        ("warehouse-loading", "warehouse"),
+        ("project-extraction", "workspaces"),
+    )
 }
 # Passwords the identity provider is asked to take: the example, then weaker ones.
 PASSWORDS: tuple[dict[str, Any], ...] = (
@@ -119,6 +123,8 @@ class Observation:
     vocabulary: dict[str, Any] | None
     # And there: the report of how complete what was deposited is, made as it was asked for.
     completeness: dict[str, Any] | None
+    # On the workspaces' host: R, Python, and the audit library the database loaded.
+    workspace: dict[str, Any] | None
     # On a host that saves: one more backup, what reached the storage, and a
     # restore of it rehearsed apart.
     backups: dict[str, Any] | None
@@ -343,6 +349,7 @@ def observe(
             mail=seen["mail"],
             vocabulary=seen["vocabulary"],
             completeness=seen["completeness"],
+            workspace=seen["workspace"],
             backups=seen["backups"],
             rehearsal=seen["rehearsal"],
         )

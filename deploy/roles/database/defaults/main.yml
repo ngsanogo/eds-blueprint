@@ -16,6 +16,11 @@ database_ways: "{{ database_zones[database_zone].ways }}"
 # Settings of PostgreSQL the site adds to the role's, such as the memory of a
 # server made for it: {shared_buffers: 16GB, work_mem: 128MB}
 database_settings: {}
+# The workspaces' server logs every query of a member. The others do not:
+# copying a project would write the rows into the journal.
+database_audit: "{{ database_zone == 'workspaces' }}"
+# Accounts that sign in from this server alone, by their system account's name.
+database_local_peers: "{{ (database_zones[database_zone].local | default([])) if database_zone else [] }}"
 
 # The host's certificate and the root it trusts (role `pki`). The server holds
 # a copy, made again at every renewal.
@@ -49,6 +54,15 @@ database_zones:
       - database: warehouse
         account: eds_loading
         hosts: ["{{ groups['intake'] | first }}"]
+    local:
+      - database: warehouse
+        account: eds_projects
+  workspaces:
+    host: "{{ groups['workspaces'] | first }}"
+    ways:
+      - database: workspaces
+        account: eds_extraction
+        hosts: ["{{ groups['warehouse'] | first }}"]
 # The one this host keeps, which bears its zone's name. The flow matrix's
 # check lets no host be of both zones.
 database_zone: >-

@@ -10,21 +10,25 @@ allows_na: false
 type: technical
 component: workspaces
 phase: 3
-state: planned
-planned: >-
-  Chaque projet travaillera dans un espace qui lui est propre, sans accès à la base de l'entrepôt,
-  aux autres espaces ni à Internet.
+state: delivered
+response: >-
+  Chaque projet a son schéma dans la base des espaces de travail. L'hôte de cette zone n'ouvre pas
+  la base de l'entrepôt : c'est l'entrepôt qui pousse la copie. Le compte d'un membre lit le schéma
+  de son projet et se voit refuser celui d'un autre. Aucun hôte de la plateforme n'atteint les
+  adresses d'Internet que la preuve essaie, dans les mêmes conditions que le point 12.2.
 proofs:
 - id: workspace-cannot-reach-warehouse
   scope: deployment
   claim: Depuis un espace de travail, la base de l'entrepôt n'est pas joignable.
-  test: null
+  test: tests/deployment/test_workspaces.py::test_a_workspace_cannot_open_the_warehouse
 - id: workspaces-isolated-from-each-other
-  scope: deployment
+  scope: product
   claim: >-
     Depuis un espace de travail, les données d'un autre espace ne sont pas accessibles.
-  test: null
+  test: tests/projects/test_extract.py::test_an_extraction_keeps_the_project_and_drops_the_warehouse
 - id: workspace-has-no-internet
   scope: deployment
-  claim: Un espace de travail n'a aucun accès à Internet.
-  test: null
+  claim: >-
+    Aucun serveur de la plateforme, donc aucun espace de travail, n'atteint les adresses d'Internet
+    essayées, qu'une machine hors de la plateforme atteint au même moment.
+  test: tests/deployment/test_filtering.py::test_no_host_reaches_the_internet

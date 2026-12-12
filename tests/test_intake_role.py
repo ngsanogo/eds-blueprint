@@ -13,7 +13,6 @@ import yaml
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
 from eds import host
-from eds.database import DATABASES
 from eds.intake.doors import GROUP, doors
 from eds.intake.service import LONGEST_WAIT
 from eds.intake.settings import Settings
@@ -185,7 +184,7 @@ def test_the_service_reads_the_settings_the_role_writes() -> None:
     assert settings.account == KNOWN["intake_account"]
     (port,) = {flow.port for flow in platform_matrix().flows if flow.id == "warehouse-loading"}
     assert settings.databases.warehouse.port == port
-    assert set(DATABASES) == set(type(settings.databases).model_fields)
+    assert {"nominative", "warehouse"} == set(type(settings.databases).model_fields)
 
 
 def test_deposits_are_looked_for_often_enough_for_the_limit_to_hold() -> None:

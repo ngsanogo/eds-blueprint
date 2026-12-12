@@ -1,0 +1,6 @@
+# Changes nothing.
+
+- name: Note that this host is where a project runs
+  ansible.builtin.set_fact:
+    workspaces_observed:
+      host: "{{ inventory_hostname == groups['workspaces'] | first }}"

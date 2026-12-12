@@ -3,7 +3,7 @@
 
 - name: Install the database server
   ansible.builtin.apt:
-    name: postgresql
+    name: "{{ ['postgresql'] + (['postgresql-17-pgaudit'] if database_audit | bool else []) }}"
     state: present
     install_recommends: false
     update_cache: true

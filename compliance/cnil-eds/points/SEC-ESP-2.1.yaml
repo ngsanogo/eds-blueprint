@@ -8,14 +8,15 @@ allows_na: false
 type: technical
 component: workspaces
 phase: 3
-state: planned
-planned: >-
-  L'extraction livrée à un espace de travail se limitera aux tables, colonnes et patients du
-  périmètre approuvé pour le projet.
+state: delivered
+response: >-
+  L'extraction d'un projet ne contient que les tables de la liste fermée qu'il nomme, et les
+  personnes dont l'année de naissance et le sexe sont dans le périmètre enregistré. Une table qui
+  n'est pas nommée n'est pas créée. Une référence vers une table absente de la liste est vide.
 proofs:
 - id: extraction-limited-to-approved-scope
   scope: product
   claim: >-
-    Une extraction ne contient que les tables, colonnes et patients du périmètre approuvé pour le
-    projet.
-  test: null
+    Une extraction ne contient que les tables nommées et les personnes du périmètre d'années et de
+    sexe. Une référence vers une table non nommée est vide.
+  test: tests/projects/test_extract.py::test_an_extraction_keeps_the_project_and_drops_the_warehouse

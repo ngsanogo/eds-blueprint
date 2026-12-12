@@ -107,7 +107,12 @@ def test_the_role_installs_the_tool_the_product_proves() -> None:
 def test_backups_leave_by_the_flows_the_matrix_declares() -> None:
     flows = [flow for flow in platform_matrix().flows if flow.destination == "backup-storage"]
     # The zones that hold state, and no other.
-    assert {flow.source for flow in flows} == {Zone.SERVICES, Zone.NOMINATIVE, Zone.WAREHOUSE}
+    assert {flow.source for flow in flows} == {
+        Zone.SERVICES,
+        Zone.NOMINATIVE,
+        Zone.WAREHOUSE,
+        Zone.WORKSPACES,
+    }
     assert {flow.channel for flow in flows} == {Channel.SSH}
     external = {external.id: external for external in platform_matrix().externals}
     assert external["backup-storage"].site_port

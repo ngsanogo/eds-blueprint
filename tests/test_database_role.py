@@ -21,7 +21,11 @@ DOOR = yaml.safe_load(
     (DEPLOY / "roles" / "reidentification" / "defaults" / "main.yml").read_text(encoding="utf-8")
 )
 # What each flow to a database ends in.
-FLOWS = {"identities": Zone.NOMINATIVE, "warehouse-loading": Zone.WAREHOUSE}
+FLOWS = {
+    "identities": Zone.NOMINATIVE,
+    "warehouse-loading": Zone.WAREHOUSE,
+    "project-extraction": Zone.WORKSPACES,
+}
 
 
 def read(path: Path) -> Any:
@@ -95,8 +99,9 @@ def test_each_zones_database_is_the_one_the_product_makes() -> None:
     for zone, database in DATABASES.items():
         ways = zones[zone]["ways"]
         assert tuple(way["account"] for way in ways) == database.signs_in
-        # The host that loads deposits, and no other of its zone.
-        assert all(way["hosts"] == ["{{ groups['intake'] | first }}"] for way in ways)
+        # The host of the zone that feeds this database, and no other.
+        feeder = "{{ groups['" + database.fed_from + "'] | first }}"
+        assert all(way["hosts"] == [feeder] for way in ways)
         assert {way["database"] for way in ways} == {zone}
         # It brings deposits in as its host, and asks for identities as a service of its own.
         own = {way["account"]: way.get("certificate") for way in ways}
@@ -112,12 +117,15 @@ def test_each_zones_database_is_the_one_the_product_makes() -> None:
     assert defaults["database_ways"] == "{{ database_zones[database_zone].ways }}"
 
 
-def test_the_flow_matrix_lets_the_intake_zone_alone_reach_a_database() -> None:
+def test_the_flow_matrix_lets_one_zone_reach_each_database() -> None:
     port = read(ROLE / "defaults" / "main.yml")["database_port"]
     flows = {flow.id: flow for flow in platform_matrix().flows if flow.port == port}
     assert set(flows) == set(FLOWS)
     for id_, zone in FLOWS.items():
-        assert (flows[id_].source, flows[id_].destination) == (Zone.INTAKE, zone)
+        assert (flows[id_].source, flows[id_].destination) == (
+            Zone(DATABASES[zone.value].fed_from),
+            zone,
+        )
         assert flows[id_].channel is Channel.TLS
 
 
@@ -165,7 +173,7 @@ def test_the_zones_databases_are_made_once_hosts_have_certificates_and_before_ba
     }
     enrolled = next(number for number, play in enumerate(plays) if "'host'" in str(play))
     assert enrolled < at["traces"] < at["database"] < at["backup"]
-    assert plays[at["database"]]["hosts"] == "nominative[0]:warehouse[0]"
+    assert plays[at["database"]]["hosts"] == "nominative[0]:warehouse[0]:workspaces[0]"
 
 
 @pytest.mark.parametrize("file", ["server.yml", "main.yml", "describe.yml"])

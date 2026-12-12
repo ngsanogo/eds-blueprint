@@ -9,11 +9,12 @@ allows_na: false
 type: mixed
 component: projects
 phase: 5
-state: planned
+state: partial
+response: >-
+  Un projet dont l'avis enregistré n'est pas favorable n'est pas enregistré. Un projet dont la date
+  de fin est passée n'est pas extrait.
 planned: >-
-  Aucun espace de travail ne sera ouvert sans avis motivé du comité scientifique et éthique
-  enregistré pour le projet ; la liste annuelle des avis sera produite pour le délégué à la
-  protection des données.
+  La liste annuelle des avis sera produite pour le délégué à la protection des données.
 establishment: >-
   Le comité scientifique et éthique de l'établissement rend ses avis ; le délégué à la protection
   des données atteste avoir reçu la liste annuelle.
@@ -22,7 +23,11 @@ proofs:
   scope: product
   claim: >-
     Un projet sans avis favorable enregistré ne peut pas obtenir d'espace de travail.
-  test: null
+  test: tests/projects/test_extract.py::test_a_project_is_refused_without_a_favourable_opinion
+- id: ended-project-not-extracted
+  scope: product
+  claim: Un projet dont la date de fin est passée n'est pas extrait.
+  test: tests/projects/test_extract.py::test_a_project_past_its_end_is_not_extracted
 - id: annual-opinion-list
   scope: product
   claim: >-

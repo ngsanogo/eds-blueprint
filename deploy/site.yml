@@ -89,8 +89,8 @@
         name: pki
         tasks_from: provider
 
-- name: Keep the identities and the warehouse apart, each in its zone's own database
-  hosts: nominative[0]:warehouse[0]
+- name: Keep the identities, the warehouse and the workspaces apart, each on its own server
+  hosts: nominative[0]:warehouse[0]:workspaces[0]
   any_errors_fatal: true
   become: true
   roles:
@@ -113,6 +113,23 @@
     - intake
     - reidentification
     - officer
+
+- name: Give the workspaces' host what a project runs, and copy each open project across
+  hosts: workspaces[0]
+  any_errors_fatal: true
+  become: true
+  roles:
+    - workspaces
+
+- name: Copy each open project into its workspace
+  hosts: warehouse[0]
+  any_errors_fatal: true
+  become: true
+  tasks:
+    - name: Run the extraction from the warehouse, which the workspace never opens
+      ansible.builtin.import_role:
+        name: workspaces
+        tasks_from: extract
 
 # Before the administrators' play: on a first deployment, that one closes the
 # servers to the account deploying.

@@ -29,7 +29,14 @@ from tests.deployment.observing import Site
 # `tests/nominative/test_officer.py` show it. SEC-AUT-3 is delivered in part
 # for them.
 MUTUALLY_AUTHENTICATED = frozenset(
-    {"certificate-authority", "traces", "sessions", "identities", "warehouse-loading"}
+    {
+        "certificate-authority",
+        "traces",
+        "sessions",
+        "identities",
+        "warehouse-loading",
+        "project-extraction",
+    }
 )
 STARTED_BY_PEOPLE = frozenset(
     {"identity", "administrator-sign-in", "administrator-certificates", "reidentification"}

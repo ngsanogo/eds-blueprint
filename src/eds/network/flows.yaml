@@ -127,6 +127,13 @@ flows:
     port: 5432
     channel: tls
     purpose: Chargement dans l'entrepôt des données pseudonymisées
+  - id: project-extraction
+    source: warehouse
+    destination: workspaces
+    protocol: tcp
+    port: 5432
+    channel: tls
+    purpose: Remise à un projet des seules données préparées pour son espace de travail
   - id: reidentification
     source: workstations
     destination: intake
@@ -171,6 +178,12 @@ flows:
     protocol: tcp
     channel: ssh
     purpose: Envoi des sauvegardes de l'entrepôt, chiffrées sur le serveur
+  - id: workspaces-backups
+    source: workspaces
+    destination: backup-storage
+    protocol: tcp
+    channel: ssh
+    purpose: Envoi des sauvegardes des espaces de travail, chiffrées sur le serveur
   - id: name-resolution-udp
     source: platform
     destination: dns

@@ -1,0 +1,11 @@
+# What a project runs, on the workspaces' host, and the copy the warehouse pushes
+# there (ADR 34). R and Python are Debian's: a session fetches nothing.
+
+# The system account that copies projects. Peer authentication gives it the
+# database account of the same name, and no other.
+workspaces_account: eds_projects
+workspaces_certificate: /etc/eds-blueprint/tls
+workspaces_settings: /etc/eds-blueprint/extract.json
+# Every minute: someone who left the warehouse leaves the workspace on the
+# next copy, not by a later decision.
+workspaces_calendar: "*:0/1"

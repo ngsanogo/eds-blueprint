@@ -6,8 +6,8 @@
   ansible.builtin.assert:
     that: database_zone in database_zones
     fail_msg: >-
-      The first host of the zone `nominative` keeps its database, and that of the zone
-      `warehouse` keeps the warehouse's: {{ inventory_hostname }} is neither.
+      The first host of `nominative`, of `warehouse` and of `workspaces` keeps that
+      zone's database: {{ inventory_hostname }} is none of them.
     quiet: true
 
 - name: Run the database server

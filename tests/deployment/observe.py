@@ -2452,6 +2452,33 @@ def runs(described: dict[str, Any] | None, service: str) -> bool:
     return described is not None and bool(described[service])
 
 
+def workspace_state() -> dict[str, str]:
+    """What this host runs for a project, and whether its database audits queries."""
+
+    def run(argv: list[str]) -> str:
+        done = subprocess.run(  # noqa: S603 - a fixed command, arguments passed as a list
+            argv, capture_output=True, text=True, timeout=60, check=False
+        )
+        return done.stdout.strip() if done.returncode == 0 else ""
+
+    return {
+        "python": run(["python3", "-c", "print(1)"]),
+        "r": run(["Rscript", "-e", "cat(1)"]),
+        "libraries": run(
+            [
+                "runuser",
+                "--user=postgres",
+                "--",
+                "psql",
+                "--no-psqlrc",
+                "--tuples-only",
+                "--no-align",
+                "--command=show shared_preload_libraries",
+            ]
+        ),
+    }
+
+
 def main() -> None:
     warnings.simplefilter("ignore", DeprecationWarning)  # offering old protocols is the point
     request = json.loads(sys.argv[1])
@@ -2503,6 +2530,7 @@ def main() -> None:
         "completeness": completeness_state(request["completeness"])
         if runs(request["completeness"], "host")
         else None,
+        "workspace": workspace_state() if request.get("workspace") else None,
         # Last: the run it makes saves what the observation left in the trace store.
         "backups": backup_state(request["backups"], request["traces"])
         if runs(request["backups"], "saves")

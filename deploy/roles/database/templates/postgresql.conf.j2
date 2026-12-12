@@ -24,6 +24,11 @@ tcp_keepalives_idle = 60
 tcp_keepalives_interval = 10
 tcp_keepalives_count = 6
 idle_in_transaction_session_timeout = '15min'
+{% if database_audit | default(false) %}
+# A member's role asks for its own statements. Nobody else's are written.
+shared_preload_libraries = 'pgaudit'
+pgaudit.log = 'none'
+{% endif %}
 {% if database_settings %}
 
 # The site's own.
