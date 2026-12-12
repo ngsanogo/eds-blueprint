@@ -9,19 +9,27 @@ allows_na: false
 type: mixed
 component: intake
 phase: 2
-state: planned
+state: partial
+response: >-
+  La seule donnée de professionnel que le format de dépôt accepte est le numéro RPPS du prescripteur
+  d'un médicament ; ni nom, ni prénom, ni exécutant d'un acte n'ont de champ.
 planned: >-
-  Les seules données de professionnels acceptées seront celles que le référentiel énumère ; elles
-  seront pseudonymisées à l'alimentation.
+  Le numéro RPPS sera remplacé par un pseudonyme à l'alimentation, qui ne chargera que des dépôts
+  acceptés par le contrôle.
 establishment: Le comité de pilotage de l'établissement valide le dictionnaire de données.
 proofs:
 - id: provider-fields-closed
   scope: product
   claim: >-
     Le format de dépôt n'accepte pour les professionnels que les champs autorisés par le référentiel.
+  test: tests/intake/test_dictionary.py::test_professionals_are_known_by_their_number_alone
+- id: only-checked-deposits-loaded
+  scope: product
+  claim: L'entrepôt n'est alimenté que par des dépôts que ce contrôle a acceptés.
   test: null
 evidence:
 - kind: generated-report
   description: Dictionnaire des données relatives aux professionnels
+  export: data-dictionary
 - kind: site-attestation
   description: Validation du dictionnaire de données par le comité de pilotage

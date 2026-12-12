@@ -8,11 +8,14 @@ allows_na: true
 type: technical
 component: intake
 phase: 2
-state: planned
+state: partial
+response: >-
+  Le format de dépôt ne comporte aucun champ génétique ni de suivi de localisation, et la liste des
+  analyses acceptées ne compte aucun test génétique ; le contrôle rejette le dépôt qui contient un
+  champ ou un code d'analyse non déclaré.
 planned: >-
-  La première version n'acceptera ni données génétiques ni données de suivi de localisation : le
-  format de dépôt ne comportera aucun champ de cette nature et rejettera tout champ non déclaré.
-  Tant que la preuve de ce refus n'est pas écrite et réussie, le point reste à établir.
+  L'alimentation de l'entrepôt ne chargera que des dépôts acceptés par ce contrôle. Tant que la
+  preuve n'en est pas écrite et réussie, le point reste à établir.
 na_by_design: >-
   Cette version d'EDS Blueprint exclut de son périmètre les données génétiques et les données de
   suivi de localisation ; la preuve du point montre que le format de dépôt n'en accepte aucune.
@@ -22,4 +25,12 @@ proofs:
   claim: >-
     Le dictionnaire de données ne contient aucun champ génétique ni de suivi de localisation, et un
     dépôt qui en contient est rejeté.
+  test: tests/intake/test_deposit.py::test_genetic_results_and_places_have_no_field_to_come_in
+- id: no-genetic-analysis
+  scope: product
+  claim: Un résultat d'analyse dont le code n'est pas au dictionnaire, génétique par exemple, est rejeté.
+  test: tests/intake/test_deposit.py::test_a_genetic_test_has_no_code_to_come_in_under
+- id: only-checked-deposits-loaded
+  scope: product
+  claim: L'entrepôt n'est alimenté que par des dépôts que ce contrôle a acceptés.
   test: null

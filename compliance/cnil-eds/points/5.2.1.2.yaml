@@ -8,25 +8,32 @@ allows_na: false
 type: mixed
 component: intake
 phase: 2
-state: planned
+state: partial
+response: >-
+  Le format de dépôt est un schéma fermé : seuls les champs du dictionnaire de données, chacun
+  rattaché à une catégorie autorisée par le référentiel, sont acceptés ; une colonne inconnue fait
+  rejeter le dépôt entier.
 planned: >-
-  Le format de dépôt sera un schéma fermé : seuls les champs du dictionnaire de données, rattachés
-  aux catégories autorisées par le référentiel, seront acceptés ; toute colonne inconnue fera
-  rejeter le fichier.
+  L'alimentation de l'entrepôt ne chargera que des dépôts acceptés par ce contrôle.
 establishment: Le comité de pilotage de l'établissement valide le dictionnaire de données.
 proofs:
 - id: unknown-field-rejected
   scope: product
   claim: Un fichier contenant un champ absent du dictionnaire de données est rejeté.
-  test: null
+  test: tests/intake/test_deposit.py::test_a_field_the_dictionary_does_not_declare_is_refused
 - id: dictionary-maps-to-categories
   scope: product
   claim: >-
     Chaque champ du dictionnaire de données est rattaché à une catégorie de données autorisée par
     le référentiel.
+  test: tests/intake/test_dictionary.py::test_every_field_belongs_to_a_category_the_referentiel_authorises
+- id: only-checked-deposits-loaded
+  scope: product
+  claim: L'entrepôt n'est alimenté que par des dépôts que ce contrôle a acceptés.
   test: null
 evidence:
 - kind: generated-report
   description: Dictionnaire des données présentes dans l'entrepôt, par catégorie
+  export: data-dictionary
 - kind: site-attestation
   description: Validation du dictionnaire de données par le comité de pilotage

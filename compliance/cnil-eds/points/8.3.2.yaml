@@ -8,10 +8,12 @@ allows_na: true
 type: mixed
 component: intake
 phase: 2
-state: planned
+state: partial
+response: >-
+  Une source issue d'une recherche est déclarée avec son protocole et la date de fin de conservation
+  de ses données ; passé cette date, le contrôle des dépôts rejette les siens.
 planned: >-
-  Une source issue d'une recherche sera déclarée avec la date de fin de conservation de ses données
-  ; passé cette date, ses dépôts seront rejetés.
+  L'alimentation de l'entrepôt ne chargera que des dépôts acceptés par ce contrôle.
 establishment: >-
   Le délégué à la protection des données de l'établissement valide la durée de conservation de
   chaque recherche source.
@@ -20,6 +22,10 @@ proofs:
   scope: product
   claim: >-
     Un dépôt provenant d'une source de recherche dont la durée de conservation a expiré est rejeté.
+  test: tests/intake/test_deposit.py::test_a_research_past_its_time_is_refused
+- id: only-checked-deposits-loaded
+  scope: product
+  claim: L'entrepôt n'est alimenté que par des dépôts que ce contrôle a acceptés.
   test: null
 evidence:
 - kind: site-attestation

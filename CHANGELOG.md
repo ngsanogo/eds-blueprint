@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Deposit format** ([ADR 20](docs/adr/0020-deposit-format.md); points 5.1, 5.2.1.2, 5.2.2, 7.1, 8.3.2, SEC-PSE-4, SEC-LOG-6.1 and SEC-LOG-6.2, each in part). A closed data dictionary, drawn from the common core of French hospital warehouses as two guides of Assistance publique – Hôpitaux de Paris publish it, says what a source may deposit. `eds intake` prints it, checks a site's catalogue of sources, checks a deposit without quoting it, and writes made-up deposits. The dossier attaches the dictionary, and the catalogue with `eds audit --sources`. Nothing loads a deposit yet.
 - **Review of the traces** ([ADR 19](docs/adr/0019-trace-review.md), SEC-JOU-3). The trace collector writes, every month or every week, the report of the traces it received: repeated failures, accounts the identity provider closed, access outside working hours, unusual volumes, gaps in the collection, and what administrators did. `review.yml` writes the report of any days asked for and hands the reports over. An inventory needs nothing new; `traces_review_*` in the role's defaults says what a site may set.
 
 What the repository says is brought in line with what it does and proves.

@@ -23,21 +23,22 @@ Delivered, in this repository today:
   - `identity`: sign-in with a password and a second factor, reading the establishment's directory;
   - `backup`: nightly backups encrypted on the host, and a restore rehearsed apart;
   - `administration`: a bastion, SSH certificates for named administrators, recorded root sessions.
+- **The deposit format** of the future warehouse: a closed data dictionary drawn from the [common core of French hospital warehouses](docs/adr/0020-deposit-format.md), and `eds intake check`, which refuses whatever it does not declare. It checks deposits; nothing loads them yet.
 - **The lab**: the smallest installation on one machine, in containers, to deploy on and prove against.
 
-Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), the OMOP warehouse, the nominative zone and pseudonymisation, intake and retention, the researchers' workspaces, the export airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
+Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), the OMOP warehouse, the nominative zone and pseudonymisation, the loading of deposits and retention, the researchers' workspaces, the export airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
 
 What the registry says of the 116 points today:
 
 <!-- registry-coverage:start -->
 | Type of point | Points | Delivered | Partly delivered | Planned | Site alone |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Technical | 42 | 7 | 7 | 28 | 0 |
-| Mixed | 33 | 3 | 2 | 28 | 0 |
+| Technical | 42 | 7 | 10 | 25 | 0 |
+| Mixed | 33 | 3 | 7 | 23 | 0 |
 | Organisational | 41 | 0 | 0 | 0 | 41 |
-| **Total** | **116** | **10** | **9** | **56** | **41** |
+| **Total** | **116** | **10** | **17** | **48** | **41** |
 
-The registry names 163 proofs: 62 name a test, 101 wait for theirs.
+The registry names 173 proofs: 74 name a test, 99 wait for theirs.
 <!-- registry-coverage:end -->
 
 - **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.
@@ -105,6 +106,18 @@ cd deploy && uv run ansible-playbook --inventory inventories/<site> review.yml \
   -e review_handover_dir=<folder> -e review_first=YYYY-MM-DD -e review_last=YYYY-MM-DD
 ```
 
+## Depositing data
+
+What a hospital's systems may send is written in one place, the data dictionary: tables of patients, stays, diagnoses, acts, laboratory results, measurements and drugs, in codes, dates and numbers, with no field for free text, documents, genetic results or locations ([ADR 20](docs/adr/0020-deposit-format.md)). Whoever writes an extraction can start from a made-up deposit, then check their own; the report says what to correct, by table, field and line, and never quotes a value:
+
+```bash
+uv run eds intake dictionary                              # every field, how it is written, what will reach the warehouse of it
+uv run eds intake example --out build/example             # a made-up deposit, and the catalogue that declares its source
+uv run eds intake check build/example/<deposit> --sources build/example/sources.yaml
+```
+
+A site declares its sources in that catalogue: what each is, why the warehouse needs it, the tables it sends. `eds intake sources` prints it for the steering committee, and `eds audit --sources` attaches it to the dossier.
+
 ## Proving a site
 
 The deployment proofs under [`tests/deployment/`](tests/deployment/) do not only read a site: they act on it. They create made-up people in the establishment's directory and in the identity provider, and remove them; they close a trial account by typing wrong passwords; they probe ports and TLS suites on every host; they run commands as root on each host; they run one more backup of each host and plant an outdated trial repository on the site's storage for that backup to delete. Run them only on an installation you are responsible for, with the agreement of whoever owns the directory, and never against anyone else's systems.
@@ -126,6 +139,7 @@ uv run eds registry stats    # points by type, by what is delivered, by phase an
 uv run eds gate --evidence build/evidence/product.json
 uv run eds audit --evidence build/evidence/product.json --out build/dossier
 uv run eds audit --evidence … --inventory deploy/inventories/lab --out build/dossier   # with the site's flow matrix and rulesets attached
+uv run eds intake check DEPOSIT --sources FILE   # would this deposit be accepted, and if not, why
 uv run eds network flows --inventory deploy/inventories/lab   # the flow matrix, as deployed
 uv run eds network rules --inventory deploy/inventories/lab --host svc
 uv run eds pki root --dir DIR --passphrase-file FILE --site NAME   # a site's root authority, kept by its administrators
@@ -150,7 +164,7 @@ uv run eds administration access --inventory deploy/inventories/lab   # who may 
 | ----- | --------------------------------------------------------------------------------- | ------ |
 | 0     | Framing: the complete registry, architecture decisions                            | Delivered |
 | 1     | Base: hardening, network, PKI, secrets, identity, bastion, logs, backups          | In progress |
-| 2     | Warehouse: OMOP CDM 5.4, nominative zone, pseudonymisation, intake, retention      | Planned |
+| 2     | Warehouse: OMOP CDM 5.4, nominative zone, pseudonymisation, intake, retention      | In progress |
 | 3     | Workspaces: one sealed space per project, minimised extraction, activity tracing  | Planned |
 | 4     | Export airlock: automatic checks on what leaves, human validation, quarantine     | Planned |
 | 5     | Portal: project requests, committee opinions, entitlements, transparency, rights  | Planned |
@@ -158,6 +172,8 @@ uv run eds administration access --inventory deploy/inventories/lab   # who may 
 | 7     | Pilot in a hospital, external penetration test                                    | Planned |
 
 Phase 1 so far: network filtering, the internal authority, the secrets store, traces, identity with the establishment's directory, administrators' access through the bastion, and backups. Still to come in phase 1: operating-system hardening, volume encryption and system audit, which need a real virtual machine to prove, and sign-in through the provider for the services of the later phases.
+
+Phase 2 so far: the deposit format, its data dictionary and the check of a deposit.
 
 Out of scope for the first version: free text, imaging, genetics and geolocation.
 
