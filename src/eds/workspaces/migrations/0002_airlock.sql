@@ -11,7 +11,7 @@ create table airlock.candidate (
     project text not null,
     requester text not null check (char_length(requester) between 1 and 80),
     payload text not null check (octet_length(payload) <= 1000000),
-    digest text not null check (digest ~ '^[0-9a-f]{64}$'),
+    digest text not null check (digest ~ '^[0-9a-f]{32}$'),
     outcome text not null check (outcome in ('pass', 'fail')),
     report text not null check (char_length(report) between 1 and 2000),
     released boolean not null default false,
@@ -228,7 +228,7 @@ begin
         case when found is null or cardinality(found) = 0 then 'aucun' else array_to_string(found, ', ') end,
         case when classes then 'oui' else 'non' end
     );
-    digest := encode(sha256(convert_to(payload, 'UTF8')), 'hex');
+    digest := md5(payload);
     insert into airlock.candidate (project, requester, payload, digest, outcome, report)
     values (project, who, payload, digest, verdict, written)
     returning airlock.candidate.candidate_id into id;
