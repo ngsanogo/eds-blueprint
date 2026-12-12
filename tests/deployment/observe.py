@@ -17,7 +17,11 @@ that holds a certificate shows it with each offer, so that a service which
 asks for one refuses an offer for what is offered, not for who offers it.
 
 A TLS session opened with a service ends in `kept`, `ended` when the service
-closed it, or `unanswered`.
+closed it, or `unanswered`. A database judges who comes in once they said
+which account they want: the session goes that far, and no further.
+
+Each host knocks at the database of every zone, with its own certificate, as
+each account there is: what it is answered says who comes in, and from where.
 
 A service may be restarting just as it is questioned (its certificate was
 renewed, for one). It is then questioned again: a refusal counts only from a
@@ -135,6 +139,13 @@ ANY_ADDRESS = {"0.0.0.0": "127.0.0.1", "*": "127.0.0.1", "::": "::1"}  # noqa: S
 # How many times in all a service that may be restarting is questioned, and how far apart.
 ATTEMPTS = 3
 PAUSE_SECONDS = 1.0
+# How PostgreSQL names its protocol: it takes TLS at once from who says so (its version 17).
+POSTGRESQL = "postgresql"
+# The version of the protocol a client asks for, 3.0, and the answer that lets it in.
+PROTOCOL_3 = 196608
+LET_IN = struct.pack("!cII", b"R", 8, 0)
+# The longest refusal read.
+REFUSAL_BYTES = 4096
 # Reasons OpenSSL gives when it is this machine that will not make the offer.
 NOT_OFFERED = ("NO_PROTOCOLS_AVAILABLE", "NO_CIPHERS_AVAILABLE", "NO_SUITABLE_GROUPS")
 
@@ -187,6 +198,20 @@ WAYS_IN = (
     "select type, array_to_string(database, ','), array_to_string(user_name, ','), "
     "coalesce(address, ''), coalesce(auth_method, error) "
     "from pg_hba_file_rules order by line_number;"
+)
+# Every account of the server but PostgreSQL's own groups, and who may act as another.
+EVERY_ACCOUNT = (
+    "select rolname, rolsuper, rolpassword is not null from pg_authid "
+    "where rolname !~ '^pg_' order by 1;"
+)
+ACTING_AS = (
+    "select member::regrole::text, roleid::regrole::text from pg_auth_members "
+    "where member::regrole::text !~ '^pg_' order by 1, 2;"
+)
+HELD_DATABASES = "select datname from pg_database where not datistemplate order by 1;"
+HELD_SCHEMAS = (
+    "select nspname from pg_namespace where nspname !~ '^pg_' "
+    "and nspname not in ('information_schema', 'public') order by 1;"
 )
 STORED = (
     "select credential_data, secret_data from credential "
@@ -274,7 +299,9 @@ def listening() -> list[tuple[str, int]]:
     return sorted(found)
 
 
-def unverified(configure: Configure | None, identity: Identity | None) -> ssl.SSLContext:
+def unverified(
+    configure: Configure | None, identity: Identity | None, speaking: str | None
+) -> ssl.SSLContext:
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE
@@ -282,6 +309,8 @@ def unverified(configure: Configure | None, identity: Identity | None) -> ssl.SS
         configure(context)
     if identity is not None:
         context.load_cert_chain(*identity)
+    if speaking is not None:
+        context.set_alpn_protocols([speaking])
     return context
 
 
@@ -290,10 +319,11 @@ def shake(
     timeout: float,
     identity: Identity | None,
     configure: Configure | None = None,
+    speaking: str | None = None,
 ) -> Any:
     """One TLS handshake: what was negotiated, or how the offer ended."""
     try:
-        context = unverified(configure, identity)
+        context = unverified(configure, identity, speaking)
     except (ssl.SSLError, ValueError, OSError) as error:
         return {"outcome": "not offered", "detail": str(error)}
     try:
@@ -355,22 +385,28 @@ def questioned(
 ) -> dict[str, Any]:
     """One questioning of a listening port: what it speaks and, for TLS, what it accepts."""
     seen: dict[str, Any] = {"address": target[0], "port": target[1]}
+    speaking = None
     default = shake(target, timeout, identity)
     if default["outcome"] != "accepted":
         first = greeting(target, timeout)
-        speaks = "ssh" if first is not None and first.startswith("SSH-2.0") else "other"
-        return seen | {"speaks": speaks, "said": first}
+        if first is not None and first.startswith("SSH-2.0"):
+            return seen | {"speaks": "ssh", "said": first}
+        speaking = POSTGRESQL
+        default = shake(target, timeout, identity, speaking=speaking)
+        if default["outcome"] != "accepted":
+            return seen | {"speaks": "other", "said": first}
+
+    def offered(configure: Configure | None) -> Any:
+        return shake(target, timeout, identity, configure, speaking)
+
     offers = {
-        "tls12": shake(target, timeout, identity, tls12()),
-        "old_protocols": shake(target, timeout, identity, old_protocols),
-        "outside_policy": shake(target, timeout, identity, tls12(probe["outside_tls12"])),
-        "groups": {
-            name: shake(target, timeout, identity, group(name))["outcome"]
-            for name in probe["groups"]
-        },
+        "tls12": offered(tls12()),
+        "old_protocols": offered(old_protocols),
+        "outside_policy": offered(tls12(probe["outside_tls12"])),
+        "groups": {name: offered(group(name))["outcome"] for name in probe["groups"]},
     }
     # Whether the service still answers as it first did: its refusals are its own.
-    steady = shake(target, timeout, identity)["outcome"] == "accepted"
+    steady = offered(None)["outcome"] == "accepted"
     return seen | {"speaks": "tls", "default": default, "steady": steady} | offers
 
 
@@ -414,18 +450,51 @@ def trusting(root: str, certificate: str | None = None, key: str | None = None) 
     return context
 
 
-def session(context: ssl.SSLContext, target: tuple[str, int], timeout: float) -> dict[str, str]:
+def opening(wanted: dict[str, str]) -> bytes:
+    """What a client of PostgreSQL says first: the account and the database it wants."""
+    said = "".join(
+        f"{name}\0{value}\0"
+        for name, value in (("user", wanted["account"]), ("database", wanted["database"]))
+    )
+    body = struct.pack("!I", PROTOCOL_3) + said.encode() + b"\0"
+    return struct.pack("!I", len(body) + 4) + body
+
+
+def answered(secured: ssl.SSLSocket) -> dict[str, str]:
+    """Whether a database let in who just said which account they want."""
+    said = secured.recv(REFUSAL_BYTES)
+    if said.startswith(LET_IN):
+        return {"outcome": "kept"}
+    if not said.startswith(b"E"):
+        return {"outcome": "ended", "detail": "asks for something else" if said else "closed"}
+    # Its fields, each a letter and a text: `C` is the kind of refusal, `M` its words.
+    fields = {part[:1]: part[1:].decode(errors="replace") for part in said[5:].split(b"\0")}
+    return {"outcome": "ended", "kind": fields.get(b"C", ""), "detail": fields.get(b"M", "")}
+
+
+def session(
+    context: ssl.SSLContext,
+    target: tuple[str, int],
+    timeout: float,
+    wanted: dict[str, str] | None = None,
+) -> dict[str, str]:
     """Whether a service keeps a TLS session with this caller.
 
     Under TLS 1.3 a service judges the caller's certificate once the caller's
     side of the handshake is over: its refusal comes as an alert on the first
-    read. A service that keeps the session says nothing, or speaks first.
+    read. A service that keeps the session says nothing, or speaks first. A
+    database is told which account of which database is `wanted`.
     """
+    if wanted is not None:
+        context.set_alpn_protocols([POSTGRESQL])
     try:
         with (
             socket.create_connection(target, timeout=timeout) as raw,
             context.wrap_socket(raw, server_hostname=target[0]) as secured,
         ):
+            if wanted is not None:
+                secured.sendall(opening(wanted))
+                return answered(secured)
             try:
                 said = secured.recv(1)
             except TimeoutError:
@@ -482,19 +551,21 @@ def certificate_state(pki: dict[str, Any], timeout: float) -> dict[str, Any]:
                 for caller, context in callers.items()
             }
 
-            def sessions(target: tuple[str, int]) -> dict[str, dict[str, str]]:
+            def sessions(
+                target: tuple[str, int], wanted: dict[str, str] | None
+            ) -> dict[str, dict[str, str]]:
                 """How the service treats each caller, once it keeps this host's own session."""
                 return settled(
                     lambda: {
-                        caller: session(context(), target, timeout)
+                        caller: session(context(), target, timeout, wanted)
                         for caller, context in callers.items()
                     },
                     lambda tried: tried["own_certificate"]["outcome"] == "kept",
                 )
 
             state["sessions"] = [
-                {"flow": flow, "address": address, "port": port} | sessions((address, port))
-                for flow, address, port in pki["sessions"]
+                {"flow": flow, "address": address, "port": port} | sessions((address, port), wanted)
+                for flow, address, port, wanted in pki["sessions"]
             ]
         except (ssl.SSLError, OSError) as error:
             state["renewal"] = {"error": str(error)}
@@ -1415,30 +1486,71 @@ def run_renewal(identity: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def database_answers(question: str, *options: str) -> list[list[str]] | None:
+    """The rows this host's database server answers with; None when it does not."""
+    done = subprocess.run(  # noqa: S603 - fixed questions, asked as the database's own account
+        [*DATABASE, *options],
+        input=question,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if done.returncode != 0:
+        return None
+    return [line.split("|") for line in done.stdout.splitlines() if line]
+
+
+def ways_in() -> list[dict[str, str]] | None:
+    """Every way into this host's database server, as the server reads it."""
+    ways = database_answers(WAYS_IN)
+    if ways is None:
+        return None
+    named = ("type", "database", "account", "address", "method")
+    return [dict(zip(named, way, strict=True)) for way in ways]
+
+
+def kept_database() -> dict[str, Any]:
+    """What this host's database server holds, and who it knows."""
+    return {
+        "databases": {
+            name: [schema for (schema,) in database_answers(HELD_SCHEMAS, f"--dbname={name}") or []]
+            for (name,) in database_answers(HELD_DATABASES) or []
+        },
+        "accounts": [
+            {"name": name, "superuser": rules == "t", "password": has == "t"}
+            for name, rules, has in database_answers(EVERY_ACCOUNT) or []
+        ],
+        "acting_as": database_answers(ACTING_AS),
+        "ways_in": ways_in(),
+    }
+
+
+def databases_state(
+    databases: dict[str, Any], pki: dict[str, Any] | None, timeout: float
+) -> dict[str, Any]:
+    """What this host keeps of the zones' databases, and what each answers when it knocks."""
+    doors = []
+    for zone, door in databases["doors"].items():
+        target = (door["address"], int(databases["port"]))
+        reached = attempt(*target, timeout)
+        for account in door["accounts"]:
+            answer = {"outcome": reached}
+            if reached == "open" and pki is not None and held_identity(pki) is not None:
+                wanted = {"account": account, "database": door["database"]}
+                context = trusting(pki["root"], pki["certificate"], pki["key"])
+                answer = session(context, target, timeout, wanted)
+            doors.append({"zone": zone, "account": account} | answer)
+    return {"kept": kept_database() if databases["kept"] else None, "doors": doors}
+
+
 def database_state(identity: dict[str, Any]) -> dict[str, Any]:
     """Who signs in to the provider's database, by what, and how the provider reaches it."""
-
-    def answers(question: str) -> list[list[str]] | None:
-        done = subprocess.run(  # noqa: S603 - fixed questions, asked as the database's own account
-            [*DATABASE, f"--set=account={identity['account']}"],
-            input=question,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if done.returncode != 0:
-            return None
-        return [line.split("|") for line in done.stdout.splitlines() if line]
-
-    accounts, ways, sessions = answers(SIGNING_IN), answers(WAYS_IN), answers(SESSIONS)
-    listens = answers("show listen_addresses;")
+    accounts = database_answers(SIGNING_IN)
+    sessions = database_answers(SESSIONS, f"--set=account={identity['account']}")
+    listens = database_answers("show listen_addresses;")
     return {
         "accounts": accounts and [{"name": name, "password": has == "t"} for name, has in accounts],
-        "ways_in": ways
-        and [
-            dict(zip(("type", "database", "account", "address", "method"), way, strict=True))
-            for way in ways
-        ],
+        "ways_in": ways_in(),
         "sessions": sessions
         and [{"tls": tls == "t", "certificate": shown} for tls, shown in sessions],
         "listens": listens and sorted(address.strip() for address in listens[0][0].split(",")),
@@ -1892,6 +2004,9 @@ def main() -> None:
         else None,
         "administration": administration_state(request["administration"], request["traces"])
         if request["administration"]
+        else None,
+        "databases": databases_state(request["databases"], request["pki"], timeout)
+        if request["databases"]
         else None,
         # Last: the run it makes saves what the observation left in the trace store.
         "backups": backup_state(request["backups"], request["traces"])

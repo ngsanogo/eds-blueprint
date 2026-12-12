@@ -28,6 +28,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
+from eds.database import DATABASES
 from eds.entitlements.profiles import platform_profiles
 from eds.identity import directory, policy
 from eds.identity.accounts import (
@@ -38,7 +39,7 @@ from eds.identity.accounts import (
     research_groups,
 )
 from eds.identity.realm import REALM, settings
-from eds.network.matrix import Channel, FlowMatrix
+from eds.network.matrix import Channel, FlowMatrix, Zone
 from eds.network.topology import Topology, resolve
 from eds.pki.policy import GROUPS, OUTSIDE_TLS12, WEAK_GROUP
 from tests.deployment.access import Access
@@ -57,6 +58,11 @@ COLLECTION_SECONDS = 20
 
 # The recommendation's example of a password used alone: fourteen characters of three kinds.
 EXAMPLE_PASSWORD = {"length": 14, "kinds": ["upper", "lower", "digit"]}
+# The flows that end in a database, and what they ask it for.
+ENDS_IN_A_DATABASE = {
+    flow: {"database": DATABASES[zone].name, "account": DATABASES[zone].signs_in}
+    for flow, zone in (("identities", "nominative"), ("warehouse-loading", "warehouse"))
+}
 # Passwords the identity provider is asked to take: the example, then weaker ones.
 PASSWORDS: tuple[dict[str, Any], ...] = (
     EXAMPLE_PASSWORD,
@@ -68,8 +74,9 @@ PASSWORDS: tuple[dict[str, Any], ...] = (
 )
 
 type Target = tuple[str, int]
-# A TLS flow a host may start: the flow, then the address and port that serve it.
-type Call = tuple[str, str, int]
+# A TLS flow a host may start: the flow, the address and port that serve it
+# and, for a database, the account and the database to ask for.
+type Call = tuple[str, str, int, dict[str, str] | None]
 
 
 @dataclass(frozen=True)
@@ -95,6 +102,8 @@ class Observation:
     identity: dict[str, Any] | None
     # Who may get in and act as root; on the collector, what administrators' sessions left.
     administration: dict[str, Any] | None
+    # What the host keeps of the zones' databases, and what each answers it; None off the platform.
+    databases: dict[str, Any] | None
     # On a host that saves: one more backup, what reached the storage, and a
     # restore of it rehearsed apart.
     backups: dict[str, Any] | None
@@ -152,8 +161,26 @@ def tls_calls(topology: Topology, matrix: FlowMatrix) -> dict[str, list[Call]]:
         served = [name for name in resolve(flow.destination, topology) if name in addresses]
         for caller in resolve(flow.source, topology):
             if caller in addresses:
-                calls[caller] += [(flow.id, addresses[name], flow.port) for name in served]
+                wanted = ENDS_IN_A_DATABASE.get(flow.id)
+                calls[caller] += [(flow.id, addresses[name], flow.port, wanted) for name in served]
     return calls
+
+
+def doors(topology: Topology) -> dict[str, dict[str, Any]]:
+    """The database of each zone that keeps one, and every account a host tries there."""
+    everyone = {"postgres"} | {
+        account
+        for database in DATABASES.values()
+        for account in (database.owner, *database.accounts)
+    }
+    return {
+        zone: {
+            "address": str(topology.in_zone(Zone(zone))[0].address),
+            "database": database.name,
+            "accounts": sorted(everyone),
+        }
+        for zone, database in DATABASES.items()
+    }
 
 
 def stranger() -> tuple[str, str]:
@@ -200,6 +227,7 @@ def observe(
                 "tls": {"outside_tls12": OUTSIDE_TLS12, "groups": sorted({*GROUPS, WEAK_GROUP})},
                 "stranger": stranger(),
                 "sessions": tls_calls(topology, matrix),
+                "doors": doors(topology),
                 "marker": f"proof {uuid.uuid4().hex}",
                 "refused": f"proof-{uuid.uuid4().hex}",
                 "senders": [str(host.address) for host in topology.hosts],
@@ -269,6 +297,7 @@ def observe(
             secrets=seen["secrets"],
             identity=seen["identity"],
             administration=seen["administration"],
+            databases=seen["databases"],
             backups=seen["backups"],
             rehearsal=seen["rehearsal"],
         )

@@ -56,7 +56,8 @@ of the lock and of Debian 13, and are not repeated here.
 | Secrets | OpenBao | the lock | MPL-2.0 |
 | Identity | Keycloak | the lock | Apache-2.0 |
 | Identity's runtime | OpenJDK 21 (`openjdk-21-jre-headless`) | Debian | GPL-2.0-only WITH Classpath-exception-2.0 |
-| Identity's database | PostgreSQL | Debian | PostgreSQL |
+| Databases: identity's, the nominative zone's, the warehouse's | PostgreSQL | Debian | PostgreSQL |
+| What runs the product's code on a host | Python 3.13, psycopg (`python3-psycopg`) | Debian | as recorded by Debian for the packages |
 | Backups | Kopia | the lock | Apache-2.0 |
 | Backups' transport | OpenSSH client | Debian | as recorded by Debian for the package |
 

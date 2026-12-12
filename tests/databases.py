@@ -2,7 +2,8 @@
 
 The platform's SQL is tried on the server it is written for, never on an
 imitation. The server runs in a container started once per session under a
-name of its own, so that two runs at once do not meet.
+name of its own, so that two runs at once do not meet. Tests that run in a
+container themselves are told which server to use (`EDS_TEST_SERVER`).
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from typing import Any, LiteralString
 import pytest
 from psycopg import Connection, connect, sql
 
-from eds.database import migrate
+from eds.database import DATABASES, prepare
 
 COMPOSE = Path(__file__).with_name("compose.yaml")
 STARTS_WITHIN_SECONDS = 180
@@ -27,7 +28,8 @@ STARTS_WITHIN_SECONDS = 180
 class Server:
     """The running server, and the databases made on it."""
 
-    def __init__(self, port: int, password: str) -> None:
+    def __init__(self, host: str, port: int, password: str) -> None:
+        self.host = host
         self.port = port
         self.password = password
         self._made = 0
@@ -35,7 +37,7 @@ class Server:
     def connect(self, database: str, role: str | None = None) -> Connection:
         """As the server's owner or, with `role`, with the rights of that account alone."""
         connection = connect(
-            host="127.0.0.1",
+            host=self.host,
             port=self.port,
             user="postgres",
             password=self.password,
@@ -47,14 +49,19 @@ class Server:
             connection.execute(sql.SQL("set session authorization {}").format(sql.Identifier(role)))
         return connection
 
-    def make(self, package: str) -> str:
-        """A new database with the tables of `package`; returns its name."""
+    def make(self, zone: str) -> str:
+        """A new database, made as a zone's host makes its own; returns its name."""
+        self._made += 1
+        wanted = DATABASES[zone]._replace(name=f"test_{self._made}")
+        prepare(self.connect, wanted)
+        return wanted.name
+
+    def empty(self) -> str:
+        """A new database that holds nothing; returns its name."""
         self._made += 1
         name = f"test_{self._made}"
         with self.connect("postgres") as owner:
             owner.execute(sql.SQL("create database {}").format(sql.Identifier(name)))
-        with self.connect(name) as owner:
-            migrate(owner, package)
         return name
 
 
@@ -70,6 +77,10 @@ def ask(
 
 @contextmanager
 def _running() -> Iterator[Server]:
+    given = os.environ.get("EDS_TEST_SERVER")
+    if given is not None:
+        yield Server(given, 5432, os.environ["EDS_TEST_PASSWORD"])
+        return
     password = secrets.token_urlsafe(24)
     compose = [
         "docker",
@@ -97,7 +108,8 @@ def _running() -> Iterator[Server]:
 
     try:
         run("up", "--detach", "--wait")
-        yield Server(int(run("port", "postgres", "5432").rpartition(":")[2]), password)
+        port = int(run("port", "postgres", "5432").rpartition(":")[2])
+        yield Server("127.0.0.1", port, password)
     finally:
         run("down", "--volumes", "--timeout", "0")
 

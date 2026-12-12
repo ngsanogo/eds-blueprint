@@ -25,7 +25,9 @@ from tests.deployment.observing import Site
 # of the establishment, which knows the platform by the account it gave it:
 # what the platform proves there is that it checks the server, which
 # `test_directory.py` shows.
-MUTUALLY_AUTHENTICATED = frozenset({"certificate-authority", "traces", "sessions"})
+MUTUALLY_AUTHENTICATED = frozenset(
+    {"certificate-authority", "traces", "sessions", "identities", "warehouse-loading"}
+)
 STARTED_BY_PEOPLE = frozenset({"identity", "administrator-sign-in", "administrator-certificates"})
 TO_THE_ESTABLISHMENT = frozenset({"directory"})
 # The authority lets a host in to enrol with a token: it asks for the

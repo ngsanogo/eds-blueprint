@@ -8,9 +8,7 @@ import pytest
 from psycopg import Connection
 
 from eds.intake.pseudonymise import PseudonymisedDeposit, pseudonymise
-from eds.nominative.correspondence import PACKAGE as NOMINATIVE
 from eds.nominative.keys import Keys
-from eds.warehouse.loading import PACKAGE
 from tests.databases import Server
 from tests.intake.deposits import Deposit
 from tests.warehouse.vocabulary import write_vocabulary
@@ -27,7 +25,7 @@ type Pseudonymise = Callable[[Deposit], PseudonymisedDeposit]
 @pytest.fixture
 def warehouse(server: Server) -> Iterator[Open]:
     """A warehouse whose site loaded a vocabulary."""
-    name = server.make(PACKAGE)
+    name = server.make("warehouse")
     with server.connect(name) as owner:
         write_vocabulary(owner)
     opened: list[Connection] = []
@@ -44,7 +42,7 @@ def warehouse(server: Server) -> Iterator[Open]:
 @pytest.fixture
 def pseudonymised(server: Server) -> Iterator[Pseudonymise]:
     keys = Keys.draw()
-    with server.connect(server.make(NOMINATIVE), "eds_pseudonymisation") as intake:
+    with server.connect(server.make("nominative"), "eds_pseudonymisation") as intake:
         yield lambda deposit: pseudonymise(deposit.check(LATE), intake, keys)
 
 

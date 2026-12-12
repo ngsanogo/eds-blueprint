@@ -10,7 +10,6 @@ import pytest
 from psycopg import Connection, errors
 from psycopg.sql import SQL, Identifier
 
-from eds.nominative import correspondence
 from eds.nominative.correspondence import (
     PSEUDONYM_BYTES,
     Correspondence,
@@ -83,7 +82,7 @@ def test_a_pseudonym_is_drawn_and_not_computed(
 def test_two_warehouses_give_the_same_person_different_pseudonyms(server: Any, keys: Keys) -> None:
     given = []
     for _ in range(2):
-        with server.connect(server.make(correspondence.PACKAGE), WRITES) as intake:
+        with server.connect(server.make("nominative"), WRITES) as intake:
             # With the same keys on purpose: nothing of them goes into a pseudonym either.
             given.append(file(intake, keys, someone())[0]["IPP0000001"])
     assert given[0] != given[1]

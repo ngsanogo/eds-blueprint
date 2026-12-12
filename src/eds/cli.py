@@ -37,6 +37,7 @@ from eds.compliance.registry import (
 from eds.compliance.site import SiteError, load_site
 from eds.compliance.stats import count, render_markdown, render_text
 from eds.entitlements.profiles import platform_profiles, render_profiles
+from eds.host import bundle
 from eds.identity.accounts import hand_over, temporary_password
 from eds.identity.directory import DirectoryError, drift, render_directory
 from eds.identity.realm import REALM, administrators_client, client_drift, render_realm
@@ -151,6 +152,11 @@ def _parser() -> argparse.ArgumentParser:
     )
     audit.add_argument("--sources", type=Path, help="the site's catalogue of sources, to attach it")
     audit.add_argument("--out", type=Path, required=True, help="directory to write the dossier to")
+
+    bundle_command = commands.add_parser(
+        "bundle", help="write the code the platform's hosts run, as one file for the deployment"
+    )
+    bundle_command.add_argument("--out", type=Path, required=True, help="the file to write")
 
     network = commands.add_parser("network", help="derive a site's filtering from the flow matrix")
     network_commands = network.add_subparsers(dest="action", required=True, metavar="ACTION")
@@ -435,6 +441,11 @@ def _exports(arguments: argparse.Namespace) -> dict[Export, dict[str, str]]:
     return exports
 
 
+def _bundle(arguments: argparse.Namespace) -> int:
+    bundle(arguments.out)
+    return OK
+
+
 def _network_rules(arguments: argparse.Namespace) -> int:
     topology = _topology(arguments)
     try:
@@ -629,6 +640,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ("registry", "stats"): _registry_stats,
         ("gate", None): _gate,
         ("audit", None): _audit,
+        ("bundle", None): _bundle,
         ("network", "rules"): _network_rules,
         ("network", "flows"): _network_flows,
         ("entitlements", "profiles"): _entitlements_profiles,

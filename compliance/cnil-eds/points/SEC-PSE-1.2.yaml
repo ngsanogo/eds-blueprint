@@ -16,7 +16,8 @@ response: >-
   de correspondance mène du pseudonyme à l'identité et de l'identité au pseudonyme. Le chargeur de
   l'entrepôt n'accepte que des enregistrements ainsi pseudonymisés.
 planned: >-
-  L'entrepôt et la table de correspondance seront installés sur le site, chacun dans sa zone.
+  Sur le site, le service d'alimentation pseudonymisera chaque dépôt, et sera le seul à écrire dans
+  l'entrepôt.
 proofs:
 - id: pseudonym-unique-and-stable
   scope: product

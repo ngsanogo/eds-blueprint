@@ -23,12 +23,11 @@ identity_ready_seconds: 300
 
 # The host's certificate and the root it trusts (role `pki`).
 identity_certificate: /etc/eds-blueprint/tls
-# The provider and its database each hold a copy of that certificate, made
-# again at every renewal. The provider reads its copy again this often: well
-# within the time a renewed certificate leaves the one before it.
+# The provider holds a copy of that certificate, made again at every renewal,
+# and reads it again this often: well within the time a renewed certificate
+# leaves the one before it.
 identity_certificate_reload: 1h
 identity_tls: "{{ identity_etc }}/tls"
-identity_database_tls: /etc/postgresql/tls
 
 # What the provider negotiates: TLS 1.3 and 1.2, with the policy's suites and groups.
 identity_tls_suites:
@@ -76,8 +75,3 @@ identity_renew_settings: "{{ identity_renew_etc }}/renew.json"
 identity_renew_days: 365
 identity_renew_groups: [administrator, identity-manager]
 identity_realm_name: eds-blueprint
-
-# The database cluster Debian made, as `version/name` (set by the role's tasks),
-# and the service that runs it.
-identity_cluster: "{{ identity_clusters.stdout.split()[:2] | join('/') }}"
-identity_database_service: "postgresql@{{ identity_cluster | replace('/', '-') }}.service"

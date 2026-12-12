@@ -1,9 +1,9 @@
 # Restores this host's latest backups apart from everything live and compares
 # them with it. On the host of the secrets store, the restored store is opened
-# with the administrators' shares and must hold what the live one holds; the
-# restored dump of the identity provider's database is loaded into a scratch
-# database and must hold the same people. Leaves nothing behind. Sets
-# `backup_rehearsed`, which `rehearse.yml` and the deployment proofs judge.
+# with the administrators' shares and must hold what the live one holds. The
+# restored dump of a database is loaded into a scratch database and must count
+# as many rows (`counted`). Leaves nothing behind. Sets `backup_rehearsed`,
+# which `rehearse.yml` and the deployment proofs judge.
 
 - name: Rehearse a restore
   when: backup_mine | length > 0
@@ -11,12 +11,7 @@
     backup_store_source: >-
       {{ backup_mine | selectattr('id', 'equalto', 'secrets') | map(attribute='sources')
          | flatten | first | default('') }}
-    backup_identity_dumps: >-
-      {{ backup_mine | selectattr('id', 'equalto', 'identity') | map(attribute='dumps') | flatten }}
     backup_scratch_database: eds_blueprint_rehearsal
-    backup_people: >-
-      SELECT count(*) FROM user_entity JOIN realm ON realm.id = user_entity.realm_id
-      WHERE realm.name = 'eds-blueprint'
   block:
     - name: Remove what an interrupted rehearsal left
       ansible.builtin.file:
@@ -32,7 +27,7 @@
     - name: Keep where each source was restored
       ansible.builtin.set_fact:
         backup_apart: "{{ backup_restored.stdout | from_json | items2dict(key_name='source', value_name='apart') }}"
-        backup_identity_report: {}
+        backup_database_report: {}
 
     # Each source restored is root's alone, but the two given below to the
     # accounts that read them.
@@ -49,10 +44,11 @@
         secrets_apart: "{{ backup_apart[backup_store_source] }}"
       when: backup_store_source in backup_apart
 
-    - name: Load the restored database of the identity provider apart
-      when: backup_identity_dumps | length > 0
+    # A host keeps one database at most: the zones that have one never share a host.
+    - name: Load the restored database of this host apart
+      when: backup_dumps | length > 0
       vars:
-        backup_dump: "{{ backup_identity_dumps | first }}"
+        backup_dump: "{{ backup_dumps | first }}"
         backup_dump_apart: >-
           {{ backup_apart[backup_dump.into | dirname] }}/{{ backup_dump.into | basename }}
       block:
@@ -83,18 +79,18 @@
               - "{{ backup_dump_apart }}"
           changed_when: false
 
-        - name: Count the people both databases hold
+        - name: Count what both databases hold
           ansible.builtin.command:
-            argv: [runuser, --user, postgres, --, psql, --tuples-only, --no-align, --command, "{{ backup_people }}", "{{ item }}"]
+            argv: [runuser, --user, postgres, --, psql, --tuples-only, --no-align, --command, "{{ backup_dump.counted }}", "{{ item }}"]
           loop: ["{{ backup_dump.argv | last }}", "{{ backup_scratch_database }}"]
           register: backup_counted
           changed_when: false
 
         - name: Keep what the restored database holds
           ansible.builtin.set_fact:
-            backup_identity_report:
-              loaded: true
-              people: "{{ backup_counted.results[1].stdout | int }}"
+            backup_database_report:
+              name: "{{ backup_dump.argv | last }}"
+              restored: "{{ backup_counted.results[1].stdout | int }}"
               live: "{{ backup_counted.results[0].stdout | int }}"
 
       always:
@@ -109,7 +105,7 @@
           sources: "{{ backup_restored.stdout | from_json }}"
           written_while_saved: "{{ backup_written_while_saved }}"
           store: "{{ secrets_rehearsed | default({}) }}"
-          identity: "{{ backup_identity_report }}"
+          database: "{{ backup_database_report }}"
 
   always:
     - name: Remove what was restored

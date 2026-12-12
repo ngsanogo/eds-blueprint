@@ -8,3 +8,8 @@ software_entry: "{{ software_lock[software_name] }}"
 software_unpacked: "{{ software_entry.archive is defined }}"
 # What the role leaves in an unpacked directory: the version it holds.
 software_marker: .version
+
+# The product's own code, for what a host runs of it (`src/eds/host.py`).
+software_product: /opt/eds-blueprint/eds.pyz
+# Debian's packages of the libraries that code needs on this host.
+software_libraries: []

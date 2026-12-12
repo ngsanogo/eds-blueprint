@@ -1,7 +1,8 @@
 # Run by the deployment proofs, limited to the machines they observe: each one
 # reports what it can reach, the filtering it has loaded, what listens on it,
 # the certificate it holds, where its traces go, how its secrets are kept, how
-# people sign in, who administers it and how it saves. Leaves nothing on the
+# people sign in, which database it keeps and what each answers it, who
+# administers it and how it saves. Leaves nothing on the
 # machines, but one line each host writes in its own journal, one request the
 # secrets store refuses, what the identity provider records of two made-up
 # people who are gone by the end, and one more backup of the hosts that save.
@@ -33,6 +34,12 @@
     - name: Find where people sign in
       ansible.builtin.import_role:
         name: identity
+        tasks_from: describe
+      when: inventory_hostname in platform
+
+    - name: Find where the zones' databases are
+      ansible.builtin.import_role:
+        name: database
         tasks_from: describe
       when: inventory_hostname in platform
 
@@ -87,6 +94,7 @@
           identity: "{{ identity_observed | combine(identity) if on_the_platform else none }}"
           administration: >-
             {{ administration_observed | combine({'access': access}) if on_the_platform else none }}
+          databases: "{{ database_observed | combine({'doors': doors}) if on_the_platform else none }}"
           backups: "{{ backup_observed if on_the_platform else none }}"
       register: observation
       changed_when: false

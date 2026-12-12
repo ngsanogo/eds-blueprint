@@ -15,7 +15,8 @@ make check     # what continuous integration runs first
 ```
 
 `make help` lists the other targets. `make check` needs Docker with Compose,
-for the PostgreSQL server its tests start and destroy; `make lab` needs it
+for the PostgreSQL server its tests start and destroy, and for the Debian
+image it tries the hosts' code in; `make lab` needs it
 too, and about three minutes once the images exist.
 
 ## Rules that do not bend

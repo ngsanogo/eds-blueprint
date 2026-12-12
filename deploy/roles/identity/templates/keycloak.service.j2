@@ -1,10 +1,10 @@
 [Unit]
 Description=Identity provider
-After=network-online.target {{ identity_database_service }}
+After=network-online.target {{ database_service }}
 Wants=network-online.target
 # It starts with its database and restarts with it: a session the database
 # closed under it would fail the next person who signs in.
-Requires={{ identity_database_service }}
+Requires={{ database_service }}
 StartLimitIntervalSec=0
 
 [Service]

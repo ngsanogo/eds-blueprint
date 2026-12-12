@@ -1,7 +1,8 @@
 # The database server the tests run against: the major version Debian 13
 # ships, which the platform's hosts run. Started once by the tests that need
 # it (`tests/databases.py`), in memory, on a port of this machine alone, and
-# destroyed at the end.
+# destroyed at the end. `debian` runs the tests of what the hosts run with the
+# libraries they have (`make test-hosts`).
 services:
   postgres:
     image: postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
@@ -19,3 +20,20 @@ services:
       interval: 30s
       start_period: 60s
       start_interval: 250ms
+
+  debian:
+    profiles: [debian]
+    image: eds-blueprint-tests-debian
+    build: debian
+    environment:
+      EDS_TEST_SERVER: postgres
+      EDS_TEST_PASSWORD: ${EDS_TEST_PASSWORD:?drawn by the Makefile}
+    volumes:
+      - ..:/product:ro
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp
+    depends_on:
+      postgres:
+        condition: service_healthy

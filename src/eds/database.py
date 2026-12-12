@@ -1,21 +1,62 @@
-"""What the platform's databases share: how their tables are made and change.
+"""What the platform's databases share: how they are made, and how their tables change.
 
-A zone's tables are made by the numbered SQL files of its package, applied in
-their order, each once and whole. A file that was released is never edited: a
-change is the next file.
+A zone's database is made, on its host, by the server's own account. Its
+tables belong to an account nobody signs in with and which administers
+nothing, so that what runs with their owner's rights holds no others.
+
+The tables are made by the numbered SQL files of the zone's package, applied
+in their order, each once and whole. A file that was released is never
+edited: a change is the next file.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from importlib import resources
-from typing import NamedTuple
+from typing import LiteralString, NamedTuple
 
-from psycopg import Connection
+from psycopg import Connection, sql
 
+# The server says in its journal that a conversion failed by quoting the value.
+# Who brings rows in gets such a message back, and the server writes none: who
+# came in, and who was turned away, it still writes.
+QUIET = "log_min_messages=log"
 MIGRATION = re.compile(r"([0-9]{4})_[a-z0-9_]+\.sql")
 # Two deployments at once wait for each other. The number has no meaning.
 LOCK = 8_421_001
+
+
+class Database(NamedTuple):
+    """One zone's database, and who comes to it."""
+
+    name: str
+    # The package whose migrations make its tables.
+    package: str
+    # Who the tables belong to.
+    owner: str
+    # Who the migrations give rights to.
+    accounts: tuple[str, ...]
+    # The one of them that another host signs in as, with its certificate.
+    signs_in: str
+
+
+DATABASES = {
+    "nominative": Database(
+        name="nominative",
+        package="eds.nominative",
+        owner="eds_nominative_owner",
+        accounts=("eds_pseudonymisation", "eds_reidentification"),
+        signs_in="eds_pseudonymisation",
+    ),
+    "warehouse": Database(
+        name="warehouse",
+        package="eds.warehouse",
+        owner="eds_warehouse_owner",
+        accounts=("eds_loading", "eds_reading"),
+        signs_in="eds_loading",
+    ),
+}
 
 
 class Migration(NamedTuple):
@@ -63,3 +104,79 @@ def migrate(connection: Connection, package: str) -> tuple[str, ...]:
             )
             applied.append(migration.name)
     return tuple(applied)
+
+
+def _statement(text: LiteralString, **names: str) -> sql.Composed:
+    return sql.SQL(text).format(**{name: sql.Identifier(held) for name, held in names.items()})
+
+
+def _accounts(connection: Connection, wanted: Database) -> list[str]:
+    """Makes the accounts that are missing; one alone signs in, and none has a password."""
+    rows = connection.execute(
+        "select rolname, rolcanlogin, rolconfig from pg_roles where rolname = any(%s)",
+        [[wanted.owner, *wanted.accounts]],
+    ).fetchall()
+    held = {str(name): bool(signs_in) for name, signs_in, _ in rows}
+    set_for = {str(name): settings or [] for name, _, settings in rows}
+    changed = []
+    for name in (wanted.owner, *wanted.accounts):
+        signs_in = name == wanted.signs_in
+        if name not in held:
+            connection.execute(_statement("create role {name}", name=name))
+            changed.append(f"account {name}")
+        if held.get(name, False) is not signs_in:
+            change: LiteralString = (
+                "alter role {name} login" if signs_in else "alter role {name} nologin"
+            )
+            connection.execute(_statement(change, name=name))
+            changed.append(f"{name} {'signs in' if signs_in else 'no longer signs in'}")
+    if set_for.get(wanted.signs_in) != [QUIET]:
+        connection.execute(_statement("alter role {name} reset all", name=wanted.signs_in))
+        connection.execute(
+            _statement("alter role {name} set log_min_messages = log", name=wanted.signs_in)
+        )
+        changed.append(f"{wanted.signs_in}'s errors are its own")
+    return changed
+
+
+def prepare(connect: Callable[[str], Connection], wanted: Database) -> tuple[str, ...]:
+    """Makes the database, or brings it up to date; returns what changed.
+
+    `connect` opens one of the server's databases, in autocommit, as the
+    account that administers it. Only the accounts of `wanted` may connect to
+    its database once this is done.
+    """
+    with connect("postgres") as server:
+        server.execute("select pg_advisory_lock(%s)", [LOCK])
+        changed = _accounts(server, wanted)
+        exists = "select 1 from pg_database where datname = %s"
+        if server.execute(exists, [wanted.name]).fetchone() is None:
+            server.execute(
+                _statement(
+                    "create database {name} owner {owner} encoding 'UTF8' template template0",
+                    name=wanted.name,
+                    owner=wanted.owner,
+                )
+            )
+            changed.append(f"database {wanted.name}")
+        server.execute(_statement("revoke all on database {name} from public", name=wanted.name))
+        for account in wanted.accounts:
+            server.execute(
+                _statement(
+                    "grant connect on database {name} to {account}",
+                    name=wanted.name,
+                    account=account,
+                )
+            )
+        # What a deposit brings waits in temporary tables.
+        server.execute(
+            _statement(
+                "grant temporary on database {name} to {account}",
+                name=wanted.name,
+                account=wanted.signs_in,
+            )
+        )
+    with connect(wanted.name) as owner, owner.transaction():
+        owner.execute(_statement("set local role {owner}", owner=wanted.owner))
+        changed += migrate(owner, wanted.package)
+    return tuple(changed)

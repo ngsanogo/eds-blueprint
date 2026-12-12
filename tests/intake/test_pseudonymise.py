@@ -24,7 +24,7 @@ from eds.intake.pseudonymise import (
     pseudonymise,
 )
 from eds.intake.values import Kind
-from eds.nominative.correspondence import PACKAGE, Pseudonym, Purpose, Tally, consult
+from eds.nominative.correspondence import Pseudonym, Purpose, Tally, consult
 from eds.nominative.keys import Keys
 from tests.databases import Server
 from tests.intake.deposits import Deposit, Rows
@@ -40,7 +40,7 @@ def keys() -> Keys:
 
 @pytest.fixture
 def intake(server: Server) -> Iterator[Connection]:
-    with server.connect(server.make(PACKAGE), "eds_pseudonymisation") as connection:
+    with server.connect(server.make("nominative"), "eds_pseudonymisation") as connection:
         yield connection
 
 
@@ -128,7 +128,7 @@ def test_what_is_not_identifying_leaves_as_it_came(
 def test_the_nominative_zone_keeps_who_they_are(
     deposit: Deposit, server: Server, keys: Keys
 ) -> None:
-    name = server.make(PACKAGE)
+    name = server.make("nominative")
     with server.connect(name, "eds_pseudonymisation") as intake:
         given = pseudonymise(deposit.check(), intake, keys)
     came = {row["patient_id"]: row for row in deposit.rows(PATIENT)}

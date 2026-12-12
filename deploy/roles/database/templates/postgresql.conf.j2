@@ -1,0 +1,33 @@
+# Written by the deployment.
+listen_addresses = '{{ database_listens | join(', ') }}'
+port = {{ database_port }}
+ssl = on
+ssl_cert_file = '{{ database_tls }}/host.crt'
+ssl_key_file = '{{ database_tls }}/host.key'
+# Who it takes in shows a certificate of the site's authority.
+ssl_ca_file = '{{ database_certificate }}/root_ca.crt'
+ssl_min_protocol_version = 'TLSv1.2'
+ssl_ciphers = 'ECDHE+AESGCM:ECDHE+CHACHA20'
+password_encryption = 'scram-sha-256'
+
+# What it has to say goes to the host's journal, hence to the trace store:
+# who came in and went, and what failed. Not the row a statement failed on,
+# nor the statement, where someone may have typed a value.
+log_destination = 'syslog'
+log_connections = on
+log_disconnections = on
+log_error_verbosity = terse
+log_min_error_statement = panic
+
+# A client that is gone, or that holds a transaction and does nothing, is let go.
+tcp_keepalives_idle = 60
+tcp_keepalives_interval = 10
+tcp_keepalives_count = 6
+idle_in_transaction_session_timeout = '15min'
+{% if database_settings %}
+
+# The site's own.
+{% for name, value in database_settings | dictsort %}
+{{ name }} = '{{ value }}'
+{% endfor %}
+{% endif %}

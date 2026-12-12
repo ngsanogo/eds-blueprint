@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from psycopg import Connection, errors
 
-from eds.database import migrate, migrations
-from tests.databases import Server
+from eds.database import DATABASES, migrate, migrations, prepare
+from tests.databases import Server, ask
 
 
 @pytest.fixture
@@ -28,7 +28,9 @@ def package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.fixture
 def owner(server: Server, package: Path) -> Connection:
-    return server.connect(server.make("madeup"))
+    connection = server.connect(server.empty())
+    migrate(connection, "madeup")
+    return connection
 
 
 def test_each_file_is_applied_once(owner: Connection, package: Path) -> None:
@@ -88,5 +90,79 @@ def test_files_that_do_not_follow_are_refused(package: Path, name: str, reason: 
         migrations("madeup")
 
 
-def test_the_platforms_own_files_follow() -> None:
-    assert [m.number for m in migrations("eds.nominative")] == [1]
+@pytest.mark.parametrize("zone", sorted(DATABASES))
+def test_a_zones_database_is_made_once(server: Server, zone: str) -> None:
+    wanted = DATABASES[zone]._replace(name=f"once_{zone}")
+    made = prepare(server.connect, wanted)
+    assert f"database once_{zone}" in made
+    assert [name for name in made if name.endswith(".sql")] == [
+        migration.name for migration in migrations(wanted.package)
+    ]
+    assert prepare(server.connect, wanted) == ()
+
+
+@pytest.mark.parametrize("zone", sorted(DATABASES))
+def test_one_account_of_a_zone_signs_in_and_none_administers(server: Server, zone: str) -> None:
+    wanted = DATABASES[zone]
+    name = server.make(zone)
+    accounts = [wanted.owner, *wanted.accounts]
+    with server.connect(name) as owner:
+        held = ask(
+            owner,
+            "select rolname from pg_authid where rolname = any(%s) and (rolsuper or rolcreaterole "
+            "or rolcreatedb or rolreplication or rolbypassrls or rolpassword is not null)",
+            accounts,
+        )
+        assert held == []
+        sign_in = "select rolname from pg_roles where rolname = any(%s) and rolcanlogin"
+        assert ask(owner, sign_in, accounts) == [(wanted.signs_in,)]
+        # What runs with its owner's rights runs with no administrator's.
+        assert ask(
+            owner,
+            "select distinct relowner::regrole::text from pg_class "
+            "where relnamespace::regnamespace::text in ('correspondence', 'core', 'omop')",
+        ) == [(wanted.owner,)]
+        assert ask(owner, "select 1 from pg_proc where prosecdef and proowner = 10") == []
+
+
+def test_only_a_zones_accounts_connect_to_its_database(server: Server) -> None:
+    nominative, warehouse = DATABASES["nominative"], DATABASES["warehouse"]
+    names = {zone: server.make(zone) for zone in DATABASES}
+    with server.connect("postgres") as owner:
+        for zone, own, others in (
+            ("nominative", nominative, warehouse),
+            ("warehouse", warehouse, nominative),
+        ):
+            asked = (
+                "select account from unnest(%s::text[]) as account "
+                "where has_database_privilege(account, %s, 'connect') order by 1"
+            )
+            everyone = [*own.accounts, *others.accounts, others.owner]
+            assert ask(owner, asked, everyone, names[zone]) == [
+                (account,) for account in sorted(own.accounts)
+            ]
+
+
+def test_the_errors_of_who_brings_rows_in_are_not_written_by_the_server(server: Server) -> None:
+    wanted = DATABASES["warehouse"]._replace(name="quiet")
+    prepare(server.connect, wanted)
+    settings = "select rolname, rolconfig from pg_roles where rolname = any(%s) order by 1"
+    accounts = [wanted.owner, *wanted.accounts]
+    with server.connect("postgres") as owner:
+        # What another account is refused stays in the journal.
+        expected = [
+            (name, ["log_min_messages=log"] if name == wanted.signs_in else None)
+            for name in sorted(accounts)
+        ]
+        assert ask(owner, settings, accounts) == expected
+        owner.execute("alter role eds_loading set log_min_messages = warning")
+        assert prepare(server.connect, wanted) == ("eds_loading's errors are its own",)
+        assert ask(owner, settings, accounts) == expected
+
+
+def test_an_account_that_should_not_sign_in_is_put_back(server: Server) -> None:
+    wanted = DATABASES["warehouse"]._replace(name="put_back")
+    prepare(server.connect, wanted)
+    with server.connect("postgres") as owner:
+        owner.execute("alter role eds_reading login")
+    assert prepare(server.connect, wanted) == ("eds_reading no longer signs in",)

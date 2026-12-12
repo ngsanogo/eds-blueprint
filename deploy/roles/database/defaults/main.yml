@@ -1,0 +1,46 @@
+# A PostgreSQL server, Debian's own, for what its host runs: the database of
+# the nominative zone, the warehouse's, or the identity provider's. No
+# password opens any of them, and no host holds two.
+#
+# `server.yml` runs the server; a role that needs one imports it and says who
+# comes in. `main.yml` is that and, on the host of a zone, the zone's database.
+
+# The addresses it listens on.
+database_listens: ["{{ eds_blueprint_address }}"]
+# Every way into it besides its administrator's, who comes from the host
+# itself: each of `hosts` shows its certificate and signs in as `account` to
+# `database`, from its own address or from the one `address` says.
+database_ways:
+  - database: "{{ database_zone }}"
+    account: "{{ database_zones[database_zone].account }}"
+    hosts: "{{ groups['intake'] }}"
+# Settings of PostgreSQL the site adds to the role's, such as the memory of a
+# server made for it: {shared_buffers: 16GB, work_mem: 128MB}
+database_settings: {}
+
+# The host's certificate and the root it trusts (role `pki`). The server holds
+# a copy, made again at every renewal.
+database_certificate: /etc/eds-blueprint/tls
+database_tls: /etc/postgresql/tls
+# The port of the flows `identities` and `warehouse-loading` in the flow matrix.
+database_port: 5432
+
+# The server Debian made, as `version/name` (set by the role's tasks), and the
+# service that runs it.
+database_cluster: "{{ database_clusters.stdout.split()[:2] | join('/') }}"
+database_service: "postgresql@{{ database_cluster | replace('/', '-') }}.service"
+
+# The zones that keep a database, the host of each, and the account the intake
+# zone signs in as there: `DATABASES` in src/eds/database.py makes them.
+database_zones:
+  nominative:
+    host: "{{ groups['nominative'] | first }}"
+    account: eds_pseudonymisation
+  warehouse:
+    host: "{{ groups['warehouse'] | first }}"
+    account: eds_loading
+# The one this host keeps, which bears its zone's name. The flow matrix's
+# check lets no host be of both zones.
+database_zone: >-
+  {{ database_zones | dict2items | selectattr('value.host', 'equalto', inventory_hostname)
+     | map(attribute='key') | first | default('') }}

@@ -1,33 +1,17 @@
 # The identity provider's database: on this host, for it alone. It takes the
 # provider in by the host's certificate and holds no password.
 
-- name: Find the database cluster Debian made
-  ansible.builtin.command:
-    argv: [pg_lsclusters, --no-header]
-  register: identity_clusters
-  changed_when: false
-  failed_when: identity_clusters.stdout_lines | length != 1
-
-- name: Write the cluster's settings and every way into it
-  ansible.builtin.template:
-    src: "{{ item.src }}"
-    dest: "/etc/postgresql/{{ identity_cluster }}/{{ item.dest }}"
-    owner: postgres
-    group: postgres
-    mode: "0640"
-  loop:
-    - { src: postgresql.conf.j2, dest: conf.d/eds-blueprint.conf }
-    - { src: pg_hba.conf.j2, dest: pg_hba.conf }
-    - { src: pg_ident.conf.j2, dest: pg_ident.conf }
-  loop_control:
-    label: "{{ item.dest }}"
-  register: identity_database_settings
-
-- name: Run the database with these settings, now and after a boot
-  ansible.builtin.systemd_service:
-    name: "{{ identity_database_service }}"
-    enabled: true
-    state: "{{ 'restarted' if identity_database_settings is changed else 'started' }}"
+- name: Run the database server, which the provider alone reaches
+  ansible.builtin.import_role:
+    name: database
+    tasks_from: server
+  vars:
+    database_listens: [127.0.0.1]
+    database_ways:
+      - database: "{{ identity_database }}"
+        account: "{{ identity_account }}"
+        hosts: ["{{ inventory_hostname }}"]
+        address: 127.0.0.1
 
 - name: Look for the provider's account and database
   ansible.builtin.command:

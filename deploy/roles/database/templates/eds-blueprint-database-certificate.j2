@@ -1,0 +1,16 @@
+#!/bin/sh
+# Gives the database server its own copy of the host's certificate: run by the
+# deployment, and after each renewal. A copy takes the place of the one before
+# it in one step, so that the server never reads half a file.
+set -eu
+
+held={{ database_certificate }}
+
+give() {  # mode, source, destination
+    install --owner=postgres --group=postgres --mode="$1" "$2" "$3.new"
+    mv --force "$3.new" "$3"
+}
+
+give 0444 "$held/host.crt" {{ database_tls }}/host.crt
+give 0400 "$held/host.key" {{ database_tls }}/host.key
+systemctl try-reload-or-restart 'postgresql@*.service'

@@ -44,6 +44,7 @@ updates:
   - package-ecosystem: docker
     directories:
       - /lab/image
+      - /tests/debian
     schedule:
       interval: weekly
       day: monday

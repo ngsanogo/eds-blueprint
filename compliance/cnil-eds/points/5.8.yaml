@@ -13,10 +13,11 @@ phase: 2
 state: partial
 response: >-
   La table de correspondance n'existe que dans la base nominative, dont l'entrepôt ne partage ni les
-  tables ni les comptes. Le format de dépôt n'accepte ni donnée génétique ni localisation
-  (SEC-LOG-6.1).
+  tables, ni les comptes, ni le serveur. Le format de dépôt n'accepte ni donnée génétique ni
+  localisation (SEC-LOG-6.1).
 planned: >-
-  La base nominative et celle de l'entrepôt seront installées sur des serveurs distincts.
+  Sur le site, le service d'alimentation remplira ces deux bases, et sera le seul à écrire dans
+  l'entrepôt.
 proofs:
 - id: correspondence-only-in-nominative
   scope: product
@@ -26,4 +27,10 @@ proofs:
   scope: deployment
   claim: >-
     La base nominative et la base de l'entrepôt sont hébergées sur des serveurs distincts.
+  test: tests/deployment/test_databases.py::test_identities_and_the_warehouse_are_on_two_servers
+- id: warehouse-loaded-by-intake-alone
+  scope: deployment
+  claim: >-
+    Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
+    l'entrepôt.
   test: null

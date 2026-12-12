@@ -16,8 +16,8 @@ response: >-
   jamais. Selon la lecture du projet, le guide de l'ANSSI qui reprend les règles de l'annexe B1 du
   RGS (ANSSI-PG-083) donne ces deux mécanismes pour conformes.
 planned: >-
-  La zone nominative aura son serveur, son volume chiffré et ses clés, distinctes de toutes celles
-  de l'entrepôt ; le coffre à secrets gardera les deux clés de la table de correspondance.
+  La zone nominative aura son volume chiffré et ses clés, distinctes de toutes celles de
+  l'entrepôt ; le coffre à secrets gardera les deux clés de la table de correspondance.
 proofs:
 - id: nominative-keys-distinct
   scope: deployment

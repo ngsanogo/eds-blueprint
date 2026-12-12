@@ -14,8 +14,6 @@ ROLE = DEPLOY / "roles" / "identity"
 SHA256 = re.compile(r"[0-9a-f]{64}")
 # The groups of the policy, under the names the provider's Java machine takes.
 CONFIGURED_AS = {"x25519": "X25519", "x448": "X448", "secp256r1": "prime256v1"}
-# Ways into a database that no password opens.
-WITHOUT_PASSWORD = {"peer", "cert"}
 
 
 def read(path: Path) -> Any:
@@ -85,21 +83,15 @@ def test_the_provider_speaks_within_the_tls_policy() -> None:
     )
 
 
-def test_no_password_opens_the_database() -> None:
-    ways = [
-        line.split()
-        for line in template("pg_hba.conf.j2").splitlines()
-        if line.strip() and not line.startswith("#")
-    ]
-    assert ways
-    # The method is the word before a way's options, if it has any.
-    assert {
-        next(word for word in reversed(way) if "=" not in word) for way in ways
-    } <= WITHOUT_PASSWORD
-    assert all(way[0] in {"local", "hostssl"} for way in ways)
-    database = settings_of(template("postgresql.conf.j2"))
-    assert database["listen_addresses"].startswith("127.")
-    assert database["ssl"] == "on"
+def test_the_provider_alone_comes_in_to_its_database_by_certificate() -> None:
+    server = next(
+        task for task in tasks_of("database.yml") if "ansible.builtin.import_role" in task
+    )
+    assert server["ansible.builtin.import_role"] == {"name": "database", "tasks_from": "server"}
+    assert server["vars"]["database_listens"] == ["127.0.0.1"]
+    (way,) = server["vars"]["database_ways"]
+    assert (way["account"], way["address"]) == ("{{ identity_account }}", "127.0.0.1")
+    assert way["hosts"] == ["{{ inventory_hostname }}"]
     # The provider checks the database's certificate, and shows the host's own.
     reached = settings_of(template("keycloak.conf.j2"))
     assert "sslmode=verify-ca" in reached["db-url"]
@@ -128,7 +120,7 @@ def test_the_provider_runs_under_its_own_account_with_one_privilege() -> None:
 
 def test_the_provider_restarts_with_its_database() -> None:
     unit = template("keycloak.service.j2")
-    database = "{{ identity_database_service }}"
+    database = "{{ database_service }}"
     assert re.findall(r"^Requires=(.*)$", unit, re.MULTILINE) == [database]
     assert database in re.findall(r"^After=(.*)$", unit, re.MULTILINE)[0]
 

@@ -1,0 +1,35 @@
+# The database of the zone this host is of, on this host alone (ADR 23): the
+# intake zone signs in to it over the network, and its administrator from the
+# host itself.
+
+- name: Check that this host keeps a zone's database
+  ansible.builtin.assert:
+    that: database_zone in database_zones
+    fail_msg: >-
+      The first host of the zone `nominative` keeps its database, and that of the zone
+      `warehouse` keeps the warehouse's: {{ inventory_hostname }} is neither.
+    quiet: true
+
+- name: Run the database server
+  ansible.builtin.import_tasks: server.yml
+
+- name: Install what makes the zone's database
+  ansible.builtin.import_role:
+    name: software
+    tasks_from: product
+  vars:
+    software_libraries: [python3-psycopg]
+
+- name: Make the zone's database, or bring it up to date
+  ansible.builtin.command:
+    argv:
+      - runuser
+      - --user=postgres
+      - --
+      - python3
+      - -I
+      - "{{ software_product }}"
+      - prepare-database
+      - "{{ database_zone }}"
+  register: database_prepared
+  changed_when: database_prepared.stdout | length > 0
