@@ -91,7 +91,9 @@ def _within(holds: Callable[[], bool], seconds: float = 10) -> None:
 
 
 def _context(settings: Settings) -> ssl.SSLContext:
-    return ssl.create_default_context(cafile=str(settings.root))
+    context = ssl.create_default_context(cafile=str(settings.root))
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    return context
 
 
 def _joined(settings: Settings, context: ssl.SSLContext) -> ssl.SSLSocket:
