@@ -8,13 +8,12 @@ allows_na: true
 type: technical
 component: airlock
 phase: 4
-state: planned
-planned: >-
-  Chaque demande d'export déclenchera les contrôles automatiques du sas (SEC-EXP-1) avant toute
-  validation.
+state: delivered
+response: >-
+  Chaque demande est contrôlée à l'enregistrement, avant qu'aucune personne puisse l'accepter.
 proofs:
 - id: every-export-checked
   scope: product
   claim: >-
     Chaque demande d'export déclenche les contrôles automatiques du sas avant toute validation.
-  test: null
+  test: tests/airlock/test_release.py::test_checks_run_before_anyone_can_accept

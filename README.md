@@ -39,21 +39,22 @@ Delivered, in this repository today:
 - **Retention**: every night, what was collected longer ago than the site keeps it, twenty years at most, is [destroyed in both zones](docs/adr/0027-retention.md), with the identity of whoever has nothing left.
 - **The warehouse's tables and their loading**: [OMOP CDM 5.4](docs/adr/0022-warehouse.md), where every field that could name someone is held empty by the database, worked out from the deposits it keeps beside. The product brings no OMOP vocabulary: a site obtains its own, and deploying applies it, with what the site maps itself.
 - **A project's workspace**: [its own schema and its own pseudonyms](docs/adr/0034-workspaces.md), copied from the tables the recorded opinion allows, and only while that opinion is favourable. The correspondence stays in the warehouse.
+- **The airlock**: [a file leaves only through it](docs/adr/0037-airlock.md). The checks refuse an identifier, an individual line or a small count, and a person other than the requester accepts what leaves. A refused file stays in quarantine until someone else reviews it.
 - **The lab**: the smallest installation on one machine, in containers, to deploy on and prove against.
 
-Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), the pages a project member opens, the export airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
+Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), the pages a project member opens, the pages of the airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
 
 What the registry says of the 116 points today:
 
 <!-- registry-coverage:start -->
 | Type of point | Points | Delivered | Partly delivered | Planned | Site alone |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Technical | 42 | 29 | 10 | 3 | 0 |
-| Mixed | 33 | 16 | 4 | 13 | 0 |
+| Technical | 42 | 31 | 10 | 1 | 0 |
+| Mixed | 33 | 17 | 5 | 11 | 0 |
 | Organisational | 41 | 0 | 0 | 0 | 41 |
-| **Total** | **116** | **45** | **14** | **16** | **41** |
+| **Total** | **116** | **48** | **15** | **12** | **41** |
 
-The registry names 248 proofs: 210 name a test, 38 wait for theirs.
+The registry names 249 proofs: 216 name a test, 33 wait for theirs.
 <!-- registry-coverage:end -->
 
 - **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.

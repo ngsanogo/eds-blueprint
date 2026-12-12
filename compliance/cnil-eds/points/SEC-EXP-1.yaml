@@ -10,11 +10,14 @@ allows_na: true
 type: mixed
 component: airlock
 phase: 4
-state: planned
+state: partial
+response: >-
+  Le sas refuse un fichier qui porte un identifiant, une ligne individuelle ou un effectif sous le
+  seuil, et joint à chaque fichier le rapport de ces contrôles. Ce rapport dit que les contrôles ne
+  suffisent pas à établir que le fichier est anonyme. Le seul flux qui sort de la zone des espaces
+  de travail est la sauvegarde.
 planned: >-
-  Toute sortie passera par le sas, qui appliquera à chaque jeu des contrôles automatiques (présence
-  d'un identifiant, d'une ligne individuelle, d'un effectif sous le seuil) et produira un rapport de
-  risque de ré-identification. Ces contrôles ne suffiront pas à établir qu'un jeu est anonyme.
+  La preuve sur une installation montrera que le pare-feu chargé ne laisse aucun autre chemin.
 establishment: >-
   L'établissement documente la conformité de chaque export aux critères d'anonymisation, ou réalise
   une étude de risque.
@@ -29,11 +32,19 @@ proofs:
   claim: >-
     Un fichier contenant un identifiant, une ligne individuelle ou un effectif inférieur au seuil
     est refusé par les contrôles automatiques du sas.
-  test: null
+  test: tests/airlock/test_screen.py::test_an_identifier_a_person_key_and_a_small_count_are_refused
 - id: risk-report-attached
   scope: product
-  claim: Chaque export est accompagné d'un rapport de risque de ré-identification.
-  test: null
+  claim: >-
+    Chaque export est accompagné d'un rapport qui dit le résultat des contrôles et aucune cellule
+    du fichier, et qui dit que ces contrôles ne suffisent pas à établir que le fichier est anonyme.
+  test: tests/airlock/test_release.py::test_a_passed_file_leaves_only_with_someone_else
+- id: workspace-flows-stay-inside
+  scope: product
+  claim: >-
+    Le seul flux dont la source est la zone des espaces de travail aboutit au stockage des
+    sauvegardes.
+  test: tests/airlock/test_flows.py::test_a_workspace_has_no_flow_out_but_its_backup
 evidence:
 - kind: generated-report
   description: Rapport de risque de ré-identification de chaque export

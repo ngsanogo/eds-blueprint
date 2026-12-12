@@ -8,17 +8,18 @@ allows_na: true
 type: mixed
 component: airlock
 phase: 4
-state: planned
-planned: >-
-  Aucun fichier ne quittera le sas sans la validation enregistrée d'un responsable distinct du
-  demandeur.
+state: delivered
+response: >-
+  Un fichier que les contrôles ont accepté ne sort pas sans l'acceptation enregistrée d'une
+  personne distincte du demandeur. Le demandeur lui-même est refusé.
 establishment: L'établissement désigne les responsables de validation des exports.
 proofs:
 - id: approval-required
   scope: product
   claim: >-
-    Aucun fichier n'est libéré sans validation enregistrée d'un responsable distinct du demandeur.
-  test: null
+    Aucun fichier n'est libéré sans l'acceptation enregistrée d'une personne distincte du demandeur,
+    et le demandeur lui-même est refusé.
+  test: tests/airlock/test_release.py::test_a_passed_file_leaves_only_with_someone_else
 evidence:
 - kind: generated-report
   description: Registre des exports (demandeur, valideur, date, projet, empreinte du fichier)
