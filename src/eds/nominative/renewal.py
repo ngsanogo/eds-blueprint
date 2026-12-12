@@ -33,6 +33,8 @@ class Renewed(NamedTuple):
     stays: int
     professionals: int
     words: int
+    # People that open requests name.
+    asked: int
 
 
 def sealed_with(connection: Connection, candidates: Sequence[Keys]) -> int:
@@ -97,6 +99,13 @@ def _word(held: Keys, new: Keys, row: tuple[Any, ...]) -> tuple[Any, ...]:
     return number, mark, new.seal(identifier, "opposition", mark)
 
 
+def _subject(held: Keys, new: Keys, row: tuple[Any, ...]) -> tuple[Any, ...]:
+    number, numbering, old, sealed = row
+    identifier = held.unseal(sealed, "asked", old)
+    mark = new.mark("person", numbering, identifier)
+    return number, mark, new.seal(identifier, "asked", mark)
+
+
 # What reads the rows of a table, and what writes them back sealed again.
 _PEOPLE: tuple[LiteralString, LiteralString, Again] = (
     "select pseudonym, numbering, mark, identifier, identity from correspondence.person",
@@ -128,6 +137,13 @@ _WORDS: tuple[LiteralString, LiteralString, Again] = (
     "where held.number = new.number",
     _word,
 )
+_SUBJECTS: tuple[LiteralString, LiteralString, Again] = (
+    "select number, numbering, mark, identifier from correspondence.subject where mark is not null",
+    "update correspondence.subject as held set mark = new.mark, identifier = new.identifier "
+    "from unnest(%s::bigint[], %s::bytea[], %s::bytea[]) as new (number, mark, identifier) "
+    "where held.number = new.number",
+    _subject,
+)
 
 
 def _seal_again(
@@ -156,10 +172,12 @@ def renew(connection: Connection, held: Keys, new: Keys) -> Renewed:
         connection.execute("select pg_advisory_xact_lock(%s)", [LOCK])
         sealed_with(connection, [held])
         connection.execute("set local role eds_renewal")
+        # Waits for a request being recorded, and has the next one wait.
+        connection.execute("select from correspondence.sealed_with for update")
         renewed = Renewed(
             *(
                 _seal_again(connection, held, new, table)
-                for table in (_PEOPLE, _STAYS, _PROFESSIONALS, _WORDS)
+                for table in (_PEOPLE, _STAYS, _PROFESSIONALS, _WORDS, _SUBJECTS)
             )
         )
         mark = new.mark("keys")
@@ -168,8 +186,8 @@ def renew(connection: Connection, held: Keys, new: Keys) -> Renewed:
             [mark, new.seal("keys", "keys", mark)],
         )
         connection.execute(
-            "insert into correspondence.renewal (people, stays, professionals, words) "
-            "values (%s, %s, %s, %s)",
+            "insert into correspondence.renewal (people, stays, professionals, words, asked) "
+            "values (%s, %s, %s, %s, %s)",
             [*renewed],
         )
     return renewed

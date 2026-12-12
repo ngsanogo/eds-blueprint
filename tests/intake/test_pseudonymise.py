@@ -24,10 +24,12 @@ from eds.intake.pseudonymise import (
     pseudonymise,
 )
 from eds.intake.values import Kind
-from eds.nominative.correspondence import Pseudonym, Purpose, Tally, consult
+from eds.nominative.correspondence import Pseudonym, Tally
 from eds.nominative.keys import Keys
+from eds.nominative.requests import Purpose
 from tests.databases import Server
 from tests.intake.deposits import Deposit, Rows
+from tests.nominative.asking import look_up
 
 PSEUDONYM = re.compile(r"[0-9a-f]{32}")
 NUMBERING = "hopital-exemple"
@@ -134,7 +136,7 @@ def test_the_nominative_zone_keeps_who_they_are(
     came = {row["patient_id"]: row for row in deposit.rows(PATIENT)}
     pseudonyms = [Pseudonym(str(row["patient_id"])) for row in rows_of(given, PATIENT)]
     with server.connect(name, "eds_reidentification") as team:
-        people = consult(team, keys, Purpose.EXERCISE_OF_RIGHTS, "D-1", pseudonyms=pseudonyms)
+        people = look_up(team, keys, Purpose.HEALTH_RISK, pseudonyms=pseudonyms)
     assert len(people) == len(came)
     for person in people:
         before = came[person.identifier]

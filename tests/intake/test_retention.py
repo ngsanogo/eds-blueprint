@@ -29,12 +29,15 @@ from eds.nominative.correspondence import (
 )
 from eds.nominative.keys import Keys
 from eds.nominative.renewal import lend
+from eds.nominative.requests import Named, Purpose, decide, named
+from eds.nominative.requests import ask as ask_for
 from eds.warehouse.retention import Purged, Withdrawn, gone, purge
 from tests.databases import Server, ask
 from tests.intake.deposits import CHECKED, Deposit
 from tests.intake.test_service import Host
 from tests.intake.test_transit import SOURCE
 from tests.intake.zones import Zones
+from tests.nominative.asking import ASKS, DECIDES
 
 COLLECTED = {table.id: table.collected for table in platform_dictionary().reaching}
 TODAY = CHECKED.date()
@@ -535,6 +538,24 @@ def test_the_night_says_what_it_destroyed_in_numbers(host: Host) -> None:
     [line] = night(host, in_years(collected(host.deposit)[-1]))
     assert f"{len(host.deposit.rows(PATIENT))} of patient, " in line.text
     assert f"nothing is left of {len(host.deposit.rows(PATIENT))} people" in line.text
+
+
+def test_the_night_forgets_whom_closed_requests_named(host: Host) -> None:
+    """One refused, one accepted and open for a week: the second still says whom it is about."""
+    host.send()
+    host.load()
+    with host.server.connect(host.names["nominative"], "eds_reidentification") as team:
+        people = [Named("hopital-exemple", f"IPP-{n}") for n in range(3)]
+        for accepted in (False, True):
+            request = ask_for(
+                team, host.keys, ASKS, Purpose.EXERCISE_OF_RIGHTS, "D-1", people=people
+            )
+            decide(team, DECIDES, request, accepted=accepted)
+        closed, _ = night(host)
+        assert closed == Said("requests that are closed named 3 people: forgotten")
+        assert [len(named(team, host.keys, number)) for number in (1, 2)] == [0, 3]
+    [line] = night(host)
+    assert not line.failed
 
 
 def test_a_site_may_keep_its_data_for_less_than_twenty_years(host: Host) -> None:

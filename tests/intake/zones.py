@@ -8,11 +8,13 @@ from typing import Any
 from psycopg.sql import SQL, Identifier
 
 from eds.intake.pseudonymise import PseudonymisedDeposit, pseudonymise
-from eds.nominative.correspondence import Purpose, consult, forgotten
+from eds.nominative.correspondence import forgotten
 from eds.nominative.keys import Keys
+from eds.nominative.requests import Named, Purpose
 from eds.warehouse.loading import Loaded, forget, load
 from tests.databases import Server, ask
 from tests.intake.deposits import CHECKED, Deposit
+from tests.nominative.asking import look_up
 from tests.warehouse.vocabulary import write_vocabulary
 
 
@@ -43,12 +45,11 @@ class Zones:
 
     def known(self, who: str) -> str | None:
         """The pseudonym of a patient of the hospital, if they have one."""
-        found = consult(
+        found = look_up(
             self.team,
             self.keys,
             Purpose.EXERCISE_OF_RIGHTS,
-            "D-1",
-            identifiers=[("hopital-exemple", who)],
+            people=[Named("hopital-exemple", who)],
         )
         return found[0].pseudonym if found else None
 

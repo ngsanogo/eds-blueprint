@@ -42,6 +42,7 @@ from eds.intake.transit import (
 from eds.nominative.correspondence import forgotten, leave
 from eds.nominative.keys import Keys, KeysError
 from eds.nominative.renewal import renew, sealed_with
+from eds.nominative.requests import close_requests
 from eds.warehouse.loading import LoadRefusedError, forget, load
 from eds.warehouse.retention import Withdrawn, gone, purge
 
@@ -144,6 +145,7 @@ def keep_to_retention(
             connect("nominative") as nominative,
             connect("warehouse") as warehouse,
         ):
+            closed = close_requests(nominative)
             forget(forgotten(nominative), warehouse)
             purged = purge(
                 warehouse,
@@ -161,6 +163,8 @@ def keep_to_retention(
     except Error as error:
         yield Said(f"nothing is destroyed tonight: {what_failed(error)}", failed=True)
     else:
+        if closed:
+            yield Said(f"requests that are closed named {closed} people: forgotten")
         rows = _rows_of(purged.rows)
         for one in purged.withdrawn:
             yield Said(f"`{one.source}`, withdrawn on {one.decided_on}: {_rows_of(one.rows)}")
