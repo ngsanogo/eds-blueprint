@@ -12,9 +12,11 @@ state: partial
 response: >-
   Le format de dépôt est un schéma fermé : seuls les champs du dictionnaire de données, chacun
   rattaché à une catégorie autorisée par le référentiel, sont acceptés ; une colonne inconnue fait
-  rejeter le dépôt entier.
+  rejeter le dépôt entier. Le chargeur de l'entrepôt n'accepte que des dépôts acceptés par ce
+  contrôle, puis pseudonymisés.
 planned: >-
-  L'alimentation de l'entrepôt ne chargera que des dépôts acceptés par ce contrôle.
+  Sur le site, seul le service d'alimentation pourra écrire dans l'entrepôt, et ne chargera que des
+  dépôts acceptés par ce contrôle.
 establishment: Le comité de pilotage de l'établissement valide le dictionnaire de données.
 proofs:
 - id: unknown-field-rejected
@@ -30,6 +32,12 @@ proofs:
 - id: only-checked-deposits-loaded
   scope: product
   claim: L'entrepôt n'est alimenté que par des dépôts que ce contrôle a acceptés.
+  test: tests/warehouse/test_loading.py::test_only_an_accepted_and_pseudonymised_deposit_is_loaded
+- id: warehouse-loaded-by-intake-alone
+  scope: deployment
+  claim: >-
+    Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
+    l'entrepôt.
   test: null
 evidence:
 - kind: generated-report

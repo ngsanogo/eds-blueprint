@@ -8,15 +8,19 @@ allows_na: false
 type: technical
 component: pseudonymisation
 phase: 2
-state: planned
+state: partial
+response: >-
+  Un dépôt est séparé en deux avant le chargement : les identités d'un côté, des enregistrements
+  pseudonymisés de l'autre. Le chargeur de l'entrepôt ne prend que ces derniers, et la base refuse
+  comme identité toute valeur qui n'est pas un pseudonyme.
 planned: >-
-  La pseudonymisation aura lieu dans la zone d'alimentation ; le chargeur de l'entrepôt ne recevra
-  que des enregistrements déjà pseudonymisés.
+  Sur le site, la pseudonymisation aura lieu dans la zone d'alimentation, et le serveur de
+  l'entrepôt n'aura aucun accès aux fichiers déposés.
 proofs:
 - id: pseudonymised-before-load
   scope: product
   claim: Le chargeur de l'entrepôt ne reçoit que des enregistrements déjà pseudonymisés.
-  test: null
+  test: tests/warehouse/test_loading.py::test_only_an_accepted_and_pseudonymised_deposit_is_loaded
 - id: warehouse-cannot-read-deposits
   scope: deployment
   claim: >-

@@ -10,16 +10,18 @@ allows_na: true
 type: technical
 component: nominative
 phase: 2
-state: planned
+state: partial
+response: >-
+  La table de correspondance n'existe que dans la base nominative, dont l'entrepôt ne partage ni les
+  tables ni les comptes. Le format de dépôt n'accepte ni donnée génétique ni localisation
+  (SEC-LOG-6.1).
 planned: >-
-  Les identifiants et la table de correspondance seront stockés dans la zone nominative, séparée de
-  l'entrepôt. Les données génétiques et de localisation ne seront pas acceptées dans la première
-  version (SEC-LOG-6.1).
+  La base nominative et celle de l'entrepôt seront installées sur des serveurs distincts.
 proofs:
 - id: correspondence-only-in-nominative
   scope: product
   claim: La table de correspondance n'existe que dans la base nominative.
-  test: null
+  test: tests/test_zones.py::test_identities_go_to_the_nominative_zone_and_to_no_other
 - id: nominative-on-separate-host
   scope: deployment
   claim: >-

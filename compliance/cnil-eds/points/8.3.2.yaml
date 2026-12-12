@@ -10,10 +10,12 @@ component: intake
 phase: 2
 state: partial
 response: >-
-  Une source issue d'une recherche est déclarée avec son protocole et la date de fin de conservation
-  de ses données ; passé cette date, le contrôle des dépôts rejette les siens.
+  Une source issue d'une recherche est déclarée avec son protocole et la date de fin de
+  conservation de ses données ; passé cette date, le contrôle des dépôts rejette les siens. Le
+  chargeur de l'entrepôt n'accepte que des dépôts acceptés par ce contrôle, puis pseudonymisés.
 planned: >-
-  L'alimentation de l'entrepôt ne chargera que des dépôts acceptés par ce contrôle.
+  Sur le site, seul le service d'alimentation pourra écrire dans l'entrepôt, et ne chargera que des
+  dépôts acceptés par ce contrôle.
 establishment: >-
   Le délégué à la protection des données de l'établissement valide la durée de conservation de
   chaque recherche source.
@@ -26,6 +28,12 @@ proofs:
 - id: only-checked-deposits-loaded
   scope: product
   claim: L'entrepôt n'est alimenté que par des dépôts que ce contrôle a acceptés.
+  test: tests/warehouse/test_loading.py::test_only_an_accepted_and_pseudonymised_deposit_is_loaded
+- id: warehouse-loaded-by-intake-alone
+  scope: deployment
+  claim: >-
+    Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
+    l'entrepôt.
   test: null
 evidence:
 - kind: site-attestation

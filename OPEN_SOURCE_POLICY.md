@@ -82,6 +82,16 @@ of it.
 
 ## What the repository quotes
 
+One file is adapted from another project's, and keeps its licence:
+
+- **The OMOP Common Data Model 5.4**
+  (`src/eds/warehouse/migrations/0001_omop.sql`), from the definition for
+  PostgreSQL that Observational Health Data Sciences and Informatics (OHDSI)
+  publishes under the [Apache License 2.0](LICENSES/Apache-2.0.txt). The file
+  says what was changed. No concept and no vocabulary of OMOP is in this
+  repository: each site obtains them from OHDSI, under the licences of those
+  who hold them.
+
 The data dictionary (`src/eds/intake/dictionary.yaml`) is drawn from
 publications that are not software.
 

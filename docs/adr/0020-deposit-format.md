@@ -32,7 +32,7 @@ France has a common core for this. A working group started in January 2023, « S
 ## Consequences
 
 - `eds intake check` tells the team that writes an extraction what to correct, before anything is deployed. `eds intake example` writes a made-up deposit to start from; the tests use the same.
-- Seven points are partly delivered, and 7.1 for its collection date: the check exists, and nothing loads a warehouse yet. Each names the proof still to write, that the warehouse takes only what the check accepted; until then the points marked not applicable by design stay "À établir" ([ADR 18](0018-delivered-state-and-evidence-target.md)).
+- Seven points are partly delivered, and 7.1 for its collection date: the check exists, and nothing loads a warehouse yet. Each names the proof still to write, that the warehouse takes only what the check accepted; until then the points marked not applicable by design stay "À établir" ([ADR 18](0018-delivered-state-and-evidence-target.md)). Note, 2026-12-12: that proof is written with the loading ([ADR 22](0022-warehouse.md)); what is left to prove is who may load on a site.
 - What the warehouse is meant to get of an identity is a coded sex, a year of birth and, under vital status, a day of death. Those choices are the project's proposal: they are shown in the dictionary for the establishment's data-protection officer to settle.
 - A new field, analysis or unit is a change of the dictionary, reviewed as code is, and a new version of the product.
 - The check holds in memory the identifiers of patients and stays, and reads the rows one by one: 100,000 made-up patients, seven million rows, took 37 seconds and 80 MB on a laptop.

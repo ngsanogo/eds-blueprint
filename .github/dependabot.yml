@@ -64,6 +64,12 @@ updates:
       day: monday
     cooldown:
       default-days: 7
+    # The tests run the PostgreSQL that Debian 13 ships (tests/compose.yaml):
+    # the major version changes with Debian, and not before.
+    ignore:
+      - dependency-name: postgres
+        update-types:
+          - version-update:semver-major
     labels:
       - dependencies
     commit-message:

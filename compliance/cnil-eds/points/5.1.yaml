@@ -13,9 +13,11 @@ state: partial
 response: >-
   Chaque source de données est déclarée dans le catalogue des sources, avec sa nature (dossier de
   prise en charge ou recherche antérieure), sa justification et les tables qu'elle dépose ; le
-  contrôle des dépôts rejette celui d'une source non déclarée.
+  contrôle des dépôts rejette celui d'une source non déclarée. Le chargeur de l'entrepôt n'accepte
+  que des dépôts acceptés par ce contrôle, puis pseudonymisés.
 planned: >-
-  L'alimentation de l'entrepôt ne chargera que des dépôts acceptés par ce contrôle.
+  Sur le site, seul le service d'alimentation pourra écrire dans l'entrepôt, et ne chargera que des
+  dépôts acceptés par ce contrôle.
 establishment: Le comité de pilotage de l'établissement valide le catalogue des sources.
 proofs:
 - id: undeclared-source-rejected
@@ -25,6 +27,12 @@ proofs:
 - id: only-checked-deposits-loaded
   scope: product
   claim: L'entrepôt n'est alimenté que par des dépôts que ce contrôle a acceptés.
+  test: tests/warehouse/test_loading.py::test_only_an_accepted_and_pseudonymised_deposit_is_loaded
+- id: warehouse-loaded-by-intake-alone
+  scope: deployment
+  claim: >-
+    Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
+    l'entrepôt.
   test: null
 evidence:
 - kind: generated-report

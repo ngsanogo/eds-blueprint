@@ -13,10 +13,10 @@ state: partial
 response: >-
   Un numéro de patient reçoit un pseudonyme la première fois qu'un dépôt le porte, et le garde à
   chaque dépôt suivant, de la même source ou d'une autre qui use de la même numérotation. La table
-  de correspondance mène du pseudonyme à l'identité et de l'identité au pseudonyme.
+  de correspondance mène du pseudonyme à l'identité et de l'identité au pseudonyme. Le chargeur de
+  l'entrepôt n'accepte que des enregistrements ainsi pseudonymisés.
 planned: >-
-  L'entrepôt ne connaîtra chaque personne que par ce pseudonyme ; la table de correspondance sera
-  installée en zone nominative.
+  L'entrepôt et la table de correspondance seront installés sur le site, chacun dans sa zone.
 proofs:
 - id: pseudonym-unique-and-stable
   scope: product
@@ -37,4 +37,10 @@ proofs:
 - id: pseudonymised-before-load
   scope: product
   claim: Le chargeur de l'entrepôt ne reçoit que des enregistrements déjà pseudonymisés.
+  test: tests/warehouse/test_loading.py::test_only_an_accepted_and_pseudonymised_deposit_is_loaded
+- id: warehouse-loaded-by-intake-alone
+  scope: deployment
+  claim: >-
+    Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
+    l'entrepôt.
   test: null

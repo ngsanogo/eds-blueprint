@@ -8,21 +8,26 @@ allows_na: true
 type: technical
 component: nominative
 phase: 2
-state: planned
+state: partial
+response: >-
+  Les données directement identifiantes sont séparées des autres avant le chargement : elles ne vont
+  que dans la base nominative. Dans l'entrepôt, les champs que le modèle OMOP prévoit pour un nom,
+  une adresse, une date de naissance complète ou un texte libre existent et restent vides : la base
+  refuse d'y écrire.
 planned: >-
-  Les données directement identifiantes seront séparées dès l'alimentation et conservées dans la
-  zone nominative, sur un serveur et dans une base distincts de l'entrepôt.
+  Les deux bases seront installées sur des serveurs distincts.
 proofs:
 - id: warehouse-has-no-identifying-column
   scope: product
   claim: >-
-    Le schéma de l'entrepôt ne contient aucune colonne destinée à une donnée directement identifiante.
-  test: null
+    Aucune colonne de l'entrepôt ne peut recevoir une donnée directement identifiante : celles que
+    le modèle OMOP prévoit pour cela sont verrouillées, vides.
+  test: tests/warehouse/test_loading.py::test_what_could_name_someone_stays_empty
 - id: intake-splits-identifiers
   scope: product
   claim: >-
     À l'alimentation, les champs identifiants d'un dépôt ne sont écrits que dans la zone nominative.
-  test: null
+  test: tests/test_zones.py::test_identities_go_to_the_nominative_zone_and_to_no_other
 - id: nominative-on-separate-host
   scope: deployment
   claim: >-

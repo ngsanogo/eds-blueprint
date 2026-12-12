@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Building blocks for a hospital health-data warehouse platform that aims at the technical points of the CNIL référentiel, with the check-list kept as code"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "LICENSES/*"]
 authors = [{ name = "Issa Sanogo" }]
 requires-python = ">=3.13"
 dependencies = [
