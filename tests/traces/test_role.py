@@ -120,3 +120,19 @@ def test_the_review_reads_the_traces_writes_its_reports_and_reaches_no_one() -> 
 
 def test_the_reports_are_purged_with_the_traces_they_quote() -> None:
     assert "traces_review_store" in defaults()["traces_stores"]
+
+
+def test_the_collector_takes_up_the_certificate_a_deployment_gives_its_host() -> None:
+    """The one its services read at their start had expired; a renewal would come a day later."""
+    enrolment = (DEPLOY / "roles" / "pki" / "tasks" / "host.yml").read_text(encoding="utf-8")
+    assert enrolment.index("pki_host_enrolled: ") < enrolment.index("when: pki_host_enrolled\n")
+    (collector,) = (
+        task["block"]
+        for task in yaml.safe_load((ROLE / "tasks" / "main.yml").read_text(encoding="utf-8"))
+        if task["name"] == "Restart the collector when its certificate is renewed"
+    )
+    (taken_up,) = (task for task in collector if "pki_host_enrolled" in str(task.get("when")))
+    assert taken_up["changed_when"] is True
+    assert taken_up["notify"] == "Restart the trace service"
+    sessions = (ROLE / "tasks" / "sessions.yml").read_text(encoding="utf-8")
+    assert re.search(r"'reloaded' if [^}]*or pki_host_enrolled \| default\(false\)", sessions)

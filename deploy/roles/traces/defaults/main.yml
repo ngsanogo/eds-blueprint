@@ -44,9 +44,10 @@ traces_held_store: /var/log/eds-blueprint/sessions-held
 # sudo shows the store its own certificate without the issuing authority's:
 # the store trusts both the root and that authority.
 traces_sessions_authorities: /etc/eds-blueprint/sessions-authorities.crt
-# What the store negotiates, within the platform's TLS policy (OpenSSL's names).
+# What the store negotiates, within the platform's TLS policy (OpenSSL's names): TLS 1.2
+# alone, for the reason the file says.
+traces_sessions_tls: /etc/eds-blueprint/sessions-tls.cnf
 traces_sessions_tls12: [ECDHE-ECDSA-AES256-GCM-SHA384, ECDHE-ECDSA-AES128-GCM-SHA256]
-traces_sessions_tls13: [TLS_AES_256_GCM_SHA384, TLS_AES_128_GCM_SHA256, TLS_CHACHA20_POLY1305_SHA256]
 # The periodic review of the traces (ADR 19): the collector writes, every
 # month, or every week, the report of what a program selects in the traces of
 # the period before, for a holder of the profile `trace-reviewer` to read.

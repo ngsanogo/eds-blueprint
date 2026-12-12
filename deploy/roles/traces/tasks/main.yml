@@ -178,6 +178,13 @@
         mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
       notify: Restart the trace service
 
+    - name: Have it use the certificate the host was given in this deployment
+      ansible.builtin.debug:
+        msg: The collector holds the certificate the host had before
+      changed_when: true
+      when: pki_host_enrolled | default(false)
+      notify: Restart the trace service
+
 - name: Send the journal, from now on and after a boot
   ansible.builtin.systemd_service:
     name: rsyslog.service

@@ -12,7 +12,7 @@ import yaml
 from eds.administration.administrators import CLIENT, GROUP, PROFILE, PROVISIONER
 from eds.identity.realm import REALM
 from eds.network.matrix import Channel, Zone, platform_matrix
-from eds.pki.policy import TLS13_SUITES, suite_conforms
+from eds.pki.policy import suite_conforms
 
 DEPLOY = Path(__file__).parents[2] / "deploy"
 ROLES = DEPLOY / "roles"
@@ -209,7 +209,20 @@ def test_the_store_speaks_within_the_tls_policy() -> None:
     }
     assert before_tls13
     assert all(suite_conforms("TLSv1.2", suite) for suite in before_tls13)
-    assert set(traces["traces_sessions_tls13"]) <= set(TLS13_SUITES)
+
+
+def test_the_store_refuses_a_certificate_while_the_session_opens() -> None:
+    """sudo turns to the sessions its host holds then, and not once it believes the session open."""
+    limits = ini(template("traces", "sessions-tls.cnf.j2"))
+    assert limits["MinProtocol"] == limits["MaxProtocol"] == "TLSv1.2"
+    unit = template("traces", "eds-blueprint-sessions.service.j2")
+    assert "Environment=OPENSSL_CONF={{ traces_sessions_unit.tls }}\n" in unit
+    (given,) = (
+        task["vars"]["traces_sessions_unit"]
+        for task in tasks("traces", "sessions.yml")
+        if task["name"] == "Install the store's service"
+    )
+    assert given["tls"] == "{{ traces_sessions_tls }}"
 
 
 def test_a_host_holds_sessions_on_its_loopback_alone_and_says_so() -> None:
