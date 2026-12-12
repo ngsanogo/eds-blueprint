@@ -11,6 +11,8 @@ import re
 import stat
 import subprocess
 import sys
+import time
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -28,6 +30,7 @@ from eds.traces.review import (
     ROOT,
     SSH,
     STORE,
+    Event,
     Line,
     Period,
     PeriodError,
@@ -69,6 +72,8 @@ EMERGENCY_KEY = public_key(7)
 
 def raw_settings(**changed: Any) -> dict[str, Any]:
     raw: dict[str, Any] = {
+        "store": "/var/log/example/traces",
+        "reports": "/var/log/example/reviews",
         "collector": "svc",
         "hosts": {ADM: "adm", SVC: "svc", NOM: "nom"},
         "working_hours": {
@@ -386,12 +391,45 @@ def test_a_refused_connection_counts_once_however_many_lines_close_it(store: Sto
     assert [len(burst.events) for burst in reviewed(store).by_source] == [5]
 
 
-def test_a_name_with_spaces_does_not_hide_a_refused_connection() -> None:
+def recognised(program: str, message: str) -> Event | None:
     moment = paris(3, 10)
-    message = f"Connection closed by invalid user a b c {ELSEWHERE} port 4242 [preauth]"
-    event = recognise(Line(ADM, moment, moment, "adm", "sshd-session", "1", message))
+    return recognise(Line(ADM, moment, moment, "adm", program, "1", message))
+
+
+def test_a_name_with_spaces_does_not_hide_a_refused_connection() -> None:
+    event = recognised(
+        "sshd-session", f"Connection closed by invalid user a b c {ELSEWHERE} port 4242 [preauth]"
+    )
     assert event is not None
     assert (event.ok, event.account, event.source) == (False, "a b c", ELSEWHERE)
+
+
+def test_a_name_that_reads_like_an_address_does_not_hide_where_it_came_from() -> None:
+    """The account of a refused connection is whatever the other side sent."""
+    name = "root 192.0.2.99 port 22: Too many"
+    event = recognised(
+        "sshd-session", f"Connection closed by invalid user {name} {ELSEWHERE} port 4242 [preauth]"
+    )
+    assert event is not None
+    assert (event.account, event.source, event.detail) == (name, ELSEWHERE, "port 4242")
+    asked = f"Disconnecting authenticating user root {ELSEWHERE} port 4243: Too many failures"
+    event = recognised("sshd-session", f"{asked} [preauth]")
+    assert event is not None
+    assert (event.account, event.source, event.detail) == ("root", ELSEWHERE, "port 4243")
+
+
+@pytest.mark.parametrize(
+    ("program", "message"),
+    [
+        ("sshd-session", "Accepted publickey for " + "a from b port 1 " * 20_000),
+        ("sshd-session", "Disconnected from invalid user " + "a port 1 " * 20_000),
+        ("sudo", "a : " + "b ; PWD= ; " * 20_000),
+    ],
+)
+def test_a_line_made_to_be_slow_to_read_is_not(program: str, message: str) -> None:
+    started = time.perf_counter()
+    assert recognised(program, message) is None
+    assert time.perf_counter() - started < 1
 
 
 def test_every_account_the_provider_closed_is_named(store: Store) -> None:
@@ -792,6 +830,8 @@ def test_the_report_and_its_twin_say_the_same(store: Store) -> None:
         {"volumes": {"factor": 1, "least": 20}},
         {"volumes": {"factor": 3}},
         {"late_minutes": 0},
+        {"store": "traces"},
+        {"reports": None},
         {"late_minutes": "60"},
         {"emergency_authorities": []},
         {"emergency_authorities": EMERGENCY_KEY},
@@ -864,12 +904,24 @@ def test_a_report_asked_for_covers_days_received_up_to_today() -> None:
         asked_period(date(2025, 12, 10), today, today)
 
 
-def test_the_command_files_the_report_for_its_owner_alone(store: Store, tmp_path: Path) -> None:
-    settings = tmp_path / "review.json"
-    settings.write_text(json.dumps(raw_settings()), encoding="utf-8")
+@pytest.fixture
+def site(store: Store, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., Path]:
+    """Writes the settings where the command reads them; returns where it keeps its reports."""
     reports = tmp_path / "reviews"
-    asked = ["--store", str(store.root), "--reports", str(reports), "--settings", str(settings)]
-    assert main([*asked, "--first", "2026-11-01", "--last", "2026-11-30"]) == 0
+    written = tmp_path / "review.json"
+    monkeypatch.setattr(review_module, "SETTINGS", written)
+
+    def write(**changed: Any) -> Path:
+        raw = raw_settings(**{"store": str(store.root), "reports": str(reports), **changed})
+        written.write_text(json.dumps(raw), encoding="utf-8")
+        return reports
+
+    return write
+
+
+def test_the_command_files_the_report_for_its_owner_alone(site: Callable[..., Path]) -> None:
+    reports = site()
+    assert main(["--first", "2026-11-01", "--last", "2026-11-30"]) == 0
     # Under the first day it reports on: the purge drops it with the oldest trace it quotes.
     [folder] = (reports / "asked").iterdir()
     assert folder.name == "2026-11-01"
@@ -880,33 +932,29 @@ def test_the_command_files_the_report_for_its_owner_alone(store: Store, tmp_path
     assert stat.S_IMODE(folder.stat().st_mode) == 0o700
     assert {stat.S_IMODE(path.stat().st_mode) for path in folder.iterdir()} == {0o600}
     # The schedule files its own, once.
-    assert main([*asked, "--every", "month"]) == 0
+    assert main(["--every", "month"]) == 0
     [scheduled] = (reports / "scheduled").iterdir()
     assert len(list(scheduled.glob("*.md"))) == 1
     before = {path: path.stat().st_mtime_ns for path in scheduled.iterdir()}
-    assert main([*asked, "--every", "month"]) == 0
+    assert main(["--every", "month"]) == 0
     assert {path: path.stat().st_mtime_ns for path in scheduled.iterdir()} == before
 
 
 def test_the_command_refuses_what_it_cannot_do(
-    store: Store, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    site: Callable[..., Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    settings = tmp_path / "review.json"
-    settings.write_text(json.dumps(raw_settings(late_minutes=0)), encoding="utf-8")
-    reports = tmp_path / "reviews"
-    asked = ["--store", str(store.root), "--reports", str(reports), "--settings", str(settings)]
-    assert main([*asked, "--every", "month"]) == 2
+    assert main(["--every", "week"]) == 2
+    assert "cannot read the settings" in capsys.readouterr().err
+    reports = site(late_minutes=0)
+    assert main(["--every", "month"]) == 2
     assert "late_minutes" in capsys.readouterr().err
-    settings.write_text(json.dumps(raw_settings()), encoding="utf-8")
-    assert main([*asked, "--first", "2026-11-02", "--last", "2026-11-01"]) == 2
-    assert main([*asked[:1], str(tmp_path / "absent"), *asked[2:], "--every", "week"]) == 2
+    site(store=str(tmp_path / "absent"))
+    assert main(["--every", "week"]) == 2
     assert "no trace store" in capsys.readouterr().err
-    (tmp_path / "missing.json").unlink(missing_ok=True)
-    assert main([*asked[:4], "--settings", str(tmp_path / "missing.json"), "--every", "week"]) == 2
+    site()
+    assert main(["--first", "2026-11-02", "--last", "2026-11-01"]) == 2
     with pytest.raises(SystemExit):
-        main([*asked, "--first", "2026-11-02"])
-    with pytest.raises(SystemExit):
-        main(["--settings", str(settings), "--every", "week"])
+        main(["--first", "2026-11-02"])
     assert not reports.exists()
 
 
@@ -940,44 +988,25 @@ def test_a_period_without_traces_says_so(tmp_path: Path) -> None:
     assert "Aucune trace reçue" not in render_markdown(review(store.root, SETTINGS, NOVEMBER, MADE))
 
 
-def test_the_settings_are_checked_before_they_are_kept(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    settings = tmp_path / "review.json"
-    settings.write_text(json.dumps(raw_settings()), encoding="utf-8")
-    assert main(["--check", "--settings", str(settings)]) == 0
-    assert "the traces of 3 hosts are reviewed on svc" in capsys.readouterr().out
-    settings.write_text(json.dumps(raw_settings(late_minutes=2000)), encoding="utf-8")
-    assert main(["--check", "--settings", str(settings)]) == 2
-    settings.write_text("{", encoding="utf-8")
-    assert main(["--check", "--settings", str(settings)]) == 2
-    assert "not JSON" in capsys.readouterr().err
+def test_the_settings_are_checked_before_they_are_kept() -> None:
+    """As a host checks them: the script it was given reads them on its standard input."""
 
+    def check(settings: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(  # noqa: S603 - this interpreter, on the product's own file
+            [sys.executable, review_module.__file__, "--check"],
+            input=settings,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
 
-def test_the_review_runs_as_the_script_a_host_is_given(store: Store, tmp_path: Path) -> None:
-    settings = tmp_path / "review.json"
-    settings.write_text(json.dumps(raw_settings()), encoding="utf-8")
-    done = subprocess.run(  # noqa: S603 - this interpreter, on the product's own file
-        [
-            sys.executable,
-            review_module.__file__,
-            "--store",
-            str(store.root),
-            "--reports",
-            str(tmp_path / "reviews"),
-            "--settings",
-            str(settings),
-            "--first",
-            "2026-11-01",
-            "--last",
-            "2026-11-30",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert (done.returncode, done.stderr) == (0, "")
-    assert done.stdout.startswith("traces received 2026-11-01 to 2026-11-30: 0 selected")
+    taken = check(json.dumps(raw_settings()))
+    assert (taken.returncode, taken.stderr) == (0, "")
+    assert "the traces of 3 hosts are reviewed on svc" in taken.stdout
+    refused = check(json.dumps(raw_settings(late_minutes=2000)))
+    assert (refused.returncode, refused.stdout) == (2, "")
+    assert "late_minutes" in refused.stderr
+    assert "not JSON" in check("{").stderr
 
 
 def test_the_review_runs_on_a_host_with_the_standard_library_alone() -> None:

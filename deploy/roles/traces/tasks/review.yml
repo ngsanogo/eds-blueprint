@@ -24,9 +24,6 @@
     argv:
       - /usr/bin/python3
       - "{{ traces_review_tool }}"
-      - --settings={{ traces_review_settings }}
-      - --store={{ traces_store }}
-      - --reports={{ traces_review_store }}
       - --first={{ review_first }}
       - --last={{ review_last | default(review_first) }}
   when: review_first is defined

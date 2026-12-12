@@ -55,6 +55,7 @@ traces_review_store: /var/log/eds-blueprint/reviews
 traces_review_tool: /usr/local/lib/eds-blueprint/review_traces.py
 # The review, as the product ships it.
 traces_review_tool_source: "{{ playbook_dir }}/../src/eds/traces/review.py"
+# Where the review reads them: `SETTINGS` in src/eds/traces/review.py.
 traces_review_settings: /etc/eds-blueprint/trace-review.json
 # The site's working hours: a sign-in, an SSH connection or an action as root
 # outside them is selected.

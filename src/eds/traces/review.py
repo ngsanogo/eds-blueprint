@@ -45,6 +45,8 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+# Where the deployment writes what the review selects, and where it reads and writes.
+SETTINGS = Path("/etc/eds-blueprint/trace-review.json")
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 EVERY = ("week", "month")
 # The longest period a report may cover: no trace is kept a year.
@@ -89,6 +91,9 @@ class PeriodError(ValueError):
 
 @dataclass(frozen=True)
 class Settings:
+    # The trace store, and where reports are kept.
+    store: Path
+    reports: Path
     collector: str
     hosts: Mapping[str, str]
     zone: ZoneInfo
@@ -125,6 +130,13 @@ def _section(raw: Mapping[str, Any], key: str, keys: set[str]) -> Mapping[str, A
     return section
 
 
+def _folder(raw: Mapping[str, Any], key: str) -> Path:
+    value = raw[key]
+    if not isinstance(value, str) or not Path(value).is_absolute():
+        raise SettingsError(f"{key} is a folder's absolute path")
+    return Path(value)
+
+
 def _hour(value: object) -> time:
     if not isinstance(value, str) or not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", value):
         raise SettingsError(f"an hour is written HH:MM, not {value!r}")
@@ -148,6 +160,8 @@ def fingerprint(public_key: object) -> str:
 def settings_from(raw: object) -> Settings:
     """The settings a site wrote, checked whole: anything unexpected is refused."""
     expected = {
+        "store",
+        "reports",
         "collector",
         "hosts",
         "working_hours",
@@ -158,6 +172,7 @@ def settings_from(raw: object) -> Settings:
     }
     if not isinstance(raw, dict) or set(raw) != expected:
         raise SettingsError(f"the settings name exactly {', '.join(sorted(expected))}")
+    store, reports = _folder(raw, "store"), _folder(raw, "reports")
     hosts = raw["hosts"]
     if not isinstance(hosts, dict) or not hosts:
         raise SettingsError("hosts maps each platform host's address to its name")
@@ -202,6 +217,8 @@ def settings_from(raw: object) -> Settings:
     if not isinstance(authorities, list) or not 1 <= len(authorities) <= 4:
         raise SettingsError("emergency_authorities lists the emergency authority's keys, 1 to 4")
     return Settings(
+        store=store,
+        reports=reports,
         collector=collector,
         hosts=dict(hosts),
         zone=zone,
@@ -217,14 +234,20 @@ def settings_from(raw: object) -> Settings:
     )
 
 
-def load_settings(path: Path) -> Settings:
+def parse_settings(text: str) -> Settings:
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except OSError as error:
-        raise SettingsError(f"cannot read the settings at {path}: {error.strerror}") from error
+        raw = json.loads(text)
     except json.JSONDecodeError as error:
-        raise SettingsError(f"the settings at {path} are not JSON (line {error.lineno})") from error
+        raise SettingsError(f"the settings are not JSON (line {error.lineno})") from error
     return settings_from(raw)
+
+
+def load_settings() -> Settings:
+    try:
+        text = SETTINGS.read_text(encoding="utf-8")
+    except OSError as error:
+        raise SettingsError(f"cannot read the settings at {SETTINGS}: {error.strerror}") from error
+    return parse_settings(text)
 
 
 @dataclass(frozen=True)
@@ -425,17 +448,18 @@ def _event(
 KEYCLOAK_PROGRAM = "kc.sh"
 KEYCLOAK = re.compile(r"\[org\.keycloak\.events\] \([^)]*\) (.*)$")
 PAIR = re.compile(r'(\w+)=(?:"((?:[^"\\]|\\.)*)"|([^,\s]*))')
-SSH_ACCEPTED = re.compile(r"^Accepted (\S+) for (.+?) from (\S+) port (\d+) ssh2(?:: (.*))?$")
+SSH_ACCEPTED = re.compile(r"^Accepted (\S+) for (\S+) from (\S+) port (\d+) ssh2(?:: (.*))?$")
 SSH_CERTIFICATE = re.compile(r" ID (.+) \(serial \d+\) CA \S+ (SHA256:[A-Za-z0-9+/]+)")
-SSH_REFUSED = re.compile(
-    r"^(?:Connection closed by|Connection reset by|Disconnected from|Disconnecting)"
-    r" (?:(?:invalid|authenticating) user (.*?) )?(\S+) port (\d+)(?::.*)? \[preauth\]$"
+SSH_REFUSED = (
+    "Connection closed by ",
+    "Connection reset by ",
+    "Disconnected from ",
+    "Disconnecting ",
 )
+SSH_UNKNOWN = ("invalid user ", "authenticating user ")
 SSH_TIMEOUT = re.compile(
     r"^Timeout before authentication for (?:connection from )?(\S+) port (\d+)"
 )
-SUDO = re.compile(r"^(\S+) : (.+?) ; (?:TTY=\S+ ; )?PWD=.*? ; USER=(\S+) ;")
-SUDO_RAN = re.compile(r"^(\S+) : (?:TTY=\S+ ; )?PWD=.*? ; USER=(\S+) ; ")
 SU_REFUSED = re.compile(r"^FAILED SU \(to (\S+)\) (\S+) on ")
 SSH_SIGN = re.compile(r"/ssh/sign$")
 
@@ -450,6 +474,26 @@ def _fields(text: str) -> dict[str, str]:
 
 def _known(value: str | None) -> str | None:
     return None if value in (None, "", "null") else value
+
+
+def _ssh_refused(message: str) -> tuple[str | None, str, str] | None:
+    """Who a refused connection was for, if it said, its address and its port.
+
+    The account's name is whatever the other side sent: it may itself read
+    like an address and a port, so the last ones of the line are believed.
+    """
+    began = next((start for start in SSH_REFUSED if message.startswith(start)), None)
+    if began is None or not message.endswith(" [preauth]"):
+        return None
+    before, found, after = message.removeprefix(began).rpartition(" port ")
+    port = after.removesuffix(" [preauth]").partition(":")[0]
+    account, _, source = before.rpartition(" ")
+    if not found or not port.isdecimal() or not source:
+        return None
+    for start in SSH_UNKNOWN:
+        if account.startswith(start):
+            return account.removeprefix(start), source, port
+    return None, source, port
 
 
 def _keycloak(line: Line, text: str) -> Event | None:
@@ -509,9 +553,9 @@ def _ssh(line: Line) -> Event | None:
             emergency=emergency,
             authority=authority,
         )
-    refused = SSH_REFUSED.match(message)
+    refused = _ssh_refused(message)
     if refused:
-        account, source, port = refused.groups()
+        account, source, port = refused
         return _event(
             line,
             ATTEMPT,
@@ -539,14 +583,16 @@ def _ssh(line: Line) -> Event | None:
 
 
 def _sudo(line: Line) -> Event | None:
-    ran = SUDO_RAN.match(line.message)
-    if ran:
-        return _event(line, ATTEMPT, ROOT, True, ran.group(1), None, f"sudo, as {ran.group(2)}")
-    refused = SUDO.match(line.message)
-    if refused:
-        account, problem, _user = refused.groups()
-        return _event(line, ATTEMPT, ROOT, False, account, None, f"sudo: {problem}")
-    return None
+    """What sudo writes: `account : [problem ; ][TTY=… ; ]PWD=… ; USER=… ; COMMAND=…`."""
+    account, _, rest = line.message.partition(" : ")
+    parts = rest.split(" ; ")
+    named = [part for part in parts if part.startswith("USER=")]
+    if not account or " " in account or not named:
+        return None
+    if parts[0].startswith(("TTY=", "PWD=")):
+        user = named[0].removeprefix("USER=")
+        return _event(line, ATTEMPT, ROOT, True, account, None, f"sudo, as {user}")
+    return _event(line, ATTEMPT, ROOT, False, account, None, f"sudo: {parts[0]}")
 
 
 def _su(line: Line) -> Event | None:
@@ -1588,19 +1634,16 @@ def _day_argument(value: str) -> date:
 
 def _arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--settings", type=Path, required=True, help="the review's settings")
-    parser.add_argument("--store", type=Path, help="the trace store")
-    parser.add_argument("--reports", type=Path, help="where reports are kept")
     which = parser.add_mutually_exclusive_group(required=True)
-    which.add_argument("--check", action="store_true", help="check the settings, and stop")
+    which.add_argument(
+        "--check", action="store_true", help="check the settings given on standard input, and stop"
+    )
     which.add_argument("--every", choices=EVERY, help="report on every whole week or month due")
     which.add_argument("--first", type=_day_argument, help="first day of reception to report on")
     parser.add_argument("--last", type=_day_argument, help="last day, with --first")
     arguments = parser.parse_args(argv)
     if (arguments.first is None) != (arguments.last is None):
         parser.error("--first and --last go together")
-    if not arguments.check and (arguments.store is None or arguments.reports is None):
-        parser.error("a report needs --store and --reports")
     return arguments
 
 
@@ -1609,7 +1652,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     os.umask(0o077)
     made = datetime.now(UTC)
     try:
-        settings = load_settings(arguments.settings)
+        settings = parse_settings(sys.stdin.read()) if arguments.check else load_settings()
         if arguments.check:
             print(
                 f"the traces of {len(settings.hosts)} hosts are reviewed on {settings.collector}; "
@@ -1618,7 +1661,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             return 0
         if arguments.every:
-            periods = due_periods(arguments.every, made.date(), last_reported(arguments.reports))
+            periods = due_periods(arguments.every, made.date(), last_reported(settings.reports))
             kind = SCHEDULED
         else:
             periods = [asked_period(arguments.first, arguments.last, made.date())]
@@ -1626,15 +1669,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (SettingsError, PeriodError) as error:
         print(error, file=sys.stderr)
         return 2
-    if not arguments.store.is_dir():
-        print(f"no trace store at {arguments.store}", file=sys.stderr)
+    if not settings.store.is_dir():
+        print(f"no trace store at {settings.store}", file=sys.stderr)
         return 2
     if not periods:
-        reported = last_reported(arguments.reports)
+        reported = last_reported(settings.reports)
         print(f"nothing due: the traces received up to {reported} are reported")
     for period in periods:
-        report = review(arguments.store, settings, period, made)
-        written = write_report(report, arguments.reports, kind)
+        report = review(settings.store, settings, period, made)
+        written = write_report(report, settings.reports, kind)
         selected = sum(report.counts().values())
         print(
             f"traces received {period.first} to {period.last}: {selected} selected, "

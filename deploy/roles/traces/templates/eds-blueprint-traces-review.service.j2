@@ -3,7 +3,7 @@ Description=Select in the traces what a person must read, and write it up, for e
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 {{ traces_review_tool }} --settings {{ traces_review_settings }} --store {{ traces_store }} --reports {{ traces_review_store }} --every {{ traces_review_every }}
+ExecStart=/usr/bin/python3 {{ traces_review_tool }} --every {{ traces_review_every }}
 # A month of a large site's traces is read well within that.
 TimeoutStartSec=2h
 Nice=10

@@ -78,14 +78,19 @@
         group: root
         mode: "0700"
 
-    - name: Say what the review selects, checked by the review before it is kept
+    - name: Have the review check what it is to select, before it is kept
+      ansible.builtin.command:
+        argv: [/usr/bin/python3, "{{ traces_review_tool }}", --check]
+        stdin: "{{ lookup('ansible.builtin.template', 'trace-review.json.j2') }}"
+      changed_when: false
+
+    - name: Say what the review selects
       ansible.builtin.template:
         src: trace-review.json.j2
         dest: "{{ traces_review_settings }}"
         owner: root
         group: root
         mode: "0600"
-        validate: /usr/bin/python3 {{ traces_review_tool }} --check --settings %s
 
     - name: Install the scheduled review
       ansible.builtin.template:

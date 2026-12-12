@@ -71,6 +71,7 @@ def test_the_role_installs_the_review_the_product_proves() -> None:
     # Every week or every month, as the review itself allows: at least every two months.
     assert set(settings["traces_review_calendar"]) == set(review.EVERY)
     assert settings["traces_review_every"] in review.EVERY
+    assert settings["traces_review_settings"] == str(review.SETTINGS)
 
 
 def test_the_review_is_set_within_what_it_accepts(tmp_path: Path) -> None:
@@ -79,6 +80,8 @@ def test_the_review_is_set_within_what_it_accepts(tmp_path: Path) -> None:
     template = (ROLE / "templates" / "trace-review.json.j2").read_text(encoding="utf-8")
     named = set(re.findall(r'^\s*"(\w+)":', template, flags=re.MULTILINE))
     raw = {
+        "store": settings["traces_store"],
+        "reports": settings["traces_review_store"],
         "collector": "svc",
         "hosts": {"192.0.2.11": "svc"},
         "working_hours": settings["traces_review_working_hours"],

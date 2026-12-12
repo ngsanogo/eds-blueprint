@@ -1,4 +1,6 @@
 {{ {
+  "store": traces_store,
+  "reports": traces_review_store,
   "collector": traces_collector,
   "hosts": dict(traces_senders | map('extract', hostvars, 'eds_blueprint_address') | zip(traces_senders)),
   "working_hours": traces_review_working_hours,
