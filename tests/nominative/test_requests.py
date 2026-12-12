@@ -233,6 +233,7 @@ def test_the_register_says_who_asked_why_and_who_accepted(table: Table) -> None:
         True,
         first.decided_at + timedelta(days=7),
         None,
+        None,
     )
 
 
@@ -251,7 +252,8 @@ def test_a_request_needs_a_purpose_of_the_referentiel_a_reference_and_someone(
 ) -> None:
     """Whoever speaks to the database itself is refused too."""
     asks = (
-        "select correspondence.ask(%s, %s, %s, null, null, array[%s]::bytea[], '{}', '{}', '{}', "
+        "select correspondence.ask(%s, %s, %s, null, null, null, array[%s]::bytea[], '{}', '{}', "
+        "'{}', "
         "(select mark from correspondence.sealed_with))"
     )
     someone = bytes.fromhex(table.first)

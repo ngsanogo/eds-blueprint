@@ -62,6 +62,42 @@ claims:
     action: Lever la limitation
     doing: Levée en cours
 
+# What may have happened to the people a request describes.
+events:
+  diagnosis:
+    label: Diagnostic
+    add: Un diagnostic
+    having: Diagnostic
+    without: Sans diagnostic
+    codes: Codes CIM-10
+    help: >-
+      Séparés par des espaces : l'un d'eux suffit. Un code court comprend ceux qui en dépendent,
+      E11 pour E110 à E119.
+    example: E11 ou E119
+  act:
+    label: Acte
+    add: Un acte
+    having: Acte
+    without: Sans acte
+    codes: Codes CCAM
+    help: "Séparés par des espaces : l'un d'eux suffit."
+    example: ABCD001
+  drug:
+    label: Médicament prescrit ou administré
+    add: Un médicament
+    having: Médicament
+    without: Sans médicament
+    codes: Codes ATC
+    help: >-
+      Séparés par des espaces : l'un d'eux suffit. Un code court comprend ceux qui en dépendent,
+      A10 pour tous les antidiabétiques.
+    example: A10 ou A10BA02
+  result:
+    label: Résultat d'analyse ou mesure
+    add: Un résultat
+    having: Résultat
+    without: Sans résultat
+
 # Why the database refused, by the reason's name.
 refusals:
   UNKNOWN: Cette demande n'existe pas.
@@ -80,6 +116,9 @@ refusals:
   ALREADY_DONE: Cette demande est déjà exécutée.
   NOT_LOOKED_UP: >-
     Consultez d'abord les identités : un numéro mal saisi est celui de quelqu'un d'autre.
+  NOT_SELECTED: >-
+    Les personnes que cette demande décrit ne sont pas connues : elles sont encore cherchées, il n'y
+    en a aucune, ou elles sont trop nombreuses.
 
 # What is wrong with a form, by field.
 problems:
@@ -90,6 +129,20 @@ problems:
   claim: Choisissez ce que la personne demande.
   received: Donnez le jour où l'établissement a reçu la demande, au plus tard aujourd'hui.
   nobody: Désignez au moins une personne.
+  no-criterion: >-
+    Donnez au moins un critère que les personnes remplissent : un diagnostic, un acte, un médicament
+    ou un résultat.
+  no-code: Donnez au moins un code.
+  too-many-codes: "Un critère porte sur {count} codes au plus."
+  not-codes: "Ceci n'est pas un code : {code}. Un code s'écrit comme {example}."
+  analysis: Choisissez une analyse ou une mesure.
+  comparison: Choisissez comment comparer cette valeur.
+  number: Donnez un nombre, comme 7,5.
+  day: Donnez un jour, comme 31/12/2025.
+  days-crossed: Cette date précède celle du début.
+  sex: Choisissez dans la liste.
+  year: "Donnez une année sur quatre chiffres, de {first} à {last}."
+  years-crossed: Cette année précède la première.
   too-many: "Une demande désigne {count} personnes au plus."
   not-numbers: "Lignes qui ne sont pas des numéros de patient : {count}."
   not-pseudonyms: >-
@@ -139,6 +192,12 @@ told:
     title: La connexion n'a pas abouti
     action: Se connecter
     text: Elle a été interrompue ou a trop attendu. Recommencez.
+  no-provider:
+    title: Le service de connexion ne répond pas
+    action: Réessayer
+    text: >-
+      Votre mot de passe et votre code ne sont pas en cause. Réessayez dans une minute ; si cela dure,
+      prévenez l'équipe technique.
 
 # What the copy of someone's data tells them, before the data.
 copy_notice:

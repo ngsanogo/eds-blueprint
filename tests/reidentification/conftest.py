@@ -19,7 +19,13 @@ from eds.nominative.correspondence import Correspondence, Newcomer
 from eds.nominative.keys import Keys
 from eds.reidentification import app
 from eds.reidentification.app import Door, Walls
-from eds.reidentification.signin import Question, Sessions, SignInError, TurnedAwayError
+from eds.reidentification.signin import (
+    NoAnswerError,
+    Question,
+    Sessions,
+    SignInError,
+    TurnedAwayError,
+)
 from tests.databases import Server
 
 HOST = "reidentification.example.org"
@@ -40,6 +46,8 @@ class Provides:
     def answer(self, code: str, question: Question) -> tuple[str, str]:
         if code == "refused":
             raise SignInError("the provider refused the code (400)")
+        if code == "silent":
+            raise NoAnswerError("the provider does not answer: TimeoutError")
         if code not in self.team:
             raise TurnedAwayError(code, f"proof-of-{code}")
         return code, f"proof-of-{code}"

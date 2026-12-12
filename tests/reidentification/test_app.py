@@ -50,7 +50,7 @@ def test_one_records_another_accepts_and_the_first_sees_who_it_is(house: House) 
     where = recorded(house, "IPP-1", "IPP-2")
     # The first waits, and is offered neither to decide nor to open.
     page = first.read(where)
-    assert "Une autre personne de l'équipe doit maintenant l'accepter" in page
+    assert "Une autre personne de l'équipe doit maintenant en décider" in page
     assert "/decision" not in page
     assert "/ouverture" not in page
     # The second finds it at once, with whom it is about, and decides.
@@ -68,9 +68,10 @@ def test_one_records_another_accepts_and_the_first_sees_who_it_is(house: House) 
     assert "2 personnes" in page
     # What an identity holds is shown as text, whatever it looks like.
     assert "Exemple-1 &lt;b&gt;" in page
-    assert "IPP-2 (hopital-exemple)" in page
-    # As a person reads it: neither a code nor a machine's date.
-    assert "<td>02/01/1960</td><td>Femme</td>" in page
+    assert "<td>IPP-2</td><td>hopital-exemple</td>" in page
+    # What it takes to write to them, as a person reads it, and nothing else of who they are.
+    assert "<td>02/01/1960</td><td><code>" in page
+    assert "Femme" not in page
     assert "Exemple-3" not in page
     assert consulted(house) == [(1, 2)]
 
@@ -94,6 +95,7 @@ def test_someone_exercising_their_rights_is_named_by_their_number(house: House) 
     second.submit(f"{where}/decision", decision="accepter")
     _, page = first.submit(f"{where}/ouverture")
     assert house.people["IPP-3"] in page
+    assert "<td>03/01/1960</td><td>Femme</td>" in page
     assert "1 personne de cette demande n'est pas connue de l'entrepôt" in page
 
 
@@ -110,6 +112,17 @@ def test_nobody_gets_anything_before_signing_in(house: House) -> None:
     stranger.cookies.set(app.SESSION_COOKIE, "made-up")
     assert stranger.get("/").headers["location"] == "/entree"
     assert consulted(house) == []
+
+
+def test_a_provider_that_does_not_answer_is_not_the_persons_fault(house: House) -> None:
+    """They may try again at once, and the operator finds why."""
+    one = house.browser()
+    state = one.get("/entree").headers["location"].partition("state=")[2]
+    told = one.get("/retour", params={"state": state, "code": "silent"})
+    assert told.status_code == 503
+    assert "Votre mot de passe et votre code ne sont pas en cause." in plain(told)
+    assert 'href="/entree"' in told.text
+    assert house.said == ["nobody signed in: the provider does not answer: TimeoutError"]
 
 
 def test_who_lacks_the_profile_is_turned_away_and_it_is_written_down(house: House) -> None:

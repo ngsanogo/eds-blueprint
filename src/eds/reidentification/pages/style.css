@@ -75,6 +75,29 @@ form.saisie { display: grid; gap: 1.5rem; max-width: 42rem; margin-top: 2rem; }
 .saisie [aria-invalid="true"] { border: 2px solid var(--non); }
 .probleme { margin: 0.4rem 0 0; color: var(--non); font: 600 0.9375rem/1.4 var(--interface); }
 
+.onglets { display: flex; gap: 1.5rem; margin-top: 2rem; border-bottom: 1px solid var(--trait); font: 0.9375rem/1.4 var(--interface); }
+.onglets a { padding: 0.5rem 0; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--encre-douce); text-decoration: none; }
+.onglets a:hover { border-color: var(--trait); }
+.onglets [aria-current] { border-color: var(--encre); color: var(--encre); font-weight: 600; }
+form.ample { max-width: none; }
+form.ample > div { max-width: 42rem; }
+.criteres { display: grid; gap: 1.25rem; }
+.criteres h2 { margin-top: 1rem; }
+.criteres > .aide { max-width: 42rem; margin: -0.75rem 0 0; }
+.criteres .actions { align-items: center; margin-top: 0; font: 0.9375rem/1.4 var(--interface); }
+.saisie fieldset.critere { padding: 0 0 1.25rem 1.25rem; border: 0; border-left: 4px solid var(--trait); }
+.critere .aide { margin: 0.5rem 0 0; max-width: 42rem; }
+.champs { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.75rem 1rem; align-items: start; margin-top: 0.75rem; }
+.champs .large { grid-column: span 2; }
+@media (max-width: 30rem) { .champs .large { grid-column: auto; } }
+.saisie .champs label { font-weight: 400; font-size: 0.9375rem; }
+.champs label + input, .saisie .champs label + select { margin-top: 0.25rem; }
+.discret { margin-top: 0.75rem; padding: 0.3rem 0.7rem; border-color: var(--trait); font-weight: 400; }
+.cache { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+.remplis { display: grid; gap: 0.4rem; max-width: 48rem; margin-top: 0.75rem; }
+.remplis strong { font: 600 1rem/1.4 var(--interface); }
+.absent { color: var(--non); }
+
 .fiche { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.5rem 2rem; margin-top: 1.75rem; }
 .fiche dt { color: var(--encre-douce); font: 0.9375rem/1.65 var(--interface); }
 .etat { display: inline-block; margin-top: 1rem; padding-left: 0.75rem; border-left: 4px solid var(--attente); font: 600 1rem/1.4 var(--interface); }

@@ -24,6 +24,7 @@ from eds.reidentification.address import CLIENT
 from eds.reidentification.signin import (
     PROFILE,
     Keycloak,
+    NoAnswerError,
     Question,
     Sessions,
     SignInError,
@@ -190,10 +191,14 @@ def test_someone_without_the_profile_is_named_and_turned_away(
 def test_a_provider_that_refuses_or_is_not_there_is_said_so(realm: Realm, root: Root) -> None:
     provider = Keycloak(realm.issuer, root.path, BACK, HOME)
     realm.status = 400
-    with pytest.raises(SignInError, match=r"refused the code \(400\)"):
+    with pytest.raises(SignInError, match=r"refused the code \(400\)") as refused:
+        provider.answer("the-code", ASKED)
+    assert not isinstance(refused.value, NoAnswerError)
+    realm.status = 502
+    with pytest.raises(NoAnswerError, match=r"the provider fails \(502\)"):
         provider.answer("the-code", ASKED)
     absent = Keycloak("https://127.0.0.1:9/realms/platform", root.path, BACK, HOME)
-    with pytest.raises(SignInError, match="does not answer"):
+    with pytest.raises(NoAnswerError, match="does not answer"):
         absent.answer("the-code", ASKED)
 
 

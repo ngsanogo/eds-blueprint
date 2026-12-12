@@ -27,6 +27,7 @@ import time
 import urllib.parse
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
@@ -34,11 +35,13 @@ import pytest
 
 from eds.database import DATABASES
 from eds.identity.realm import REALM
+from eds.intake.criteria import Comparison, Event
 from eds.network.matrix import FlowMatrix, Zone
 from eds.network.topology import Topology
 from eds.nominative.correspondence import PSEUDONYM_BYTES
 from eds.nominative.requests import Claim, Purpose
 from eds.reidentification.signin import PROFILE
+from tests.deployment.depositing import WEIGHT, DepositTrial
 from tests.deployment.directory import CODE, SHAPE, https, port_of, rerouted, routes_of
 from tests.deployment.observe import ASKED, FIELD, FORM, Answer, Caller, code_at, trusting
 
@@ -60,9 +63,15 @@ ABOUT = re.compile(r"<h2>Patient ([^<]+)</h2>")
 COPIED = re.compile(r"<td>([a-z0-9-]+)</td></tr>")
 # What the door says once the warehouse has answered, and how long that may
 # take: what does it looks every minute.
-READY, DONE = "/copie", "<dt>Exécutée</dt>"
+READY, DONE, ACCEPTS = "/copie", "<dt>Exécutée</dt>", 'value="accepter"'
 ANSWER_SECONDS = 150
+# How many people a request is about, then each one's number under the names of the columns.
+PEOPLE = re.compile(r"<h2>([0-9]+) personnes?</h2>")
+LABEL = re.compile(r"<th[^>]*>([^<]+)</th>")
+NUMBER = re.compile(r"<tr><td>([^<]+)</td>")
 REQUEST = re.compile(r"/demandes/([0-9]+)$")
+# How often a door whose provider does not answer is knocked at again, and after how long.
+AGAIN, AGAIN_SECONDS = 2, 5
 
 
 @dataclass(frozen=True)
@@ -94,6 +103,22 @@ class RightsTrial:
 
 
 @dataclass(frozen=True)
+class StudyTrial:
+    """Whom a study described by medical criteria was given to write to."""
+
+    # What the door answered, by what was tried of it.
+    statuses: dict[str, int]
+    # Whether whoever described them could read how many they are before anyone accepted.
+    told: bool
+    # How many people the second person accepted, and what is said of each once opened.
+    people: int
+    labels: list[str]
+    # Their numbers, and those of whom the deposit says they meet the criteria.
+    found: list[str]
+    described: list[str]
+
+
+@dataclass(frozen=True)
 class ReidentificationTrial:
     """What the door let each person do, and what its database refused its own account."""
 
@@ -114,6 +139,8 @@ class ReidentificationTrial:
     turned_away: str
     # What the warehouse did for two patients the proofs deposited, where they do it.
     rights: RightsTrial | None
+    # Whom a study then finds there.
+    study: StudyTrial | None
     # What could not be removed at the end.
     left: list[str]
 
@@ -176,6 +203,13 @@ class Visitor:
         self.fill(username=person.name, password=person.password)
         second = self.where()
         self.fill(otp=code_at(person.seed, CODE, time.time()))
+        # The provider may have been taking a renewed certificate. It knows
+        # them now; a door that refuses them says something else.
+        for _ in range(AGAIN):
+            if self.page.status != HTTPStatus.SERVICE_UNAVAILABLE:
+                break
+            time.sleep(AGAIN_SECONDS)
+            self.visit()
         return {"asked": [first, second], "ends": self.where(), "status": self.page.status}
 
 
@@ -243,14 +277,12 @@ def try_reidentification(
     root: Path,
     via: list[str],
     *,
-    leaving: str | None,
+    deposit: DepositTrial | None,
 ) -> ReidentificationTrial:
     """Every try, in the order the team works; the site is then observed.
 
-    `leaving` is the patient of the last deposit who asks to leave: where the
-    proofs deposit nobody, there is none.
+    Where the proofs deposited patients, `deposit` says who they are.
     """
-    deposited = leaving is not None
     intake, services = (topology.in_zone(zone)[0].name for zone in (Zone.INTAKE, Zone.SERVICES))
     held = listed.get("_meta", {}).get("hostvars", {}).get(intake, {})
     door = https(held.get(NAME, intake), port_of(matrix, "reidentification"))
@@ -275,7 +307,7 @@ def try_reidentification(
             visitors = {
                 name: Visitor(door, provider, Caller(context)) for name in (asks, decides, outside)
             }
-            trial = _work(visitors, people, (asks, decides, outside), leaving)
+            trial = _work(visitors, people, (asks, decides, outside), deposit)
         direct = team.run(
             "ask",
             {
@@ -293,7 +325,7 @@ def try_reidentification(
         statuses=trial["statuses"],
         opened=trial["opened"],
         as_asked=trial["as_asked"],
-        known=deposited,
+        known=deposit is not None,
         direct=direct,
         consulted=[
             {"member": asks, "request": trial[request], "purpose": purpose}
@@ -301,6 +333,7 @@ def try_reidentification(
         ],
         turned_away=outside,
         rights=trial["rights"],
+        study=trial["study"],
         left=left,
     )
 
@@ -309,9 +342,9 @@ def _work(
     visitors: dict[str, Visitor],
     people: dict[str, MadeUp],
     parts: tuple[str, str, str],
-    leaving: str | None,
+    deposit: DepositTrial | None,
 ) -> dict[str, Any]:
-    deposited = leaving is not None
+    deposited = deposit is not None
     asks, decides, outside = parts
     first, second, third = (visitors[name] for name in parts)
     statuses: dict[str, int] = {}
@@ -382,8 +415,9 @@ def _work(
     first.visit(f"/demandes/{kept}")
     statuses["carried out without a claim"] = first.submit(f"/demandes/{kept}/execution").status
 
-    rights = None
-    if leaving is not None:
+    rights = study = None
+    if deposit is not None:
+        leaving = deposit.leaving
         restricts = record(Purpose.EXERCISE_OF_RIGHTS, PATIENT, Claim.RESTRICTION)
         decide(restricts, "accepter")
         leaves = record(Purpose.EXERCISE_OF_RIGHTS, leaving, Claim.ERASURE)
@@ -391,6 +425,7 @@ def _work(
         sought = record(Purpose.EXERCISE_OF_RIGHTS, leaving)
         decide(sought, "accepter")
         rights = replace(rights, found_again=len(ROW.findall(opened(first, sought).body)))
+        study = _study(first, second, deposit)
 
     for visitor in (first, second):
         visitor.visit()
@@ -403,10 +438,11 @@ def _work(
         "number": number,
         "purpose": purpose,
         "opened": len(rows),
-        "as_asked": [who.split(" ")[0] for who, _ in rows] == ([PATIENT] if deposited else []),
+        "as_asked": [who for who, _ in rows] == ([PATIENT] if deposited else []),
         "kept": kept,
         "refused": refused,
         "rights": rights,
+        "study": study,
     }
 
 
@@ -457,6 +493,52 @@ def _exercise(
                 (leaves, Claim.ERASURE),
             )
         ],
+    )
+
+
+def _study(first: Visitor, second: Visitor, deposit: DepositTrial) -> StudyTrial:
+    """Looks for whoever weighs as much as the patient whose data are used no more, and opens it."""
+    least = deposit.weights[PATIENT]
+    statuses: dict[str, int] = {}
+    first.visit(f"/demandes/nouvelle?motif={Purpose.STUDY_RECONTACT}")
+    request = number_of(
+        first.submit(
+            "/demandes",
+            **{
+                "par": "criteres",
+                "motif": Purpose.STUDY_RECONTACT,
+                "reference": f"PREUVE-{secrets.token_hex(4)}",
+                "0-nature": Event.RESULT,
+                "0-sens": "avec",
+                "0-codes": WEIGHT,
+                "0-compare": Comparison.AT_LEAST,
+                "0-valeur": str(least),
+            },
+        )
+    )
+    until = time.monotonic() + ANSWER_SECONDS
+    _shows(second, request, ACCEPTS, until)
+    people = PEOPLE.search(second.page.body)
+    told = PEOPLE.search(first.visit(f"/demandes/{request}").body) is not None
+    for what, visitor, act, form in (
+        ("accepted once they are found", second, "decision", {"decision": "accepter"}),
+        ("the list, by who accepted", second, "liste", {}),
+        ("the list", first, "liste", {}),
+        ("opened", first, "ouverture", {}),
+    ):
+        visitor.visit(f"/demandes/{request}")
+        statuses[what] = visitor.submit(f"/demandes/{request}/{act}", **form).status
+    return StudyTrial(
+        statuses=statuses,
+        told=told,
+        people=int(people[1]) if people else 0,
+        labels=[html.unescape(one) for one in LABEL.findall(first.page.body)],
+        found=NUMBER.findall(first.page.body),
+        described=sorted(
+            who
+            for who, weight in deposit.weights.items()
+            if weight >= least and who not in (PATIENT, deposit.leaving)
+        ),
     )
 
 

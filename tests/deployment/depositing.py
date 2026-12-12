@@ -13,13 +13,21 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from eds.intake.deposit import read_manifest
-from eds.intake.dictionary import OPPOSES, OPPOSITION, STAY, WHO, platform_dictionary
+from eds.intake.dictionary import (
+    OPPOSES,
+    OPPOSITION,
+    PATIENT,
+    STAY,
+    WHO,
+    platform_dictionary,
+)
 from eds.intake.example import seal, write_example
 from eds.intake.transit import ACCOUNT, QUIET
 from eds.network.matrix import FlowMatrix, Zone
@@ -36,6 +44,8 @@ OPPOSED = "IPP0000001"
 # The one who asks, at the restricted team's door, to leave. That is for ever:
 # each run gives them, and their stays, numbers nobody had before.
 LEAVING = "IPP0000003"
+# A patient's weight, as the dictionary codes it; how a stay ends that someone died in.
+WEIGHT, DIED = "29463-7", "9"
 # A deposit is taken a minute after its last change, when the timer next looks.
 WAIT_SECONDS = int(QUIET.total_seconds()) + 240
 ANSIBLE_SECONDS = WAIT_SECONDS + 300
@@ -52,12 +62,30 @@ class DepositTrial:
     wrong: str
     # The number of the patient who then asks to leave (`reidentifying.py`).
     leaving: str
+    # The most each patient weighed, who is alive and does not oppose: whom a study may look for.
+    weights: dict[str, Decimal]
     # What the source tried besides depositing, and whether it could.
     tried: dict[str, Any]
     sent: dict[str, bool]
     reports: dict[str, dict[str, Any] | None]
     # What its folder still held at the end.
     left: list[str]
+
+
+def _rows(folder: Path, table: str) -> list[dict[str, str]]:
+    with (folder / f"{table}.csv").open(encoding="utf-8", newline="") as file:
+        return list(csv.DictReader(file))
+
+
+def _weights(folder: Path) -> dict[str, Decimal]:
+    """What the files of a deposit say, read without the product."""
+    dead = {row[WHO] for row in _rows(folder, PATIENT) if row["date_deces"]}
+    dead |= {row[WHO] for row in _rows(folder, STAY) if row["mode_sortie"] == DIED}
+    found: dict[str, Decimal] = {}
+    for row in _rows(folder, "mesure"):
+        if row["code_loinc"] == WEIGHT and row[WHO] not in dead | {OPPOSED}:
+            found[row[WHO]] = max(found.get(row[WHO], Decimal(0)), Decimal(row["valeur"]))
+    return found
 
 
 def _oppose(folder: Path, now: datetime) -> None:
@@ -75,8 +103,7 @@ def _oppose(folder: Path, now: datetime) -> None:
 def _renumber(folder: Path, run: str) -> str:
     """Gives the patient who leaves numbers of this run; returns theirs."""
     said = read_manifest(folder)
-    with (folder / f"{STAY}.csv").open(encoding="utf-8", newline="") as file:
-        stays = [row["sejour_id"] for row in csv.DictReader(file) if row[WHO] == LEAVING]
+    stays = [row["sejour_id"] for row in _rows(folder, STAY) if row[WHO] == LEAVING]
     renamed = {one: f"{one}-{run}" for one in (LEAVING, *stays)}
     for table in said.tables:
         path = folder / f"{table}.csv"
@@ -171,5 +198,11 @@ def try_deposit(
         pytest.fail(f"{senders[0]} could not deposit:\n{done.stdout}", pytrace=False)
     answers = json.loads(out.read_text(encoding="utf-8"))
     return DepositTrial(
-        source=source, right=right, opposing=opposing, wrong=wrong, leaving=leaving, **answers
+        source=source,
+        right=right,
+        opposing=opposing,
+        wrong=wrong,
+        leaving=leaving,
+        weights=_weights(scratch / "deposits" / opposing),
+        **answers,
     )

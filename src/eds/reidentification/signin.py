@@ -27,6 +27,7 @@ from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -62,6 +63,10 @@ MEMBER = re.compile(r"[^\s\x00-\x1f\x7f-\x9f]{1,255}")
 
 class SignInError(Exception):
     """Nobody is signed in; the message says why, for the journal, and holds no token."""
+
+
+class NoAnswerError(SignInError):
+    """The provider is not there, or fails: that says nothing of whoever was signing in."""
 
 
 class TurnedAwayError(SignInError):
@@ -181,10 +186,12 @@ class Keycloak:
                 options={"require": [*REQUIRED]},
             )
         except urllib.error.HTTPError as error:
+            if error.code >= HTTPStatus.INTERNAL_SERVER_ERROR:
+                raise NoAnswerError(f"the provider fails ({error.code})") from None
             raise SignInError(f"the provider refused the code ({error.code})") from None
         except (OSError, jwt.PyJWKClientConnectionError) as error:
             why = type(getattr(error, "reason", None) or error).__name__
-            raise SignInError(f"the provider does not answer: {why}") from None
+            raise NoAnswerError(f"the provider does not answer: {why}") from None
         except (jwt.PyJWTError, ValueError, KeyError, TypeError) as error:
             raise SignInError(f"the provider's token is refused: {type(error).__name__}") from None
         if not secrets.compare_digest(str(said["nonce"]), question.nonce):

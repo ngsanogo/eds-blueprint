@@ -25,13 +25,14 @@ Delivered, in this repository today:
   - `vocabulary`: what the codes of the warehouse mean, from the two files a site gives;
   - `completeness`: every week, what each source's extraction is missing;
   - `intake`: the door where each source deposits its files, and the service that checks, pseudonymises and loads them;
-  - `reidentification`: the pages where the restricted team records a request, has a colleague accept it and looks identities up, behind the identity provider; and what answers, in the warehouse, the people who exercise their rights;
+  - `reidentification`: the pages where the restricted team records a request, has a colleague accept it and looks identities up, behind the identity provider; and what does in the warehouse what its requests ask for;
   - `backup`: nightly backups encrypted on the host, and a restore rehearsed apart;
   - `administration`: a bastion, SSH certificates for named administrators, recorded root sessions.
 - **The deposit format** of the warehouse: a closed data dictionary drawn from the [common core of French hospital warehouses](docs/adr/0020-deposit-format.md), and `eds intake check`, which refuses whatever it does not declare. The same check runs on a site, on every deposit.
 - **Pseudonymisation**: an accepted deposit parted in two, identities sealed in a [table of correspondence](docs/adr/0021-pseudonyms.md) and rows that bear pseudonyms drawn at random.
 - **Oppositions**: a patient who opposes, by any means and before any source speaks of them, is [kept out of the warehouse](docs/adr/0026-oppositions.md) at every load, and taken out of it if they were there.
 - **People's rights**: whoever asks gets [a copy of everything the warehouse holds about them](docs/adr/0031-rights.md), leaves it, or stays there and is used no more, once two people of the restricted team saw the request.
+- **Whom a study writes to**: the restricted team [describes people by medical criteria](docs/adr/0032-recontact.md), the warehouse finds them, and a second person accepts before anyone reads who they are.
 - **Retention**: every night, what was collected longer ago than the site keeps it, twenty years at most, is [destroyed in both zones](docs/adr/0027-retention.md), with the identity of whoever has nothing left.
 - **The warehouse's tables and their loading**: [OMOP CDM 5.4](docs/adr/0022-warehouse.md), where every field that could name someone is held empty by the database, worked out from the deposits it keeps beside. The product brings no OMOP vocabulary: a site obtains its own, and deploying applies it, with what the site maps itself.
 - **The lab**: the smallest installation on one machine, in containers, to deploy on and prove against.
@@ -44,11 +45,11 @@ What the registry says of the 116 points today:
 | Type of point | Points | Delivered | Partly delivered | Planned | Site alone |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Technical | 42 | 28 | 7 | 7 | 0 |
-| Mixed | 33 | 14 | 3 | 16 | 0 |
+| Mixed | 33 | 15 | 3 | 15 | 0 |
 | Organisational | 41 | 0 | 0 | 0 | 41 |
-| **Total** | **116** | **42** | **10** | **23** | **41** |
+| **Total** | **116** | **43** | **10** | **22** | **41** |
 
-The registry names 227 proofs: 180 name a test, 47 wait for theirs.
+The registry names 234 proofs: 189 name a test, 45 wait for theirs.
 <!-- registry-coverage:end -->
 
 - **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.
@@ -120,6 +121,8 @@ Who is behind a pseudonym, or which pseudonym a patient was given, is looked up 
 That is also where people who exercise their rights are answered ([ADR 31](docs/adr/0031-rights.md)). The request says whether someone wants a copy of their data, to leave the warehouse, or to have the use of their data restricted or allowed again, and since when the hospital has had it: the answer is due a month later, and eight days later for a copy (`reidentification_copy_within_days`, for the data-protection officer to settle). Once it is accepted, whoever recorded it looks up whom it names, then has it carried out. The copy is ready within minutes, a file in French to print or to hand over; whoever leaves is erased from both zones and written down as opposing, so that no deposit brings them back unless a source says one day that they no longer oppose; whoever is restricted is kept, and no study sees them. Restricted data still go when their time is over, when their source replaces them, or when the site withdraws their table: look at the restrictions before withdrawing one. `journalctl -u eds-blueprint-rights` says what was done, without a name.
 
 A nominative zone brought back from a backup has lost what people asked since. Bring the warehouse back from the same night, or it holds people nobody can find any more; run `renew.yml` if the keys were renewed since; have the sources deposit again; and have the team record again the requests to leave or on the use of data made since that night: the trace store lists them (`rights exercised`). When the warehouse alone remembers them, the night's run (`eds-blueprint-intake-retention`) fails until the register holds as many again.
+
+For a study, or to warn of a danger, the request may describe people instead of naming them ([ADR 32](docs/adr/0032-recontact.md)): the codes of a diagnosis, an act or a drug, or a result, and since when. Within minutes the page tells a colleague how many people of the warehouse are concerned, and which codes it does not know. Whoever recorded the request learns it once the colleague has accepted, and not before: a count answers any question about one person, once the criteria are narrow enough. They then read what it takes to write to them, or take it as a spreadsheet; the address is in the hospital's own records, and so is whether someone died. `journalctl -u eds-blueprint-selection` says which requests were looked for, and which search lasted too long.
 
 The nominative zone and the warehouse each keep a PostgreSQL database on the first host of their zone ([ADR 23](docs/adr/0023-zone-databases.md)), which a certificate opens, as one account, and no password does. A site whose server has the memory for it says so to PostgreSQL in its inventory, for that host: `database_settings: {shared_buffers: 16GB, work_mem: 128MB}`.
 
@@ -203,7 +206,7 @@ uv run eds administration access --inventory deploy/inventories/lab   # who may 
 
 Phase 1 so far: network filtering, the internal authority, the secrets store, traces, identity with the establishment's directory, administrators' access through the bastion, and backups. Still to come in phase 1: operating-system hardening, volume encryption and system audit, which need a real virtual machine to prove, and sign-in through the provider for the services of the later phases.
 
-Phase 2 so far: the deposit format, its data dictionary, the check of a deposit, its pseudonymisation, its loading into OMOP, the databases of the two zones on their servers, the service that takes a source's files through all of it, oppositions, retention, and the door where a restricted team looks identities up and answers people who exercise their rights.
+Phase 2 so far: the deposit format, its data dictionary, the check of a deposit, its pseudonymisation, its loading into OMOP, the databases of the two zones on their servers, the service that takes a source's files through all of it, oppositions, retention, and the door where a restricted team looks identities up, answers people who exercise their rights and finds the people a study looks for.
 
 Out of scope for the first version: free text, imaging, genetics and geolocation.
 

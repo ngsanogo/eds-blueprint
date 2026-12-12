@@ -1823,10 +1823,15 @@ def team_state(team: dict[str, Any]) -> dict[str, Any]:
         "folder": held_as(Path(team["key"]).parent),
         "keys": kept_in_memory(Path(team["keys"])) if Path(team["keys"]).is_file() else None,
         "keys_held": held_as(Path(team["keys"])),
-        # Where the copies people asked for wait, and what puts them there.
+        # Where the copies people asked for wait, and what answers the team from the warehouse.
         "answers": kept_folder(Path(team["answers"])),
-        "answering": unit_properties(team["answering"]),
-        "answering_timer": unit_state(team["answering"].replace(".service", ".timer")),
+        "answering": {
+            name: {
+                "service": unit_properties(f"{name}.service"),
+                "timer": unit_state(f"{name}.timer"),
+            }
+            for name in team["answering"]
+        },
         "account": team["account"],
         "holds": sorted(
             group.gr_name for group in grp.getgrall() if team["account"] in group.gr_mem

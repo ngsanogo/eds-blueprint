@@ -22,7 +22,7 @@ import time
 import traceback
 import urllib.parse
 from calendar import monthrange
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from functools import cache
@@ -46,23 +46,45 @@ from starlette.responses import (
 from starlette.routing import Route
 
 from eds.intake.answers import Answers
+from eds.intake.criteria import MOST_CRITERIA, Criteria, Event
 from eds.intake.dictionary import platform_dictionary
 from eds.intake.values import SHAPES, Kind
 from eds.nominative import requests as register
 from eds.nominative.correspondence import Pseudonym, check_keys
 from eds.nominative.keys import Keys, KeysError
-from eds.nominative.requests import Claim, Named, Purpose, Reason, RequestError
+from eds.nominative.requests import (
+    DESCRIBES,
+    MOST_PEOPLE,
+    Claim,
+    Named,
+    Person,
+    Purpose,
+    Reason,
+    RequestError,
+)
+from eds.reidentification import forms
 from eds.reidentification.address import BACK
 from eds.reidentification.document import identity_value, parts
-from eds.reidentification.signin import Session, Sessions, SignInError, TurnedAwayError
+from eds.reidentification.forms import FormError, Line
+from eds.reidentification.signin import (
+    NoAnswerError,
+    Session,
+    Sessions,
+    SignInError,
+    TurnedAwayError,
+)
 from eds.reidentification.texts import french, texts
+from eds.reidentification.workbook import MEDIA_TYPE, workbook
 
 # `__Host-`: the browser takes it from this host over TLS alone, and gives it to no other.
 SESSION_COOKIE = "__Host-eds-session"
 ENTRY_COOKIE = "__Host-eds-entry"
-# A list of ten thousand pseudonyms, and room to spare.
+# A list of ten thousand pseudonyms, and room to spare; a form full of criteria.
 LONGEST_FORM = 1024 * 1024
-MOST_PEOPLE = 10_000
+MOST_FIELDS = 100
+# What it takes to write to someone, and to tell them from another: the rest of their identity
+# stays where it is.
+TO_WRITE_TO = ("nom", "prenom", "date_naissance")
 # Someone who exercises their rights may have several numbers, and children.
 MOST_NUMBERS = 20
 # How long a caller may take to come in, to say each request whole, and to take what is answered.
@@ -108,6 +130,14 @@ def _due(claim: Claim, received_on: date, copy_within: timedelta) -> date:
     return date(year, month + 1, min(received_on.day, monthrange(year, month + 1)[1]))
 
 
+def _people(count: int | None) -> str:
+    """How many people, set as French sets a number."""
+    if count is None:
+        return "Personnes recherchées"
+    number = f"{count:,}".replace(",", "\N{NARROW NO-BREAK SPACE}")
+    return f"{number} personne{'s' if count > 1 else ''}"
+
+
 @cache
 def _pages() -> Environment:
     folder = resources.files("eds.reidentification").joinpath("pages")
@@ -128,7 +158,8 @@ def _pages() -> Environment:
     pages.filters["due"] = lambda asked, copy_within: _due(
         asked.claim, asked.received_on, copy_within
     )
-    pages.filters["people"] = lambda count: f"{count} personne{'s' if count > 1 else ''}"
+    pages.filters["people"] = _people
+    pages.filters["decimal"] = lambda number: f"{number:f}".replace(".", ",")
     return pages
 
 
@@ -144,14 +175,6 @@ def _copy_style() -> tuple[str, str]:
     return style.decode(), base64.b64encode(hashlib.sha256(style).digest()).decode()
 
 
-class FormError(Exception):
-    """What was typed cannot be taken; `problems` says why, by field."""
-
-    def __init__(self, problems: Mapping[str, str]) -> None:
-        super().__init__(", ".join(problems))
-        self.problems = problems
-
-
 @dataclass(frozen=True)
 class Typed:
     """What the form of a new request says, once it can be taken."""
@@ -161,6 +184,7 @@ class Typed:
     people: tuple[Named, ...] = ()
     claim: Claim | None = None
     received_on: date | None = None
+    criteria: Criteria | None = None
 
 
 @dataclass(frozen=True)
@@ -208,6 +232,7 @@ class Door:
                 "/demandes/{number:int}/execution", self._inside(self.carry_out), methods=["POST"]
             ),
             Route("/demandes/{number:int}/copie", self._inside(self.hand_over), methods=["POST"]),
+            Route("/demandes/{number:int}/liste", self._inside(self.give_list), methods=["POST"]),
             Route("/entree", self.enter),
             Route(BACK, self.come_back),
             Route("/sortie", self.leave, methods=["POST"]),
@@ -232,6 +257,7 @@ class Door:
             purposes=texts().purposes,
             claims=texts().claims,
             copy_within=self.copy_within,
+            events=texts().events,
             **held,
         )
         return HTMLResponse(text, status_code=status)
@@ -352,6 +378,9 @@ class Door:
             answer: Response = self._told(
                 "turned-away", status=403, again=self.sessions.provider.leave(turned.proof)
             )
+        except NoAnswerError as error:
+            say(f"nobody signed in: {error}")
+            answer = self._told("no-provider", status=503, again="/entree")
         except SignInError as error:
             say(f"nobody signed in: {error}")
             answer = self._told("not-signed-in", status=400, again="/entree")
@@ -388,9 +417,9 @@ class Door:
         with self.connect() as nominative:
             every = register.requests(nominative)
         now, me = self.clock(), asked.session.member.lower()
-        waiting = [one for one in every if one.accepted is None and one.open_until > now]
+        waiting = [one for one in every if one.accepted is None and one.is_open(now)]
         mine = [one for one in waiting if one.recorded_by.lower() == me]
-        opened = [one for one in every if one.accepted and one.open_until > now]
+        opened = [one for one in every if one.accepted and one.is_open(now)]
         return self._page(
             "home.html",
             session=asked.session,
@@ -411,19 +440,46 @@ class Door:
             purpose = Purpose(asked.query.get("motif", ""))
         except ValueError:
             return self._page("purpose.html", session=asked.session)
-        return self._ask_again(asked, purpose, {})
+        if purpose not in DESCRIBES or asked.query.get("par") == "pseudonymes":
+            return self._form(asked, purpose)
+        held: list[Line] = [Line(Event.DIAGNOSIS)]
+        typed: dict[str, str] = {}
+        # The criteria of a request that was not accepted, to be corrected.
+        like = asked.query.get("comme", "")
+        if re.fullmatch(r"[0-9]{1,18}", like):
+            with self.connect() as nominative:
+                one = register.request(nominative, int(like))
+            if one.selection is not None and one.selection.criteria is not None:
+                held, typed = forms.as_typed(one.selection.criteria)
+                typed["reference"] = one.reference
+        return self._form(asked, purpose, typed=typed, lines=held)
 
-    def _ask_again(self, asked: Asked, purpose: Purpose, problems: Mapping[str, str]) -> Response:
+    def _form(
+        self,
+        asked: Asked,
+        purpose: Purpose,
+        *,
+        typed: Mapping[str, str] | None = None,
+        lines: Sequence[Line] | None = None,
+        problems: Mapping[str, str] | None = None,
+        focus: int | None = None,
+    ) -> Response:
+        """The form of a new request, as it was typed; `lines` are its criteria, if it has any."""
         return self._page(
             "new.html",
             status=422 if problems else 200,
             session=asked.session,
             purpose=purpose,
             by_number=purpose is Purpose.EXERCISE_OF_RIGHTS,
+            may_describe=purpose in DESCRIBES,
             numberings=self._numberings(purpose),
-            typed=asked.form,
+            typed=asked.form if typed is None else typed,
+            lines=lines,
+            most_lines=MOST_CRITERIA,
+            analyses=platform_dictionary().analyses,
             today=self._today(),
-            problems=problems,
+            problems=problems or {},
+            focus=focus,
         )
 
     def _numberings(self, purpose: Purpose) -> tuple[str, ...]:
@@ -438,10 +494,17 @@ class Door:
             purpose = Purpose(asked.form.get("motif", ""))
         except ValueError:
             return RedirectResponse("/demandes/nouvelle", status_code=303)
+        lines = None
+        if purpose in DESCRIBES and asked.form.get("par") == "criteres":
+            lines = forms.edited(asked.form)
+            if lines is not None:
+                focus = len(lines) - 1 if "ajouter" in asked.form else None
+                return self._form(asked, purpose, lines=lines, focus=focus)
+            lines = forms.lines(asked.form)
         try:
-            typed = self._typed(asked.form, purpose)
+            typed = self._typed(asked.form, purpose, lines)
         except FormError as error:
-            return self._ask_again(asked, purpose, error.problems)
+            return self._form(asked, purpose, lines=lines, problems=error.problems)
         with self.connect() as nominative:
             number = register.ask(
                 nominative,
@@ -453,18 +516,27 @@ class Door:
                 people=typed.people,
                 claim=typed.claim,
                 received_on=typed.received_on,
+                criteria=typed.criteria,
             )
         return RedirectResponse(f"/demandes/{number}", status_code=303)
 
     def _today(self) -> date:
         return self.clock().astimezone(PARIS).date()
 
-    def _typed(self, form: Mapping[str, str], purpose: Purpose) -> Typed:
-        said, problems = texts().problems, {}
+    def _typed(
+        self, form: Mapping[str, str], purpose: Purpose, described: Sequence[Line] | None
+    ) -> Typed:
+        said = texts().problems
+        problems: dict[str, str] = {}
         rights = purpose is Purpose.EXERCISE_OF_RIGHTS
         reference = form.get("reference", "").strip()
         if not REFERENCE.fullmatch(reference):
             problems["reference"] = said["reference"]
+        if described is not None:
+            criteria = forms.criteria(form, described, self._today(), problems)
+            if problems:
+                raise FormError(problems)
+            return Typed(reference, criteria=criteria)
         numbering = form.get("numerotation", "")
         claim = received_on = None
         if rights:
@@ -474,7 +546,7 @@ class Door:
                 claim = Claim(form.get("objet", ""))
             except ValueError:
                 problems["objet"] = said["claim"]
-            received_on = _day(form.get("recue", ""))
+            received_on = forms.day(form.get("recue", ""))
             if received_on is None or received_on > self._today():
                 problems["recue"] = said["received"]
         lines = list(dict.fromkeys(form.get("personnes", "").split()))
@@ -502,17 +574,24 @@ class Door:
     def show(self, asked: Asked) -> Response:
         with self.connect() as nominative:
             one = register.request(nominative, asked.number)
-            named = register.named(nominative, self.keys(), asked.number)
+            # Whom criteria found is a number to whoever decides, and nothing to whoever wrote them.
+            named, found = (
+                (register.named(nominative, self.keys(), asked.number), None)
+                if one.selection is None
+                else ((), register.found(nominative, asked.session.member, asked.number))
+            )
             looked_up = register.looked_up(nominative, asked.number)
         mine = one.recorded_by.lower() == asked.session.member.lower()
-        is_open = one.open_until > self.clock()
+        is_open = one.is_open(self.clock())
         can_open = is_open and bool(one.accepted) and mine
         if one.claim is Claim.ACCESS:
             # The register says when a copy was first made: it may be on its way again since.
             done = self.answers.people(one.number) is not None
         else:
             done = one.exercise is not None and one.exercise.done_at is not None
-        waits = can_open and one.exercise is not None and not done
+        is_undecided = is_open and one.accepted is None
+        searches = is_undecided and one.selection is not None and one.selection.search is None
+        waits = searches or (can_open and one.exercise is not None and not done)
         # The register refuses to go on before that; the copy of someone's data names them itself.
         must_look = one.claim not in (None, Claim.ACCESS) and not looked_up
         looked = asked.query.get("vue", "0")
@@ -525,7 +604,15 @@ class Door:
             by_number=one.purpose is Purpose.EXERCISE_OF_RIGHTS,
             is_open=is_open,
             mine=mine,
-            can_decide=is_open and one.accepted is None and not mine,
+            # What should not be looked for is refused without waiting.
+            can_decide=is_undecided and not mine,
+            can_accept=one.selection is None
+            # Nobody accepts criteria they cannot read.
+            or (one.selection.criteria is not None and found is not None and found.is_acceptable),
+            found=found,
+            searches=searches,
+            most=MOST_PEOPLE,
+            analyses={one.code: one for one in platform_dictionary().analyses},
             can_open=can_open,
             must_look=must_look,
             done=done,
@@ -543,22 +630,58 @@ class Door:
                 )
         return RedirectResponse(f"/demandes/{asked.number}", status_code=303)
 
-    def open(self, asked: Asked) -> Response:
+    def _opened(
+        self, asked: Asked, *, as_file: bool = False
+    ) -> tuple[register.Request, list[str], list[list[str]]]:
+        """Who an accepted request is about: what is said of each, and for each."""
         with self.connect() as nominative:
             one = register.request(nominative, asked.number)
-            found = register.consult(nominative, self.keys(), asked.session.member, asked.number)
-        fields = platform_dictionary().identity
-        rows = [
-            (person, [identity_value(item, person.identity.get(item.id)) for item in fields])
-            for person in found
+            found = register.consult(
+                nominative, self.keys(), asked.session.member, asked.number, as_file=as_file
+            )
+        fields = [
+            item
+            for item in platform_dictionary().identity
+            if one.purpose not in DESCRIBES or item.id in TO_WRITE_TO
         ]
+        labels = ["Numéro du patient", "Établissement", *(french(item.label) for item in fields)]
+        # Whoever asked by a pseudonym wants to know whose it is. Nobody else has a use for
+        # it, and no file says it: that would be the table of correspondence, outside.
+        by_pseudonym = one.selection is None and not as_file
+        if by_pseudonym:
+            labels.append("Pseudonyme")
+
+        def said(person: Person) -> list[str]:
+            identity = (identity_value(item, person.identity.get(item.id)) for item in fields)
+            known = [person.identifier, person.numbering, *identity]
+            return [*known, person.pseudonym] if by_pseudonym else known
+
+        return one, labels, [said(person) for person in found]
+
+    def open(self, asked: Asked) -> Response:
+        one, labels, rows = self._opened(asked)
         return self._page(
             "opened.html",
             session=asked.session,
             request=one,
             rows=rows,
-            labels=[french(item.label) for item in fields],
-            missing=one.people - len(found),
+            labels=labels,
+            missing=(one.people or 0) - len(rows),
+            may_list=one.purpose in DESCRIBES,
+        )
+
+    def give_list(self, asked: Asked) -> Response:
+        """The people to write to, for the tool that prints the letters."""
+        with self.connect() as nominative:
+            purpose = register.request(nominative, asked.number).purpose
+        if purpose not in DESCRIBES:
+            return RedirectResponse(f"/demandes/{asked.number}", status_code=303)
+        one, labels, rows = self._opened(asked, as_file=True)
+        name = f"demande-{one.number}.xlsx"
+        return Response(
+            workbook(f"Demande {one.number}", labels, rows),
+            media_type=MEDIA_TYPE,
+            headers={"content-disposition": f'attachment; filename="{name}"'},
         )
 
     def carry_out(self, asked: Asked) -> Response:
@@ -594,7 +717,7 @@ class Door:
             request=one,
             made_at=answer.made_at,
             parts=parts(answer, people),
-            unknown=one.people - len(answer.people),
+            unknown=(one.people or 0) - len(answer.people),
             notice=texts().copy_notice,
         )
         name = f"copie-demande-{one.number}.html"
@@ -608,16 +731,6 @@ class Door:
 def _ours(form: Mapping[str, str], session: Session) -> bool:
     """Whether a form is one this session was given, and not another site's."""
     return secrets.compare_digest(form.get("jeton", "").encode(), session.token.encode())
-
-
-def _day(typed: str) -> date | None:
-    """A day as a browser sends it, or as someone types it."""
-    for form in ("%Y-%m-%d", "%d/%m/%Y"):
-        try:
-            return datetime.strptime(typed.strip(), form).date()  # noqa: DTZ007 - a day has no hour
-        except ValueError:
-            continue
-    return None
 
 
 def _failed(error: psycopg.Error) -> str:
@@ -645,7 +758,10 @@ async def _form(request: Request) -> dict[str, str]:
                 if len(body) > LONGEST_FORM:
                     raise FormError({"": "too long"})
         read = urllib.parse.parse_qsl(
-            body.decode("ascii"), keep_blank_values=True, errors="strict", max_num_fields=20
+            body.decode("ascii"),
+            keep_blank_values=True,
+            errors="strict",
+            max_num_fields=MOST_FIELDS,
         )
     except (TimeoutError, ClientDisconnect, ValueError):
         raise FormError({"": "not a form"}) from None

@@ -1,0 +1,102 @@
+{% from "fields.html" import problem, tied with context %}
+<section class="criteres">
+<h2>Ce qui leur est arrivé</h2>
+<p class="aide">Les personnes recherchées remplissent tous ces critères, d’après ce que les logiciels de l’établissement ont déposé&nbsp;: ce que l’entrepôt ne sait pas compte comme n’ayant pas eu lieu. Celles qu’il sait décédées, et celles dont le traitement des données est limité, ne sont pas retenues. La personne qui décidera de la demande saura combien il y en a&nbsp;; vous, une fois la demande acceptée.</p>
+{% if purpose.value == "health-risk" %}
+<p class="aide"><strong>Cette liste n’est pas complète.</strong> Il y manque les personnes qui se sont opposées à l’entrepôt, celles dont le traitement des données est limité, et tout ce que ses sources n’ont pas déposé. Cherchez aussi les personnes exposées dans vos logiciels.</p>
+{% endif %}
+{{ problem("criteres") }}
+{% for line in lines %}
+{% set at = loop.index0 ~ "-" %}
+{% set text = events[line.event] %}
+<fieldset class="critere">
+<legend>{{ text.label }}</legend>
+<input type="hidden" name="{{ at }}nature" value="{{ line.event.value }}">
+<div class="champs">
+<div>
+<label for="{{ at }}sens">La personne</label>
+<select id="{{ at }}sens" name="{{ at }}sens">
+<option value="avec">l’a eu</option>
+<option value="sans"{% if line.typed.get("sens") == "sans" %} selected{% endif %}>ne l’a pas eu</option>
+</select>
+</div>
+{% if line.event.value == "result" %}
+<div class="large">
+<label for="{{ at }}codes">Analyse ou mesure</label>
+<select id="{{ at }}codes" name="{{ at }}codes" required{% if loop.index0 == focus %} autofocus{% endif %}{{ tied(at ~ "codes") }}>
+<option value="">Choisir</option>
+{% for group in analyses | groupby("group", case_sensitive=True) %}
+<optgroup label="{{ group.grouper }}">
+{% for one in group.list %}
+<option value="{{ one.code }}"{% if line.typed.get("codes") == one.code %} selected{% endif %}>{{ one.label }}, en {{ one.units | join(" ou ") }}</option>
+{% endfor %}
+</optgroup>
+{% endfor %}
+</select>
+{{ problem(at ~ "codes") }}
+</div>
+<div>
+<label for="{{ at }}compare">Valeur</label>
+<select id="{{ at }}compare" name="{{ at }}compare"{{ tied(at ~ "compare") }}>
+<option value="">peu importe</option>
+<option value="&gt;="{% if line.typed.get("compare") == ">=" %} selected{% endif %}>au moins</option>
+<option value="&lt;="{% if line.typed.get("compare") == "<=" %} selected{% endif %}>au plus</option>
+</select>
+{{ problem(at ~ "compare") }}
+</div>
+<div>
+<label for="{{ at }}valeur">Nombre</label>
+<input id="{{ at }}valeur" name="{{ at }}valeur" inputmode="decimal" maxlength="17" autocomplete="off" value="{{ line.typed.get("valeur", "") }}"{{ tied(at ~ "valeur") }}>
+{{ problem(at ~ "valeur") }}
+</div>
+{% else %}
+<div class="large">
+<label for="{{ at }}codes">{{ text.codes }}</label>
+<input id="{{ at }}codes" name="{{ at }}codes" required autocomplete="off" autocapitalize="characters" spellcheck="false" value="{{ line.typed.get("codes", "") }}"{% if loop.index0 == focus %} autofocus{% endif %}{{ tied(at ~ "codes", helped=text.help) }}>
+{{ problem(at ~ "codes") }}
+</div>
+{% endif %}
+<div>
+<label for="{{ at }}depuis">À partir du</label>
+<input id="{{ at }}depuis" name="{{ at }}depuis" type="date" value="{{ line.typed.get("depuis", "") }}"{{ tied(at ~ "depuis") }}>
+{{ problem(at ~ "depuis") }}
+</div>
+<div>
+<label for="{{ at }}jusqua">Jusqu’au</label>
+<input id="{{ at }}jusqua" name="{{ at }}jusqua" type="date" value="{{ line.typed.get("jusqua", "") }}"{{ tied(at ~ "jusqua") }}>
+{{ problem(at ~ "jusqua") }}
+</div>
+</div>
+{% if text.help %}<p class="aide" id="{{ at }}codes-aide">{{ text.help }}</p>{% endif %}
+{% if lines | length > 1 %}<button class="discret" name="retirer" value="{{ loop.index0 }}" formnovalidate>Retirer ce critère</button>{% endif %}
+</fieldset>
+{% endfor %}
+{% if lines | length < most_lines %}
+<p class="actions" role="group" aria-label="Ajouter un critère"><span>Ajouter&nbsp;:</span>
+{% for event, text in events.items() %}<button name="ajouter" value="{{ event.value }}" formnovalidate>{{ text.add }}</button>{% endfor %}</p>
+{% endif %}
+</section>
+<fieldset>
+<legend>Qui elles sont</legend>
+<div class="champs">
+<div>
+<label for="sexe">Sexe</label>
+<select id="sexe" name="sexe"{{ tied("sexe") }}>
+<option value="">peu importe</option>
+<option value="f"{% if typed.get("sexe") == "f" %} selected{% endif %}>Femme</option>
+<option value="h"{% if typed.get("sexe") == "h" %} selected{% endif %}>Homme</option>
+</select>
+{{ problem("sexe") }}
+</div>
+<div>
+<label for="ne-depuis">Nées à partir de</label>
+<input id="ne-depuis" name="ne-depuis" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="année" value="{{ typed.get("ne-depuis", "") }}"{{ tied("ne-depuis") }}>
+{{ problem("ne-depuis") }}
+</div>
+<div>
+<label for="ne-jusqua">Nées jusqu’en</label>
+<input id="ne-jusqua" name="ne-jusqua" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="année" value="{{ typed.get("ne-jusqua", "") }}"{{ tied("ne-jusqua") }}>
+{{ problem("ne-jusqua") }}
+</div>
+</div>
+</fieldset>

@@ -242,7 +242,7 @@ def test_the_night_runs_without_the_keys_of_identities(
     assert capsys.readouterr() == ("kept from 2006-12-01: no row destroyed\n", "")
 
 
-def test_rights_are_answered_without_the_keys_of_identities(
+def test_requests_are_answered_without_the_keys_of_identities(
     settings: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (settings.parent / "keys.json").unlink()
@@ -256,6 +256,10 @@ def test_rights_are_answered_without_the_keys_of_identities(
     assert host.main(["answer-rights"]) == 0
     assert capsys.readouterr() == ("request 1: a copy about 1 people is ready\n", "")
     assert given == [settings.parent / "answers"]
+    looked = Said("request 2: whom it describes was looked for")
+    monkeypatch.setattr("eds.intake.selection.select_people", lambda *_: iter([looked]))
+    assert host.main(["select-people"]) == 0
+    assert capsys.readouterr() == (f"{looked.text}\n", "")
 
 
 def test_a_fault_of_the_program_never_quotes_what_it_was_reading(
@@ -284,6 +288,7 @@ def test_a_fault_of_the_program_never_quotes_what_it_was_reading(
         ("keep-to-retention", lambda held: held.update(account="nobody-here"), "has no account"),
         ("keep-to-retention", lambda held: held.update(catalogue="/nowhere"), "/nowhere: cannot"),
         ("answer-rights", lambda held: held.pop("answers"), "should be: answers"),
+        ("select-people", lambda held: held["databases"].pop("nominative"), "databases.nominative"),
     ],
 )
 def test_settings_that_cannot_be_used_are_said_in_one_line(
