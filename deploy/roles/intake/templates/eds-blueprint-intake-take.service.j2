@@ -1,0 +1,33 @@
+[Unit]
+Description=Take what sources deposited out of their reach, and remove what stayed too long
+# Whatever this one could not do, what was taken is loaded.
+OnSuccess=eds-blueprint-intake-load.service
+OnFailure=eds-blueprint-intake-load.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I {{ software_product }} take-deposits
+# The largest deposits are copied well within that.
+TimeoutStartSec=1h
+# Root, with two rights left: to open and remove what a source wrote, whatever
+# its mode, and to give the copy to the account that reads it. No network, no key.
+CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_CHOWN
+NoNewPrivileges=true
+PrivateNetwork=true
+ProtectSystem=strict
+ReadWritePaths={{ intake_deposits }} {{ intake_transit }}
+ProtectHome=true
+PrivateTmp=true
+ProtectControlGroups=true
+UMask=0077
+{% if eds_blueprint_confine_system_calls | default(true) %}
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+{% endif %}

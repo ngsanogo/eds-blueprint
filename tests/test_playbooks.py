@@ -153,6 +153,25 @@ def run_once_under_a_condition(listed: Any, conditioned: bool = False) -> Iterat
             yield from run_once_under_a_condition(task.get(part), conditioned or "when" in task)
 
 
+def test_what_a_role_reads_of_a_command_is_asked_before_any_host_is_touched() -> None:
+    """A lookup that fails says the command's code, and loses its reason.
+
+    The deployment first runs each command a role reads the site's
+    declarations from, as a task, which tells the operator what it said.
+    """
+    asked = {
+        tuple(re.findall(r"eds (\w+) (\w+)", line)[0])
+        for path in DEPLOY.rglob("*.yml")
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if "ansible.builtin.pipe" in line and "--inventory" in line
+    }
+    assert asked
+    first, *_ = yaml.safe_load((DEPLOY / "site.yml").read_text(encoding="utf-8"))
+    checks, sources = first["pre_tasks"]
+    assert asked <= {tuple(words) for words in checks["loop"]}
+    assert sources["ansible.builtin.import_role"] == {"name": "intake", "tasks_from": "check"}
+
+
 def test_no_task_runs_once_within_a_block_that_skips_hosts() -> None:
     """A task run once runs for the play's first host: if the block skips that host, it never runs.
 

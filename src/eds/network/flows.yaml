@@ -31,6 +31,8 @@ externals:
     label: Miroir de paquets de l'établissement
     # The port is the site's: an internal mirror or a caching proxy.
     site_port: true
+  - id: source-systems
+    label: Systèmes de l'établissement qui alimentent l'entrepôt
   - id: workstations
     label: Postes des personnes habilitées
 
@@ -99,6 +101,13 @@ flows:
     purpose: >-
       Vérification auprès de l'annuaire de l'établissement de l'identité et du mot de passe des
       personnes qui s'authentifient
+  - id: deposits
+    source: source-systems
+    destination: intake
+    protocol: tcp
+    port: 2222
+    channel: ssh
+    purpose: Dépôt des fichiers de chaque système source, et lecture de leur compte rendu
   - id: identities
     source: intake
     destination: nominative

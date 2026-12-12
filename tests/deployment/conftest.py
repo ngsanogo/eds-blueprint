@@ -28,6 +28,7 @@ from eds.network.inventory import read_inventory
 from eds.network.matrix import platform_matrix
 from eds.network.topology import from_inventory
 from tests.deployment.access import try_access
+from tests.deployment.depositing import try_deposit
 from tests.deployment.directory import try_directory
 from tests.deployment.observing import (
     UNDECLARED_PORTS,
@@ -83,6 +84,8 @@ def site(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactor
         root,
         request.config.getoption("--via"),
     )
+    # A source deposits before the site is observed: nothing of it may be left in transit.
+    deposit = try_deposit(inventory, listed, topology, matrix, tmp_path_factory.mktemp("deposit"))
     observations, held_root = observe(
         inventory,
         targets,
@@ -102,5 +105,6 @@ def site(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactor
         observations=observations,
         access=access,
         directory=directory,
+        deposit=deposit,
         review=review,
     )

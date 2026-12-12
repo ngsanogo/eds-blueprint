@@ -1,0 +1,9 @@
+# Changes nothing. Says, before any host is touched, what is wrong with the
+# site's sources or with the keys handed over for them.
+
+- name: Check the catalogue of sources and their keys
+  ansible.builtin.command:
+    argv: "{{ intake_asked }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false

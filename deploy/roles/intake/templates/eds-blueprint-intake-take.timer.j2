@@ -1,0 +1,9 @@
+[Unit]
+Description=Look for what sources deposited
+
+[Timer]
+OnCalendar={{ intake_calendar }}
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

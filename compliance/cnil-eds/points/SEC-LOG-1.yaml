@@ -9,18 +9,19 @@ allows_na: false
 type: technical
 component: network
 phase: 1
-state: planned
-planned: >-
-  La plateforme fonctionnera sur des serveurs et des bases qui lui sont propres ; le seul échange
-  avec le système de soins sera le dépôt de fichiers dans la zone d'alimentation.
+state: delivered
+response: >-
+  La plateforme fonctionne sur des serveurs et des bases qui lui sont propres. Le seul échange avec
+  le système de soins est le dépôt de fichiers dans la zone d'alimentation, à l'initiative de la
+  source : la plateforme n'ouvre aucune connexion vers lui.
 proofs:
 - id: only-deposit-flow-from-care-system
   scope: deployment
   claim: >-
     Le seul flux accepté depuis le système d'information de soins est le dépôt vers la zone d'alimentation.
-  test: null
+  test: tests/deployment/test_intake.py::test_the_systems_of_care_reach_the_deposits_and_nothing_else
 - id: no-database-link-to-care-system
   scope: deployment
   claim: >-
     Les bases de la plateforme n'ont aucun lien de base à base vers le système d'information de soins.
-  test: null
+  test: tests/deployment/test_intake.py::test_no_database_is_tied_to_another

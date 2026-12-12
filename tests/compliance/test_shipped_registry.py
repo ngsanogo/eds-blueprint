@@ -94,10 +94,14 @@ def test_nothing_planned_is_established_even_with_every_proof_green(registry: Re
         found = established(assessments)
         assert found[State.PLANNED] == set()
         assert found[State.PARTIAL] == set()
-    # What a site can establish today: what is delivered, and what is its own.
+    # What a site can establish today: what is delivered, and what is its own. A
+    # delivered point the platform rules out by design answers that it does not apply.
+    established_today = [p for p in registry.points if p.state in (State.DELIVERED, State.SITE)]
+    ruled_out = {point.id for point in established_today if point.na_by_design is not None}
+    assert {item.point.id for item in on_site if item.answer is Answer.NA} == ruled_out
     assert {item.point.id for item in on_site if item.answer is Answer.TRUE} == {
-        point.id for point in registry.points if point.state in (State.DELIVERED, State.SITE)
-    }
+        point.id for point in established_today
+    } - ruled_out
 
 
 def test_an_exclusion_by_design_is_not_applicable_only_once_proven(registry: Registry) -> None:

@@ -7,6 +7,8 @@ authenticator application, one with a password alone.
 
 from __future__ import annotations
 
+import ssl
+import urllib.error
 from datetime import UTC, datetime
 from typing import Any
 
@@ -17,6 +19,7 @@ from eds.entitlements.profiles import platform_profiles
 from eds.identity.accounts import MANAGER_ROLES
 from eds.identity.realm import settings
 from eds.identity.report import entropy, render_sign_in_report
+from tests.deployment import observe
 from tests.deployment.observing import EXAMPLE_PASSWORD, PASSWORDS, Site
 
 RUNNING = {"enabled": "enabled", "active": "active"}
@@ -36,6 +39,40 @@ def _none(problems: list[str]) -> None:
     """Every problem found on the site is reported, not only the first one."""
     if problems:
         pytest.fail("\n".join(problems), pytrace=False)
+
+
+def test_a_connection_cut_before_anything_was_asked_is_opened_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Three times at most; and nothing else that goes wrong is asked again."""
+    monkeypatch.setattr(observe, "PAUSE_SECONDS", 0)
+    cut = urllib.error.URLError(ssl.SSLEOFError(8, "cut"))
+    distrusted = urllib.error.URLError(ssl.SSLCertVerificationError(1, "not this authority's"))
+    answered = observe.Answer(200, "", "")
+    type Turn = observe.Answer | urllib.error.URLError
+    trials: list[tuple[list[Turn], Turn, int]] = [
+        ([cut, cut, answered], answered, 3),
+        ([cut, cut, cut, answered], cut, 3),
+        ([distrusted, answered], distrusted, 1),
+    ]
+    for said, outcome, asked in trials:
+        left = list(said)
+
+        def answer(_: object, left: list[Turn] = left) -> observe.Answer:
+            turn = left.pop(0)
+            if isinstance(turn, Exception):
+                raise turn
+            return turn
+
+        caller = observe.Caller(ssl.create_default_context())
+        monkeypatch.setattr(caller, "_answer", answer)
+        if outcome is answered:
+            assert caller.send("GET", "https://svc.test/") == answered
+        else:
+            with pytest.raises(urllib.error.URLError) as raised:
+                caller.send("GET", "https://svc.test/")
+            assert raised.value is outcome
+        assert len(said) - len(left) == asked
 
 
 def _bits(shape: dict[str, Any]) -> float:

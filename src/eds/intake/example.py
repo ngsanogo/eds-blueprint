@@ -458,10 +458,16 @@ def seal(
 
 
 def write_example(
-    out: Path, dictionary: Dictionary, *, patients: int, seed: int, extracted_at: datetime
+    out: Path,
+    dictionary: Dictionary,
+    *,
+    patients: int,
+    seed: int,
+    extracted_at: datetime,
+    number: int = 1,
 ) -> Path:
     """Writes a catalogue of sources and one deposit under `out`; returns the deposit's folder."""
-    deposit = f"{extracted_at:%Y%m%d}-1"
+    deposit = f"{extracted_at:%Y%m%d}-{number}"
     folder = out / deposit
     out.mkdir(parents=True, exist_ok=True)
     # Never over a catalogue already there: it could be a site's own.

@@ -9,25 +9,28 @@ allows_na: false
 type: technical
 component: intake
 phase: 2
-state: planned
-planned: >-
-  Un fichier déposé sera supprimé du répertoire de transit dès son traitement ; le dépôt ne sera
-  accessible qu'au compte du système source et au service d'alimentation.
+state: delivered
+response: >-
+  Chaque source dépose ses fichiers en SFTP avec un compte qui lui est propre, ouvert par clé et
+  confiné à son dossier. Dès qu'un dépôt est complet, il est copié hors de sa portée et l'original
+  est supprimé ; la copie l'est à son tour dès que le dépôt est chargé ou refusé. Ce qui n'a pas pu
+  l'être est supprimé avant vingt-quatre heures. La source lit dans son dossier un compte rendu qui
+  ne cite aucune valeur.
 proofs:
 - id: transit-purged-after-processing
   scope: product
   claim: >-
     Un fichier déposé est supprimé du répertoire de transit dès son traitement, qu'il soit accepté
     ou rejeté.
-  test: null
+  test: tests/intake/test_service.py::test_a_deposit_is_removed_from_transit_as_soon_as_it_is_processed
 - id: transit-max-age
   scope: deployment
   claim: >-
     Aucun fichier de plus de vingt-quatre heures ne subsiste dans les répertoires de transit.
-  test: null
+  test: tests/deployment/test_intake.py::test_no_file_stays_a_day_where_deposits_pass
 - id: transit-access-restricted
   scope: deployment
   claim: >-
     Le répertoire de dépôt n'est accessible qu'au compte de dépôt du système source et au service
     d'alimentation.
-  test: null
+  test: tests/deployment/test_intake.py::test_a_sources_folder_opens_to_it_and_to_the_service_alone

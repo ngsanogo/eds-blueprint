@@ -17,6 +17,7 @@ from importlib import resources
 
 from psycopg import Connection, sql
 
+from eds.intake.deposit import Rule
 from eds.intake.dictionary import DataField, Dictionary, Reaches, Table
 from eds.intake.pseudonymise import Kept, PseudonymisedDeposit
 from eds.intake.values import Kind
@@ -30,6 +31,10 @@ _TYPES = {Kind.DATE: "date", Kind.MOMENT: "timestamp", Kind.NUMBER: "numeric"}
 
 class LoadRefusedError(Exception):
     """The deposit is not one this warehouse can load now. Names the deposit alone."""
+
+    def __init__(self, rule: Rule, message: str) -> None:
+        super().__init__(message)
+        self.rule = rule
 
 
 @dataclass(frozen=True)
@@ -101,7 +106,8 @@ def _refuse_out_of_order(given: PseudonymisedDeposit, connection: Connection) ->
     ).fetchone()
     if last is not None and last[1] > given.extracted_at:
         raise LoadRefusedError(
-            f"`{given.deposit}` is not loaded: `{last[0]}` of `{given.source}` is later"
+            Rule.LATER_ONE_LOADED,
+            f"`{given.deposit}` is not loaded: `{last[0]}` of `{given.source}` is later",
         )
     same = connection.execute(
         "select extracted_at from core.deposit where source = %s and name = %s",
@@ -109,7 +115,8 @@ def _refuse_out_of_order(given: PseudonymisedDeposit, connection: Connection) ->
     ).fetchone()
     if same is not None and same[0] != given.extracted_at:
         raise LoadRefusedError(
-            f"`{given.deposit}` is not loaded: another deposit of `{given.source}` is so named"
+            Rule.NAME_ALREADY_LOADED,
+            f"`{given.deposit}` is not loaded: another deposit of `{given.source}` is so named",
         )
 
 

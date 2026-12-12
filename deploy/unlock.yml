@@ -1,7 +1,9 @@
 # After a start of the host that runs them, the secrets store is sealed, the
 # certificate authority waits for the password of its key, and the identity
-# provider for the password it reads the establishment's directory with. Run
-# with enough shares of the store's key in the site's `secrets_keys_dir`.
+# provider for the password it reads the establishment's directory with. After
+# a start of the intake zone's, deposits wait for the keys of the table of
+# correspondence. Run with enough shares of the store's key in the site's
+# `secrets_keys_dir`.
 #
 #   cd deploy && uv run ansible-playbook --inventory inventories/<site> unlock.yml
 
@@ -23,3 +25,12 @@
       ansible.builtin.import_role:
         name: identity
         tasks_from: vault
+
+- name: Give the intake zone the keys of the table of correspondence
+  hosts: intake[0]
+  become: true
+  tasks:
+    - name: Give them, read from the store now open
+      ansible.builtin.import_role:
+        name: intake
+        tasks_from: keys

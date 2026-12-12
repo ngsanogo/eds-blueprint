@@ -9,15 +9,13 @@ allows_na: false
 type: technical
 component: pseudonymisation
 phase: 2
-state: partial
+state: delivered
 response: >-
   Un numéro de patient reçoit un pseudonyme la première fois qu'un dépôt le porte, et le garde à
   chaque dépôt suivant, de la même source ou d'une autre qui use de la même numérotation. La table
   de correspondance mène du pseudonyme à l'identité et de l'identité au pseudonyme. Le chargeur de
-  l'entrepôt n'accepte que des enregistrements ainsi pseudonymisés.
-planned: >-
-  Sur le site, le service d'alimentation pseudonymisera chaque dépôt, et sera le seul à écrire dans
-  l'entrepôt.
+  l'entrepôt n'accepte que des enregistrements ainsi pseudonymisés. Sur le site, un seul service
+  écrit dans l'entrepôt, celui d'alimentation, qui pseudonymise chaque dépôt avant de le charger.
 proofs:
 - id: pseudonym-unique-and-stable
   scope: product
@@ -44,4 +42,4 @@ proofs:
   claim: >-
     Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
     l'entrepôt.
-  test: null
+  test: tests/deployment/test_intake.py::test_the_intake_service_alone_writes_in_the_warehouse

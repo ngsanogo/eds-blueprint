@@ -213,6 +213,33 @@ HELD_SCHEMAS = (
     "select nspname from pg_namespace where nspname !~ '^pg_' "
     "and nspname not in ('information_schema', 'public') order by 1;"
 )
+# Who may write in the tables of a database, the server's administrator aside.
+WRITING = (
+    "select distinct rolname from pg_roles cross join pg_class "
+    "join pg_namespace on pg_namespace.oid = relnamespace "
+    "where not rolsuper and rolname !~ '^pg_' and relkind in ('r', 'p') "
+    "and nspname !~ '^pg_' and nspname <> 'information_schema' "
+    "and has_table_privilege(pg_roles.oid, pg_class.oid, 'insert, update, delete, truncate') "
+    "order by 1;"
+)
+LINKS = (
+    "select 'server', srvname from pg_foreign_server "
+    "union all select 'subscription', subname from pg_subscription "
+    "union all select 'extension', extname from pg_extension where extname <> 'plpgsql' "
+    "order by 1, 2;"
+)
+# The service of the intake zone, and what is asked of systemd about it.
+INTAKE_UNITS = (
+    "eds-blueprint-deposits.service",
+    "eds-blueprint-intake-take.service",
+    "eds-blueprint-intake-take.timer",
+    "eds-blueprint-intake-load.service",
+)
+UNIT_STATE = [
+    "systemctl",
+    "show",
+    "--property=ActiveState,UnitFileState,Result,User,CapabilityBoundingSet,PrivateNetwork",
+]
 STORED = (
     "select credential_data, secret_data from credential "
     "where type = 'password' and user_id = :'person';"
@@ -445,6 +472,7 @@ def ask(context: ssl.SSLContext, authority: tuple[str, int], method: str, path: 
 def trusting(root: str, certificate: str | None = None, key: str | None = None) -> ssl.SSLContext:
     """A client that checks a service against the site's root, with or without a certificate."""
     context = ssl.create_default_context(cafile=root)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     if certificate is not None:
         context.load_cert_chain(certificate, key)
     return context
@@ -914,6 +942,19 @@ class Caller:
         asked = urllib.request.Request(  # noqa: S310 - the provider's own address, over TLS
             url, data=data, method=method, headers=headers
         )
+        tried = 0
+        while True:
+            tried += 1
+            try:
+                return self._answer(asked)
+            except urllib.error.URLError as error:
+                # The provider cuts the connections that open just as it reads
+                # its renewed certificate: nothing was asked yet.
+                if tried == ATTEMPTS or not isinstance(error.reason, ssl.SSLEOFError):
+                    raise
+            time.sleep(PAUSE_SECONDS)
+
+    def _answer(self, asked: urllib.request.Request) -> Answer:
         try:
             with self.opener.open(asked, timeout=PROVIDER_SECONDS) as answer:
                 said, headers_back = answer.read(), answer.headers
@@ -1521,6 +1562,15 @@ def kept_database() -> dict[str, Any]:
             for name, rules, has in database_answers(EVERY_ACCOUNT) or []
         ],
         "acting_as": database_answers(ACTING_AS),
+        "writing": {
+            name: [account for (account,) in database_answers(WRITING, f"--dbname={name}") or []]
+            for (name,) in database_answers(HELD_DATABASES) or []
+        },
+        # What would let this database reach another, or be fed by it.
+        "links": {
+            name: database_answers(LINKS, f"--dbname={name}")
+            for (name,) in database_answers(HELD_DATABASES) or []
+        },
         "ways_in": ways_in(),
     }
 
@@ -1541,6 +1591,95 @@ def databases_state(
                 answer = session(context, target, timeout, wanted)
             doors.append({"zone": zone, "account": account} | answer)
     return {"kept": kept_database() if databases["kept"] else None, "doors": doors}
+
+
+def access_lists(path: Path) -> list[str]:
+    """The lists that open a file to more accounts than its mode says."""
+    if sys.platform != "linux":
+        raise NotImplementedError("a host of the platform runs Linux")
+    return [name for name in os.listxattr(path) if name.startswith("system.posix_acl")]
+
+
+def own_address(towards: str) -> str:
+    """The address this machine's packets bear on their way to another. Sends none."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as out:
+        out.connect((towards, 9))
+        address: str = out.getsockname()[0]
+    return address
+
+
+def held_as(path: Path) -> dict[str, Any] | None:
+    """Who a folder belongs to and who else it is open to, by its mode and by any list beside it."""
+    try:
+        held = path.stat(follow_symlinks=False)
+        lists = access_lists(path)
+    except OSError:
+        return None
+    return {
+        "owner": pwd.getpwuid(held.st_uid).pw_name,
+        "group": grp.getgrgid(held.st_gid).gr_name,
+        "mode": oct(stat.S_IMODE(held.st_mode)),
+        "lists": lists,
+    }
+
+
+def in_transit(folders: list[Path]) -> dict[str, Any]:
+    """How many files deposits left where they pass, and the age of the oldest, in hours."""
+    changes = [
+        path.stat(follow_symlinks=False).st_ctime
+        for folder in folders
+        for path in folder.rglob("*")
+        if not path.is_dir()
+    ]
+    return {
+        "files": len(changes),
+        "oldest": (time.time() - min(changes, default=time.time())) / 3600,
+    }
+
+
+def door_settings(settings: str) -> dict[str, str]:
+    """What the sources' SSH server runs with, as sshd itself reads its settings."""
+    said = output_of(["sshd", "-T", "-f", settings]) or ""
+    return dict(line.split(" ", 1) for line in said.splitlines() if " " in line)
+
+
+def intake_state(intake: dict[str, Any]) -> dict[str, Any]:
+    """Where deposits pass, who gets at them, and what the service that loads them runs with."""
+    deposits, transit = Path(intake["deposits"]), Path(intake["transit"])
+    door = intake["door"]
+    confined = sorted(deposits.glob("source-*"))
+    settings = door_settings(intake["settings"])
+    units = {
+        name: dict(
+            line.split("=", 1)
+            for line in (output_of([*UNIT_STATE, name]) or "").splitlines()
+            if "=" in line
+        )
+        for name in INTAKE_UNITS
+    }
+    return {
+        "transit": in_transit([*(folder / door["incoming"] for folder in confined), transit]),
+        "folders": {str(path): held_as(path) for path in (*deposits.parents, deposits, transit)},
+        "sources": {
+            folder.name: {
+                "confined": held_as(folder),
+                "incoming": held_as(folder / door["incoming"]),
+                "reports": held_as(folder / door["reports"]),
+            }
+            for folder in confined
+        },
+        "declared": sorted(source["account"] for source in door["sources"]),
+        "let_in": members(door["group"]),
+        "with_keys": sorted(
+            path.name for path in Path(settings["authorizedkeysfile"]).parent.iterdir()
+        )
+        if "authorizedkeysfile" in settings
+        else None,
+        "settings": settings,
+        "units": units,
+        "keys": kept_in_memory(Path(intake["keys"])),
+        "certificate": closed_to_others(Path(intake["certificate"], "host.key")),
+    }
 
 
 def database_state(identity: dict[str, Any]) -> dict[str, Any]:
@@ -1984,6 +2123,7 @@ def main() -> None:
             for (address, port), outcome in zip(targets, outcomes, strict=True)
         ]
     observation = {
+        "address": own_address(targets[0][0]),
         "connections": connections,
         "table": output_of(TABLE),
         "ruleset_file": RULESET_FILE.read_text() if RULESET_FILE.is_file() else None,
@@ -2008,6 +2148,7 @@ def main() -> None:
         "databases": databases_state(request["databases"], request["pki"], timeout)
         if request["databases"]
         else None,
+        "intake": intake_state(request["intake"]) if runs(request["intake"], "host") else None,
         # Last: the run it makes saves what the observation left in the trace store.
         "backups": backup_state(request["backups"], request["traces"])
         if runs(request["backups"], "saves")

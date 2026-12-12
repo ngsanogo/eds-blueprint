@@ -43,6 +43,7 @@ from eds.identity.directory import DirectoryError, drift, render_directory
 from eds.identity.realm import REALM, administrators_client, client_drift, render_realm
 from eds.intake.deposit import check_deposit, render_report
 from eds.intake.dictionary import platform_dictionary, render_dictionary
+from eds.intake.doors import DoorsError, render_doors
 from eds.intake.example import SOURCES, write_example
 from eds.intake.sources import Catalogue, CatalogueError, load_catalogue, render_catalogue
 from eds.network.filtering import render_flow_table, render_nftables
@@ -231,6 +232,15 @@ def _parser() -> argparse.ArgumentParser:
     with_sources(deposit)
     deposit.add_argument(
         "--json", action="store_true", help="print the report as JSON, for a program"
+    )
+    doors = intake_commands.add_parser(
+        "doors", help="print which sources may deposit and how they are let in, as JSON"
+    )
+    doors.add_argument(
+        "--sources", type=Path, help="the site's catalogue of sources, if it has one"
+    )
+    doors.add_argument(
+        "--keys", type=Path, help="directory of the sources' public keys, as `<source>.pub`"
     )
     example = intake_commands.add_parser(
         "example", help="write a made-up deposit, and the catalogue that declares its source"
@@ -542,6 +552,17 @@ def _intake_check(arguments: argparse.Namespace) -> int:
     return OK if report.accepted else FOUND_PROBLEMS
 
 
+def _intake_doors(arguments: argparse.Namespace) -> int:
+    catalogue = _catalogue(arguments) if arguments.sources is not None else None
+    try:
+        print(render_doors(catalogue, arguments.keys), end="")
+    except DoorsError as error:
+        for problem in error.problems:
+            print(problem, file=sys.stderr)
+        return CANNOT_RUN
+    return OK
+
+
 def _intake_example(arguments: argparse.Namespace) -> int:
     if arguments.patients < 1:
         print("a deposit holds at least one patient", file=sys.stderr)
@@ -652,6 +673,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ("intake", "dictionary"): _intake_dictionary,
         ("intake", "sources"): _intake_sources,
         ("intake", "check"): _intake_check,
+        ("intake", "doors"): _intake_doors,
         ("intake", "example"): _intake_example,
         ("administration", "access"): _administration_access,
         ("pki", "root"): _pki_root,

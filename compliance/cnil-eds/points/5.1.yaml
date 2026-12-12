@@ -9,15 +9,14 @@ allows_na: false
 type: mixed
 component: intake
 phase: 2
-state: partial
+state: delivered
 response: >-
   Chaque source de données est déclarée dans le catalogue des sources, avec sa nature (dossier de
   prise en charge ou recherche antérieure), sa justification et les tables qu'elle dépose ; le
   contrôle des dépôts rejette celui d'une source non déclarée. Le chargeur de l'entrepôt n'accepte
-  que des dépôts acceptés par ce contrôle, puis pseudonymisés.
-planned: >-
-  Sur le site, seul le service d'alimentation pourra écrire dans l'entrepôt, et ne chargera que des
-  dépôts acceptés par ce contrôle.
+  que des dépôts acceptés par ce contrôle, puis pseudonymisés. Sur le site, un seul service écrit
+  dans l'entrepôt, celui d'alimentation : il soumet chaque dépôt à ce contrôle, puis le pseudonymise
+  avant de le charger.
 establishment: Le comité de pilotage de l'établissement valide le catalogue des sources.
 proofs:
 - id: undeclared-source-rejected
@@ -33,7 +32,7 @@ proofs:
   claim: >-
     Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
     l'entrepôt.
-  test: null
+  test: tests/deployment/test_intake.py::test_the_intake_service_alone_writes_in_the_warehouse
 evidence:
 - kind: generated-report
   description: Catalogue des sources alimentant l'entrepôt

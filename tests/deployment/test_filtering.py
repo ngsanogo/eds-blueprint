@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import ipaddress
+
 import pytest
 
 from eds.network.filtering import is_declared, render_nftables, render_table
@@ -58,16 +60,33 @@ def test_loaded_rules_are_the_generated_ones(site: Site) -> None:
     _none(problems)
 
 
+def _opened_to(address: str, site: Site) -> set[tuple[str, int]]:
+    """The doors the matrix opens to an address outside the platform, by host and port."""
+    outside = ipaddress.ip_address(address)
+    return {
+        (host, flow.port)
+        for flow in site.matrix.flows
+        if flow.source in site.topology.externals and flow.port is not None
+        if any(outside in network for network in site.topology.externals[flow.source].networks)
+        for host in resolve(flow.destination, site.topology)
+    }
+
+
 def test_an_outside_machine_reaches_no_host(site: Site) -> None:
-    """From a machine that is in no zone, every port of every host is silent."""
+    """From a machine that is in no zone, every port of every host is silent.
+
+    But for the doors the matrix opens to its address: the lab's one machine
+    of this kind is also a source, and may deposit.
+    """
     if not site.witnesses:
         pytest.skip(f"no machine in the `{WITNESSES}` group to try from")
     problems = []
     for witness in site.witnesses:
+        doors = _opened_to(site.observations[witness].address, site)
         for host in site.topology.hosts:
             for port in site.ports:
                 outcome = site.outcome(witness, host.address, port)
-                if outcome not in DROPPED:
+                if outcome not in DROPPED and (host.name, port) not in doors:
                     problems.append(f"{witness} -> {host.name}:{port} is {outcome}")
     _none(problems)
 

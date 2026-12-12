@@ -1,0 +1,58 @@
+# Gives the service the keys of the table of correspondence, read from the
+# secrets store and kept in memory, never on a disk of the host. After a start
+# of the host they are gone until the store is opened (`unlock.yml`): deposits
+# are still taken, and wait.
+
+- name: Read the keys of the table of correspondence
+  ansible.builtin.include_role:
+    name: secrets
+    tasks_from: read
+  vars:
+    secrets_path: "{{ intake_filed_as }}"
+
+- name: Check that the store holds them
+  ansible.builtin.assert:
+    that:
+      - secrets_read.sealing is defined
+      - secrets_read.finding is defined
+    fail_msg: >-
+      The secrets store does not hold the keys of the table of correspondence.
+      If the store was replaced, bring back the one they were filed in: without
+      them, nobody in the table can be found again.
+    quiet: true
+
+- name: Create, at each start of the host, the place in memory where they are kept
+  ansible.builtin.copy:
+    content: "d {{ intake_keys | dirname }} 0700 root root -\n"
+    dest: /etc/tmpfiles.d/eds-blueprint-intake.conf
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Create that place now
+  ansible.builtin.file:
+    path: "{{ intake_keys | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Look at the keys the service was given
+  ansible.builtin.stat:
+    path: "{{ intake_keys }}"
+    checksum_algorithm: sha256
+  register: intake_given
+
+- name: Give the service the keys
+  vars:
+    intake_written: >-
+      {{ {'sealing': secrets_read.sealing, 'finding': secrets_read.finding} | to_json(sort_keys=true) }}
+  ansible.builtin.command:
+    argv: [install, --mode=0400, --owner=root, --group=root, /dev/stdin, "{{ intake_keys }}"]
+    stdin: "{{ intake_written }}"
+    stdin_add_newline: false
+  when: >-
+    not intake_given.stat.exists
+    or intake_given.stat.checksum != intake_written | hash('sha256')
+  changed_when: true
+  no_log: true

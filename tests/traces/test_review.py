@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 
+from eds.intake.transit import ACCOUNT
 from eds.pki.emergency import EMERGENCY_PREFIX
 from eds.traces import review as review_module
 from eds.traces.review import (
@@ -26,6 +27,7 @@ from eds.traces.review import (
     CHANGE,
     CLIENT,
     CLOSING,
+    DEPOSITS,
     PROVIDER,
     ROOT,
     SSH,
@@ -453,6 +455,44 @@ def test_access_outside_working_hours_is_selected_and_within_is_not(store: Store
         ("paul.durand", PROVIDER, date(2026, 11, 3)),
         ("lucie.bernard", ROOT, date(2026, 11, 7)),
     ]
+
+
+def source_in(name: str) -> str:
+    return (
+        f"Accepted publickey for {name} from {ELSEWHERE} port 51234 ssh2: "
+        "ED25519 SHA256:bW9ja2Vka2V5"
+    )
+
+
+def test_a_source_that_deposits_at_night_is_not_out_of_hours(store: Store) -> None:
+    """Every night's deposit would hide what a person must read. An administrator whose
+    name starts like a source's shows a certificate, and is read as a person."""
+    assert review_module.SOURCE_PREFIX == ACCOUNT
+    store.put(NOM, paris(3, 2), "sshd-session", source_in("source-laboratory"))
+    store.put(NOM, paris(3, 3), "sshd-session", ssh_in("source-person"))
+    found = reviewed(store)
+    assert [(tally.account, tally.door) for tally in found.outside_hours] == [
+        ("source-person", SSH)
+    ]
+
+
+def test_a_source_that_fails_or_comes_in_too_often_is_selected(store: Store) -> None:
+    for minute in range(5):
+        refused = ssh_refused("source-laboratory", port=40000 + minute)
+        store.put(NOM, paris(3, 2, minute), "sshd-session", refused, pid=str(200 + minute))
+    for day in (4, 5, 6):
+        store.put(NOM, paris(day, 2), "sshd-session", source_in("source-laboratory"))
+    for minute in range(25):
+        accepted = source_in("source-laboratory")
+        store.put(NOM, paris(9, 2, minute), "sshd-session", accepted, pid=str(300 + minute))
+    found = reviewed(store)
+    assert [(burst.key, burst.doors) for burst in found.by_account] == [
+        ("source-laboratory", [DEPOSITS])
+    ]
+    assert [(tally.account, tally.door, tally.count) for tally in found.volumes] == [
+        ("source-laboratory", DEPOSITS, 25)
+    ]
+    assert "dépôt de fichiers" in render_markdown(found)
 
 
 def test_working_hours_follow_the_site_time_zone_across_a_change_of_offset() -> None:

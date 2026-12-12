@@ -1,0 +1,28 @@
+[Unit]
+Description=Let the declared sources deposit their files
+After=network.target
+
+[Service]
+Type=notify
+ExecStartPre=/usr/sbin/sshd -t -f {{ intake_door }}
+ExecStart=/usr/sbin/sshd -D -f {{ intake_door }}
+# A deposit on its way goes on when the door is set up again.
+KillMode=process
+Restart=on-failure
+RestartSec=5s
+# Where sshd confines whoever has not signed in yet. The administrators' server
+# uses the same one: it stays when this one stops.
+RuntimeDirectory=sshd
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+# It becomes a source's account, confined to its folder, and writes nowhere else.
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_SYS_CHROOT CAP_KILL CAP_AUDIT_WRITE
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths={{ intake_deposits }}
+ProtectHome=true
+PrivateTmp=true
+ProtectControlGroups=true
+
+[Install]
+WantedBy=multi-user.target

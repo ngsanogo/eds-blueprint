@@ -84,18 +84,22 @@ def suite_conforms(protocol: str, suite: str) -> bool:
     return protocol == "TLSv1.2" and suite in TLS12_SUITES.values()
 
 
-def certificate_problems(certificate: x509.Certificate) -> list[str]:
-    """What the policy refuses in a certificate's key and signature; empty when nothing."""
-    problems = []
-    key = certificate.public_key()
+def key_problems(key: object) -> list[str]:
+    """What the policy refuses in a public key; empty when nothing."""
     if isinstance(key, ec.EllipticCurvePublicKey):
         if not isinstance(key.curve, CURVES):
-            problems.append(f"its key is on the curve {key.curve.name}")
+            return [f"its key is on the curve {key.curve.name}"]
     elif isinstance(key, rsa.RSAPublicKey):
         if key.key_size < RSA_BITS:
-            problems.append(f"its RSA key has {key.key_size} bits, fewer than {RSA_BITS}")
+            return [f"its RSA key has {key.key_size} bits, fewer than {RSA_BITS}"]
     else:
-        problems.append(f"its key is of a kind the rules do not list ({type(key).__name__})")
+        return [f"its key is of a kind the rules do not list ({type(key).__name__})"]
+    return []
+
+
+def certificate_problems(certificate: x509.Certificate) -> list[str]:
+    """What the policy refuses in a certificate's key and signature; empty when nothing."""
+    problems = key_problems(certificate.public_key())
     digest = certificate.signature_hash_algorithm
     if not isinstance(digest, DIGESTS):
         name = digest.name if digest is not None else "no separate digest"

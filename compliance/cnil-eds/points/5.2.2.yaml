@@ -9,15 +9,13 @@ allows_na: false
 type: mixed
 component: intake
 phase: 2
-state: partial
+state: delivered
 response: >-
-  La seule donnée de professionnel que le format de dépôt accepte est le numéro RPPS du
-  prescripteur d'un médicament ; ni nom, ni prénom, ni exécutant d'un acte n'ont de champ. Ce
-  numéro est remplacé par un pseudonyme avant le chargement, qui n'accepte que des dépôts que ce
-  contrôle a acceptés.
-planned: >-
-  Sur le site, seul le service d'alimentation pourra écrire dans l'entrepôt, et ne chargera que des
-  dépôts acceptés par ce contrôle.
+  La seule donnée de professionnel que le format de dépôt accepte est le numéro RPPS du prescripteur
+  d'un médicament ; ni nom, ni prénom, ni exécutant d'un acte n'ont de champ. Ce numéro est remplacé
+  par un pseudonyme avant le chargement, qui n'accepte que des dépôts que ce contrôle a acceptés.
+  Sur le site, un seul service écrit dans l'entrepôt, celui d'alimentation : il soumet chaque dépôt
+  à ce contrôle, puis le pseudonymise avant de le charger.
 establishment: Le comité de pilotage de l'établissement valide le dictionnaire de données.
 proofs:
 - id: provider-fields-closed
@@ -34,7 +32,7 @@ proofs:
   claim: >-
     Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
     l'entrepôt.
-  test: null
+  test: tests/deployment/test_intake.py::test_the_intake_service_alone_writes_in_the_warehouse
 evidence:
 - kind: generated-report
   description: Dictionnaire des données relatives aux professionnels

@@ -1,0 +1,14 @@
+# Changes nothing. Tells the deployment proofs where deposits pass, who may
+# write there, and what the service that loads them runs with.
+
+- name: Describe the way in for data
+  ansible.builtin.set_fact:
+    intake_observed:
+      host: "{{ inventory_hostname == groups['intake'] | first }}"
+      account: "{{ intake_account }}"
+      deposits: "{{ intake_deposits }}"
+      transit: "{{ intake_transit }}"
+      settings: "{{ intake_door }}"
+      keys: "{{ intake_keys }}"
+      certificate: "{{ intake_certificate }}"
+      door: "{{ intake_definition }}"

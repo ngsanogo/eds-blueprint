@@ -1,0 +1,27 @@
+# The table of correspondence is sealed with two keys no database holds. They
+# are drawn once, and never again: with others, nobody in the table is found.
+
+- name: Read the keys of the table of correspondence from the secrets store
+  ansible.builtin.include_role:
+    name: secrets
+    tasks_from: read
+  vars:
+    secrets_path: "{{ intake_filed_as }}"
+
+- name: File new ones, for a new warehouse
+  when: secrets_read | length == 0
+  block:
+    - name: Draw them
+      ansible.builtin.command:
+        argv: [python3, -I, "{{ software_product }}", draw-keys]
+      register: intake_drawn
+      changed_when: true
+      no_log: true
+
+    - name: File them in the secrets store
+      ansible.builtin.include_role:
+        name: secrets
+        tasks_from: write
+      vars:
+        secrets_path: "{{ intake_filed_as }}"
+        secrets_data: "{{ intake_drawn.stdout | from_json }}"
