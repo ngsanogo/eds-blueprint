@@ -55,6 +55,12 @@
         tasks_from: describe
       when: inventory_hostname in platform
 
+    - name: Find where the warehouse's completeness is told
+      ansible.builtin.import_role:
+        name: completeness
+        tasks_from: describe
+      when: inventory_hostname in platform
+
     - name: Find who may administer the servers
       ansible.builtin.import_role:
         name: administration
@@ -109,6 +115,7 @@
           databases: "{{ database_observed | combine({'doors': doors}) if on_the_platform else none }}"
           intake: "{{ intake_observed if on_the_platform else none }}"
           vocabulary: "{{ vocabulary_observed if on_the_platform else none }}"
+          completeness: "{{ completeness_observed if on_the_platform else none }}"
           backups: "{{ backup_observed if on_the_platform else none }}"
       register: observation
       changed_when: false

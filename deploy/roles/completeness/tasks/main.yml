@@ -1,0 +1,34 @@
+# The report of completeness, on the host whose warehouse it reads: after the
+# role `database`, which made its tables.
+
+- name: Install what writes the report
+  ansible.builtin.import_role:
+    name: software
+    tasks_from: product
+  vars:
+    software_libraries: [python3-psycopg]
+
+- name: Create the folder of the report
+  ansible.builtin.file:
+    path: "{{ completeness_folder }}"
+    state: directory
+    owner: "{{ completeness_account }}"
+    group: "{{ completeness_account }}"
+    mode: "0700"
+
+- name: Install its service and what starts it
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+  loop: [eds-blueprint-completeness.service, eds-blueprint-completeness.timer]
+  register: completeness_units
+
+- name: Write it every week, from now on and after a boot
+  ansible.builtin.systemd_service:
+    name: eds-blueprint-completeness.timer
+    enabled: true
+    state: "{{ 'restarted' if completeness_units is changed else 'started' }}"
+    daemon_reload: "{{ completeness_units is changed }}"

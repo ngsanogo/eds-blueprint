@@ -1,0 +1,7 @@
+# Changes nothing. Tells the deployment proofs where the report is written.
+
+- name: Describe the report of completeness
+  ansible.builtin.set_fact:
+    completeness_observed:
+      host: "{{ inventory_hostname == groups['warehouse'] | first }}"
+      folder: "{{ completeness_folder }}"

@@ -1,0 +1,11 @@
+# How complete, month by month, what each source deposited is: a report made
+# again every week on the warehouse's host, for the team that runs it.
+
+# Where it is written: `COMPLETENESS` in src/eds/host.py. `completeness.md` is
+# the report, `completeness.csv` the numbers of each month.
+completeness_folder: /var/lib/eds-blueprint-completeness
+# The account of the database server, which reads the warehouse.
+completeness_account: postgres
+# When it is made again (systemd calendar). `systemctl start
+# eds-blueprint-completeness` makes it at once.
+completeness_calendar: "Mon *-*-* 05:00:00"

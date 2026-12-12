@@ -1,0 +1,9 @@
+[Unit]
+Description=Write every week how complete what each source deposited is
+
+[Timer]
+OnCalendar={{ completeness_calendar }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -111,6 +111,8 @@ class Observation:
     intake: dict[str, Any] | None
     # On the warehouse's host: the site's vocabulary, and what it gives the codes.
     vocabulary: dict[str, Any] | None
+    # There too: the report of how complete what was deposited is, made as it was asked for.
+    completeness: dict[str, Any] | None
     # On a host that saves: one more backup, what reached the storage, and a
     # restore of it rehearsed apart.
     backups: dict[str, Any] | None
@@ -310,6 +312,7 @@ def observe(
             databases=seen["databases"],
             intake=seen["intake"],
             vocabulary=seen["vocabulary"],
+            completeness=seen["completeness"],
             backups=seen["backups"],
             rehearsal=seen["rehearsal"],
         )

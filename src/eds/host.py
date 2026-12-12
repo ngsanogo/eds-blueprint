@@ -6,6 +6,7 @@ The deployment hands each host that needs it the product's code in one file
     python3 -I eds.pyz prepare-database ZONE
     python3 -I eds.pyz load-vocabulary
     python3 -I eds.pyz list-unmapped
+    python3 -I eds.pyz report-completeness
     python3 -I eds.pyz draw-keys
     python3 -I eds.pyz take-deposits
     python3 -I eds.pyz load-deposits
@@ -51,6 +52,8 @@ CREDENTIALS = "CREDENTIALS_DIRECTORY"
 # Where the deployment puts what the site gives of OMOP's vocabulary, and finds
 # the codes that have no meaning in it (role `vocabulary`).
 VOCABULARY = Path("/var/lib/eds-blueprint-vocabulary")
+# And where it writes how complete what it was given is (role `completeness`).
+COMPLETENESS = Path("/var/lib/eds-blueprint-completeness")
 
 
 class CannotError(Exception):
@@ -193,6 +196,18 @@ def _list_unmapped(folder: Path) -> int:
     return _tell([], kinds)
 
 
+def _report_completeness(folder: Path) -> int:
+    from eds.warehouse.completeness import measure, write
+
+    with _warehouse("the report is the one before") as connection:
+        found = measure(connection)
+        write(found, folder)
+    for one in found.series:
+        if one.low:
+            sys.stdout.write(f"{one.source}, {one.kind}: {one.table}, low months: {len(one.low)}\n")
+    return 0
+
+
 def _draw_keys() -> int:
     from eds.nominative.keys import Keys
 
@@ -284,6 +299,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "list-unmapped", help="write the list of the warehouse's codes that have no concept"
     )
     commands.add_parser(
+        "report-completeness", help="write how complete, month by month, what was deposited is"
+    )
+    commands.add_parser(
         "draw-keys", help="print new keys for a table of correspondence that holds nobody yet"
     )
     commands.add_parser(
@@ -302,6 +320,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _load_vocabulary(VOCABULARY)
             case "list-unmapped":
                 return _list_unmapped(VOCABULARY)
+            case "report-completeness":
+                return _report_completeness(COMPLETENESS)
             case "draw-keys":
                 return _draw_keys()
             case "take-deposits":
