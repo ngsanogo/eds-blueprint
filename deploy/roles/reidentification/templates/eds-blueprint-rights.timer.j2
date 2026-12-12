@@ -1,0 +1,9 @@
+[Unit]
+Description=Look every minute for what people who exercise their rights asked for
+
+[Timer]
+OnCalendar=minutely
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

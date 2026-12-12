@@ -41,6 +41,22 @@
 - name: Give it the keys of the table of correspondence
   ansible.builtin.import_tasks: hand.yml
 
+- name: Say where the copies people ask for wait, now and after a boot
+  ansible.builtin.template:
+    src: eds-blueprint-rights.conf.j2
+    dest: /etc/tmpfiles.d/eds-blueprint-rights.conf
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Create that folder now
+  ansible.builtin.file:
+    path: "{{ intake_answers }}"
+    state: directory
+    owner: "{{ intake_account }}"
+    group: "{{ reidentification_account }}"
+    mode: "2750"
+
 - name: Tell it where things are
   ansible.builtin.template:
     src: settings.json.j2
@@ -86,6 +102,26 @@
 
 - name: Wait until the team can work
   ansible.builtin.include_tasks: ready.yml
+
+# The door says what was asked for; the account that loads deposits does it.
+- name: Install what answers people who exercise their rights
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+  loop:
+    - eds-blueprint-rights.service
+    - eds-blueprint-rights.timer
+  register: reidentification_rights
+
+- name: Answer them from now on and after a boot
+  ansible.builtin.systemd_service:
+    name: eds-blueprint-rights.timer
+    enabled: true
+    state: "{{ 'restarted' if reidentification_rights is changed else 'started' }}"
+    daemon_reload: "{{ reidentification_rights is changed }}"
 
 - name: Say where the team goes
   ansible.builtin.debug:

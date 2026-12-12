@@ -35,4 +35,4 @@ The database of the nominative zone had one function that answered to a purpose 
 - A team of one can look nobody up. A hospital needs two people at least, and two it can reach for emergencies.
 - The database believes the service on who its user is. Whoever holds that service's account and the keys can pass for two people; the server's log still says what they did.
 - The same person with two accounts at the identity provider is two people here. The register of entitlements has to see to it.
-- Nobody signs in to that account on a site yet, and no screen records a request: this is the rule the door will open on. Note, 2026-12-12: that door exists ([ADR 30](0030-reidentification-door.md)). Nor is the data-protection officer alerted of an emergency, nor the warehouse asked for someone's data by their pseudonym.
+- Nobody signs in to that account on a site yet, and no screen records a request: this is the rule the door will open on. Note, 2026-12-12: that door exists ([ADR 30](0030-reidentification-door.md)), and the warehouse answers people who exercise their rights ([ADR 31](0031-rights.md)). The data-protection officer is not alerted of an emergency yet.

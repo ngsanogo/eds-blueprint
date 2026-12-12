@@ -89,7 +89,8 @@ def site(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactor
     )
     # A source deposits before the site is observed: nothing of it may be left in transit.
     deposit = try_deposit(inventory, listed, topology, matrix, tmp_path_factory.mktemp("deposit"))
-    # Then the restricted team looks up one of the patients deposited, where the proofs do it.
+    # Then the restricted team looks up one of the patients deposited, where the proofs do it,
+    # and another leaves.
     reidentification = try_reidentification(
         inventory,
         listed,
@@ -98,7 +99,7 @@ def site(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactor
         tmp_path_factory.mktemp("reidentification"),
         root,
         request.config.getoption("--via"),
-        deposited=deposit is not None,
+        leaving=deposit.leaving if deposit is not None else None,
     )
     observations, held_root, during = observe(
         inventory,

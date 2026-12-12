@@ -4,7 +4,7 @@
 purposes:
   exercise-of-rights:
     label: Exercice des droits
-    about: Une personne demande l'accès à ses données, leur rectification ou leur effacement.
+    about: Une personne demande une copie de ses données, leur effacement ou la limitation de leur usage.
   study-recontact:
     label: Recontact pour une recherche
     about: Proposer à des patients de participer à une étude, ou les informer d'une recherche.
@@ -21,6 +21,47 @@ purposes:
     label: Urgence médicale
     about: Retrouver sans délai des patients à partir de leur pseudonyme.
 
+# What someone who exercises their rights asks for.
+claims:
+  access:
+    label: Copie de ses données
+    about: Elle reçoit tout ce que l'entrepôt détient sur elle.
+    before: >-
+      Vérifiez d'abord les identités : c'est à ces personnes que la copie sera remise. L'entrepôt la
+      prépare en quelques minutes.
+    action: Préparer la copie
+    doing: Copie en préparation
+  erasure:
+    label: Opposition et effacement
+    about: >-
+      Ses données sont effacées de l'entrepôt, et les dépôts à venir ne les y ramènent pas, sauf si
+      un logiciel de l'établissement transmet un jour qu'elle ne s'y oppose plus. Son dossier de
+      soins n'est pas touché.
+    before: >-
+      Si la personne veut aussi une copie de ses données, remettez-la-lui avant. Ce qu'une
+      recherche a déjà extrait n'est pas effacé : prévenez-en les responsables.
+    action: Effacer de l'entrepôt
+    doing: Effacement en cours
+    final: J'ai compris que cet effacement est définitif.
+  restriction:
+    label: Limitation du traitement
+    about: >-
+      Aucune recherche ne voit plus ses données jusqu'à la levée de la limitation. Elles restent
+      dans l'entrepôt sans y être figées : les dépôts suivants les remplacent, et elles en partent à
+      la fin de leur conservation, ou si l'établissement en retire la table.
+    before: >-
+      Ce qu'une recherche a déjà extrait n'est pas modifié :
+      prévenez-en les responsables.
+    action: Limiter le traitement
+    doing: Limitation en cours
+  restriction-end:
+    label: Levée de la limitation
+    about: Ses données sont de nouveau visibles des recherches.
+    before: >-
+      La personne doit avoir été informée de cette levée avant qu'elle prenne effet.
+    action: Lever la limitation
+    doing: Levée en cours
+
 # Why the database refused, by the reason's name.
 refusals:
   UNKNOWN: Cette demande n'existe pas.
@@ -34,12 +75,20 @@ refusals:
     La table de correspondance est vide, ou ses clés viennent d'être renouvelées. Réessayez dans
     une minute.
 
+  NOTHING_TO_DO: >-
+    Cette demande ne porte pas sur les droits d'une personne : l'entrepôt n'a rien à y faire.
+  ALREADY_DONE: Cette demande est déjà exécutée.
+  NOT_LOOKED_UP: >-
+    Consultez d'abord les identités : un numéro mal saisi est celui de quelqu'un d'autre.
+
 # What is wrong with a form, by field.
 problems:
   reference: >-
     Donnez la référence sous laquelle l'établissement classe cette demande : 64 caractères au plus,
     lettres sans accent, chiffres, points, tirets et barres.
   numbering: Choisissez l'établissement qui a donné ces numéros.
+  claim: Choisissez ce que la personne demande.
+  received: Donnez le jour où l'établissement a reçu la demande, au plus tard aujourd'hui.
   nobody: Désignez au moins une personne.
   too-many: "Une demande désigne {count} personnes au plus."
   not-numbers: "Lignes qui ne sont pas des numéros de patient : {count}."
@@ -70,6 +119,10 @@ told:
   form-strange:
     title: Formulaire refusé
     text: Il ne vient pas de cette session. Reprenez depuis l'accueil.
+  no-copy:
+    title: La copie n'est pas prête
+    action: Revenir à la demande
+    text: L'entrepôt la prépare, ou elle n'a pas été demandée. Elle est prête en quelques minutes.
   unreachable:
     title: La base nominative ne répond pas
     action: Réessayer
@@ -86,3 +139,22 @@ told:
     title: La connexion n'a pas abouti
     action: Se connecter
     text: Elle a été interrompue ou a trop attendu. Recommencez.
+
+# What the copy of someone's data tells them, before the data.
+copy_notice:
+  - >-
+    Ce document contient toutes les données de santé que l'entrepôt de l'établissement détient sur
+    vous, telles que ses logiciels les lui ont transmises. Votre dossier de soins est ailleurs : sa
+    consultation se demande à part.
+  - >-
+    Dans l'entrepôt, votre nom n'accompagne jamais ces données : il est gardé dans une base
+    séparée, et a été retrouvé pour vous répondre. Cette base garde aussi votre numéro, chiffré, si
+    vous vous êtes opposé à la présence de vos données ou en avez fait limiter l'usage : c'est ce
+    qui permet de respecter votre choix.
+  - >-
+    Ce document ne dit pas à quoi sert l'entrepôt, qui y a accès, combien de temps vos données y
+    sont gardées, ni vos autres droits, dont celui de saisir la CNIL : l'établissement vous le dit
+    en vous le remettant.
+  - >-
+    Les séjours et les prescripteurs sont numérotés dans ce seul document. Les codes sont suivis de
+    leur signification quand l'entrepôt la connaît, parfois en anglais.

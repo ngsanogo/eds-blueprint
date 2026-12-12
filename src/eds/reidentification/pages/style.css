@@ -42,6 +42,7 @@ button, .bouton {
 button:hover, .bouton:hover { background: var(--bief); }
 .principal { background: var(--encre); color: var(--papier); }
 .principal:hover { background: var(--encre-douce); }
+.grave { border-color: var(--non); color: var(--non); }
 .haut button { padding: 0.3rem 0.7rem; border-color: var(--trait); font-weight: 400; }
 
 .demandes { margin-top: 0.75rem; border-top: 1px solid var(--trait); }
@@ -49,6 +50,8 @@ button:hover, .bouton:hover { background: var(--bief); }
 .demandes a:hover { background: var(--bief); }
 .demandes .motif { font-weight: 600; }
 .demandes .numero, .demandes .suite { color: var(--encre-douce); }
+.echeance { display: block; }
+.echeance.tard { color: var(--non); font-weight: 600; }
 @media (max-width: 46rem) { .demandes a { grid-template-columns: 3rem minmax(0, 1fr); } .demandes a > :nth-child(n + 3) { grid-column: 2; } }
 
 .motifs { display: grid; gap: 0.75rem; margin-top: 1.75rem; }
@@ -59,7 +62,13 @@ button:hover, .bouton:hover { background: var(--bief); }
 
 form.saisie { display: grid; gap: 1.5rem; max-width: 42rem; margin-top: 2rem; }
 .saisie label { display: block; font: 600 1rem/1.4 var(--interface); }
+.saisie fieldset, .saisie fieldset[aria-invalid="true"] { border: 0; }
+.saisie legend { padding: 0; font: 600 1rem/1.4 var(--interface); }
 .saisie label + select { margin-top: 0.5rem; }
+.choix, .saisie label.choix { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.75rem; align-items: baseline; margin-top: 0.75rem; }
+.saisie label.choix { font: inherit; }
+.choix strong { display: block; font: 600 1rem/1.4 var(--interface); }
+.saisie .choix input, .choix input { width: auto; accent-color: var(--encre); }
 .saisie .aide { margin: 0.15rem 0 0.5rem; color: var(--encre-douce); font-size: 1rem; }
 .saisie input, .saisie select, .saisie textarea { width: 100%; padding: 0.55rem 0.75rem; border: 1px solid var(--encre-douce); border-radius: 3px; background: var(--champ); color: inherit; font: 1rem/1.4 var(--interface); }
 .saisie textarea { min-height: 11rem; font: 0.9375rem/1.5 var(--code); resize: vertical; }

@@ -64,6 +64,17 @@ class Forgotten(NamedTuple):
     stays: tuple[Pseudonym, ...]
 
 
+class Wishes(NamedTuple):
+    """What the nominative zone wants of the warehouse: all of it, each time."""
+
+    gone: Forgotten
+    # Whoever had the use of their data restricted, and whoever allowed it again since.
+    restricted: tuple[Pseudonym, ...]
+    released: tuple[Pseudonym, ...]
+    # How many requests of the restricted team made it so.
+    requests: int
+
+
 @dataclass
 class Tally:
     """What filing a deposit changed, in numbers alone."""
@@ -158,8 +169,7 @@ class Correspondence:
 
     def forget_opposed(self) -> None:
         """Forgets whoever opposes and had a pseudonym, with their identity and their stays."""
-        row = self.connection.execute("select correspondence.forget_opposed()").fetchone()
-        self.tally.forgotten_people += int(row[0]) if row else 0
+        self.tally.forgotten_people += forget_opposed(self.connection)
 
     def opposed(self, numbering: str, identifiers: Iterable[str]) -> frozenset[str]:
         """Those of these people who oppose being in the warehouse."""
@@ -294,6 +304,12 @@ class Correspondence:
         }
 
 
+def forget_opposed(connection: Connection) -> int:
+    """Forgets whoever opposes being in the warehouse, if they are still here; returns how many."""
+    row = connection.execute("select correspondence.forget_opposed()").fetchone()
+    return int(row[0]) if row else 0
+
+
 def forgotten(connection: Connection) -> Forgotten:
     """The pseudonyms the warehouse must not hold, and could: no backup is older than these."""
     rows = connection.execute(
@@ -305,6 +321,29 @@ def forgotten(connection: Connection) -> Forgotten:
     for pseudonym, was in rows:
         held[was].append(Pseudonym(pseudonym.hex()))
     return Forgotten(people=tuple(held["person"]), stays=tuple(held["stay"]))
+
+
+def withheld(connection: Connection) -> tuple[Pseudonym, ...]:
+    """Those who had the use of their data restricted: the warehouse shows nobody theirs."""
+    rows = connection.execute("select encode(given, 'hex') from correspondence.withheld() as given")
+    return tuple(Pseudonym(pseudonym) for (pseudonym,) in rows)
+
+
+def released(connection: Connection) -> tuple[Pseudonym, ...]:
+    """Those who had it restricted, and said since that their data may be used again."""
+    rows = connection.execute("select encode(given, 'hex') from correspondence.released() as given")
+    return tuple(Pseudonym(pseudonym) for (pseudonym,) in rows)
+
+
+def wishes(connection: Connection) -> Wishes:
+    """Whom the warehouse is to forget, withhold or show again."""
+    row = connection.execute("select correspondence.exercised()").fetchone()
+    return Wishes(
+        gone=forgotten(connection),
+        restricted=withheld(connection),
+        released=released(connection),
+        requests=int(row[0]) if row else 0,
+    )
 
 
 def leave(connection: Connection, gone: Sequence[Pseudonym]) -> int:

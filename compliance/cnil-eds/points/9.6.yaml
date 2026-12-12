@@ -10,14 +10,13 @@ allows_na: false
 type: mixed
 component: rights
 phase: 5
-state: partial
+state: delivered
 response: >-
   La base nominative retrouve le pseudonyme d'une personne à partir du numéro que l'établissement lui
   donne, pour une demande enregistrée puis acceptée par une seconde personne. L'équipe restreinte
-  mène cette recherche depuis la porte qui lui est réservée (SEC-REI-4, SEC-REI-5).
-planned: >-
-  Les données de la personne seront extraites ou supprimées dans l'entrepôt avec ce pseudonyme ; la
-  plateforme n'écartera aucune demande au motif de la pseudonymisation.
+  mène cette recherche depuis la porte qui lui est réservée, et y fait extraire ou supprimer les
+  données de la personne dans l'entrepôt, à partir de ce pseudonyme. Une personne que l'entrepôt ne
+  connaît pas reçoit aussi une réponse, et son opposition est retenue.
 establishment: >-
   La note d'information de l'établissement précise les éléments à fournir pour exercer ses droits.
 proofs:
@@ -32,7 +31,24 @@ proofs:
   claim: >-
     L'extraction ou la suppression des données d'une personne s'effectue dans l'entrepôt à partir
     de son seul pseudonyme.
-  test: null
+  test: tests/intake/test_answering_rights.py::test_the_warehouse_is_asked_by_pseudonym_alone
+- id: unknown-person-answered
+  scope: product
+  claim: >-
+    La réponse à une demande d'accès dit combien des personnes désignées l'entrepôt ne connaît pas.
+  test: tests/reidentification/test_rights.py::test_a_copy_is_asked_for_made_and_handed_over
+- id: unknown-person-opposition-kept
+  scope: product
+  claim: >-
+    L'opposition d'une personne que l'entrepôt ne connaît pas est retenue pour les dépôts à venir.
+  test: tests/nominative/test_claims.py::test_whoever_asks_to_leave_opposes_being_in_the_warehouse
+- id: rights-answered-on-the-site
+  scope: deployment
+  claim: >-
+    Sur le site déployé, l'équipe restreinte obtient la copie des données d'une personne, fait
+    limiter leur usage et fait quitter l'entrepôt à une autre, chaque demande étant enregistrée par
+    un membre de l'équipe et acceptée par un autre.
+  test: tests/deployment/test_reidentification.py::test_people_who_exercise_their_rights_are_answered
 evidence:
 - kind: site-document
   description: Note d'information précisant les éléments à fournir pour exercer ses droits

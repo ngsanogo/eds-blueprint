@@ -253,6 +253,14 @@ STILL_KNOWN = (
     "+ (select count(*) from correspondence.stay join gone using (pseudonym)) "
     "+ (select count(*) from correspondence.professional join gone using (pseudonym))"
 )
+# Those who had the use of their data restricted; how many of them the warehouse
+# keeps, and how many it still shows to studies.
+RESTRICTED = "select encode(given, 'hex') from correspondence.withheld() as given"
+KEPT_AND_SHOWN = (
+    "select count(*), count(shown.person_id) from core.person as kept "
+    "left join omop.person as shown using (person_id) "
+    "where encode(kept.pseudonym, 'hex') = any(%s::text[])"
+)
 # The last night's run, and the rows it should have destroyed.
 LAST_PURGE = (
     "select extract(epoch from now() - purged_at)::float8, kept_from::text from core.purge "
@@ -939,6 +947,19 @@ def store_state(traces: dict[str, Any]) -> dict[str, Any]:
                     ),
                 )
                 for one in traces["consulted"]
+            ],
+            "exercised": [
+                marked(
+                    store,
+                    one["member"],
+                    traces["consulted_at"],
+                    traces["wait"],
+                    said(
+                        f"rights exercised, told by {one['member']}:",
+                        f" request {one['request']}, {one['claim']},",
+                    ),
+                )
+                for one in traces["exercised"]
             ],
             "turned_away": marked(
                 store,
@@ -1802,11 +1823,24 @@ def team_state(team: dict[str, Any]) -> dict[str, Any]:
         "folder": held_as(Path(team["key"]).parent),
         "keys": kept_in_memory(Path(team["keys"])) if Path(team["keys"]).is_file() else None,
         "keys_held": held_as(Path(team["keys"])),
+        # Where the copies people asked for wait, and what puts them there.
+        "answers": kept_folder(Path(team["answers"])),
+        "answering": unit_properties(team["answering"]),
+        "answering_timer": unit_state(team["answering"].replace(".service", ".timer")),
         "account": team["account"],
         "holds": sorted(
             group.gr_name for group in grp.getgrall() if team["account"] in group.gr_mem
         ),
         "beside": beside(team["account"]),
+    }
+
+
+def kept_folder(folder: Path) -> dict[str, Any]:
+    """Where a folder of this host lives, and who it and what it holds are open to."""
+    return {
+        "filesystem": (output_of([*FILESYSTEM_OF, str(folder)]) or "").strip(),
+        "folder": held_as(folder),
+        "files": [held_as(path) for path in sorted(folder.glob("*"))] if folder.is_dir() else [],
     }
 
 
@@ -1817,7 +1851,7 @@ def unit_properties(name: str) -> dict[str, str]:
 
 
 def zones_agree(intake: dict[str, Any]) -> dict[str, Any]:
-    """Whom each zone has forgotten and the other still holds, and what was kept too long.
+    """Whom a zone has forgotten and the other holds, who is shown and should not be, what is old.
 
     Asked as the service asks: no other host comes to both databases. What a
     deposit has just had forgotten may be on its way out: asked again a few
@@ -1851,6 +1885,8 @@ def zones_agree(intake: dict[str, Any]) -> dict[str, Any]:
         time.sleep(APART_SECONDS)
     gone = [row[0] for row in ask("warehouse", "eds_loading", GONE)]
     ((known,),) = ask("nominative", "eds_pseudonymisation", STILL_KNOWN, gone)
+    restricted = [row[0] for row in ask("nominative", "eds_pseudonymisation", RESTRICTED)]
+    ((kept, shown),) = ask("warehouse", "eds_loading", KEPT_AND_SHOWN, restricted)
     last = ask("warehouse", "eds_loading", LAST_PURGE)
     purged_ago, kept_from = last[0] if last else (None, None)
     ((overdue,),) = (
@@ -1861,6 +1897,7 @@ def zones_agree(intake: dict[str, Any]) -> dict[str, Any]:
         "held": held,
         "gone": len(gone),
         "known": known,
+        "restricted": {"people": len(restricted), "kept": kept, "shown": shown},
         "purged_seconds_ago": purged_ago,
         "kept_from": kept_from,
         "overdue": overdue,

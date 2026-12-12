@@ -4,7 +4,7 @@
 <h1>{{ rows | length | people if rows else "Personne" }}</h1>
 <p class="chapeau">Demande n° {{ request.number }}, {{ request.reference }}, {{ purposes[request.purpose].label }}. Ces identités ne servent qu’à elle.</p>
 {% if missing %}
-<p class="etat">{{ missing | people }} de cette demande {{ "ne sont pas connues" if missing > 1 else "n’est pas connue" }} de l’entrepôt.</p>
+<p class="etat">{{ missing | people }} de cette demande {{ "ne sont pas connues" if missing > 1 else "n’est pas connue" }} de l’entrepôt.{% if request.claim %} Rien ici ne montre de qui il s’agit&nbsp;: comparez {{ "leurs numéros" if missing > 1 else "son numéro" }} avec la demande reçue avant de continuer.{% endif %}</p>
 {% endif %}
 {% if rows %}
 <div class="tableau"><table>

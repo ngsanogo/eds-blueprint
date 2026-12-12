@@ -11,16 +11,17 @@ in one transaction: a deposit is loaded whole or not at all.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from psycopg import Connection, sql
+from psycopg.sql import SQL, Identifier
 
 from eds.intake.deposit import Rule
 from eds.intake.dictionary import DataField, Dictionary, Reaches, Table
 from eds.intake.pseudonymise import Kept, PseudonymisedDeposit
 from eds.intake.values import Kind
-from eds.nominative.correspondence import Forgotten
+from eds.nominative.correspondence import Forgotten, Pseudonym, Wishes
 from eds.warehouse.omop import LOCK, count_touched, transform
 from eds.warehouse.retention import keep_until
 
@@ -182,3 +183,63 @@ def forget(gone: Forgotten, connection: Connection) -> int:
                 "4_forgotten.sql",
             )
     return held
+
+
+def withhold(
+    restricted: Sequence[Pseudonym], released: Sequence[Pseudonym], connection: Connection
+) -> None:
+    """Keeps out of the OMOP tables whoever is restricted, until they are released.
+
+    To be told all of them, each time: someone may be in the list before any
+    deposit speaks of them, and a warehouse restored from a backup shows again
+    whoever asked since. Whoever is in neither list any more stays withheld:
+    the register may have been restored from a backup too.
+    """
+    with connection.transaction():
+        connection.execute("select pg_advisory_xact_lock(%s)", [LOCK])
+        for name, given in (("restricted", restricted), ("released", released)):
+            connection.execute(
+                SQL(
+                    "create temp table {} on commit drop as "
+                    "select decode(given, 'hex') as pseudonym from unnest(%s::text[]) as given"
+                ).format(Identifier(name)),
+                [list(given)],
+            )
+        connection.execute("analyze restricted, released")
+        connection.execute(
+            "delete from released using restricted where released.pseudonym = restricted.pseudonym"
+        )
+        connection.execute(
+            "create temp table touched on commit drop as select person_id from core.person join ("
+            "(table restricted except select pseudonym from core.withheld) union all "
+            "(table released intersect select pseudonym from core.withheld)"
+            ") as changed using (pseudonym)"
+        )
+        connection.execute(
+            "delete from core.withheld where pseudonym not in (table restricted) and ("
+            "pseudonym in (table released) or pseudonym not in (select pseudonym from core.person))"
+        )
+        connection.execute(
+            "insert into core.withheld (pseudonym) table restricted on conflict do nothing"
+        )
+        if count_touched(connection):
+            connection.execute("analyze touched")
+            transform(connection, "0_kinds.sql", "2_concepts.sql", "3_omop.sql")
+
+
+def settle(wishes: Wishes, connection: Connection) -> int:
+    """Has the warehouse forget and withhold whom the nominative zone says.
+
+    Both, always, and in that order: whoever was restricted and then left is
+    in no list of the restricted, and must not be shown again for it. Returns
+    how many requests the nominative zone has lost: it was told more of them
+    before it was restored from a backup.
+    """
+    forget(wishes.gone, connection)
+    withhold(wishes.restricted, wishes.released, connection)
+    row = connection.execute(
+        "update core.exercised set requests = greatest(requests, %(said)s) "
+        "returning requests - %(said)s",
+        {"said": wishes.requests},
+    ).fetchone()
+    return int(row[0]) if row else 0

@@ -9,8 +9,9 @@ account, for what the door never asks. The people are removed at the end; the
 register keeps their requests, as it keeps everyone's.
 
 Where the inventory names a machine that deposits made-up patients, one of
-those is looked up. Elsewhere the request names a pseudonym drawn here, which
-nobody has: no real person is looked up by the proofs.
+those is looked up and gets a copy of their data, and another, whom nobody
+will need again, leaves. Elsewhere the request names a pseudonym drawn here,
+which nobody has: no real person is looked up, copied or erased by the proofs.
 """
 
 from __future__ import annotations
@@ -24,7 +25,8 @@ import subprocess
 import sys
 import time
 import urllib.parse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +37,7 @@ from eds.identity.realm import REALM
 from eds.network.matrix import FlowMatrix, Zone
 from eds.network.topology import Topology
 from eds.nominative.correspondence import PSEUDONYM_BYTES
-from eds.nominative.requests import Purpose
+from eds.nominative.requests import Claim, Purpose
 from eds.reidentification.signin import PROFILE
 from tests.deployment.directory import CODE, SHAPE, https, port_of, rerouted, routes_of
 from tests.deployment.observe import ASKED, FIELD, FORM, Answer, Caller, code_at, trusting
@@ -53,6 +55,13 @@ ANSIBLE_SECONDS = 180
 TOKEN = re.compile(r'name="jeton" value="([^"]+)"')
 NUMBERING = re.compile(r"<option(?: selected)?>([^<]+)</option>")
 ROW = re.compile(r"<tr><td>([^<]+)</td>.*?<code>([0-9a-f]+)</code></td></tr>")
+# In the copy someone is handed: whom it is about, and each row, which ends with its source.
+ABOUT = re.compile(r"<h2>Patient ([^<]+)</h2>")
+COPIED = re.compile(r"<td>([a-z0-9-]+)</td></tr>")
+# What the door says once the warehouse has answered, and how long that may
+# take: what does it looks every minute.
+READY, DONE = "/copie", "<dt>Exécutée</dt>"
+ANSWER_SECONDS = 150
 REQUEST = re.compile(r"/demandes/([0-9]+)$")
 
 
@@ -63,6 +72,25 @@ class MadeUp:
     name: str
     password: str
     seed: str
+
+
+@dataclass(frozen=True)
+class RightsTrial:
+    """What became of who asked for their data, then to be used no more, and of who left."""
+
+    # What the door answered, by what was tried of it.
+    statuses: dict[str, int]
+    # Whom the copy is about, and how many rows each source gave it.
+    about: list[str]
+    copied: dict[str, int]
+    # Whether the door said that who asked to leave has left, and that who
+    # asked to be used no more is not.
+    left: bool
+    restricted: bool
+    # How many people a new request then finds under their number.
+    found_again: int
+    # What to find in the trace store: who had it done, for which request, and what.
+    exercised: list[dict[str, Any]]
 
 
 @dataclass(frozen=True)
@@ -84,6 +112,8 @@ class ReidentificationTrial:
     consulted: list[dict[str, Any]]
     # Who was turned away, to find there too.
     turned_away: str
+    # What the warehouse did for two patients the proofs deposited, where they do it.
+    rights: RightsTrial | None
     # What could not be removed at the end.
     left: list[str]
 
@@ -213,9 +243,14 @@ def try_reidentification(
     root: Path,
     via: list[str],
     *,
-    deposited: bool,
+    leaving: str | None,
 ) -> ReidentificationTrial:
-    """Every try, in the order the team works; the site is then observed."""
+    """Every try, in the order the team works; the site is then observed.
+
+    `leaving` is the patient of the last deposit who asks to leave: where the
+    proofs deposit nobody, there is none.
+    """
+    deposited = leaving is not None
     intake, services = (topology.in_zone(zone)[0].name for zone in (Zone.INTAKE, Zone.SERVICES))
     held = listed.get("_meta", {}).get("hostvars", {}).get(intake, {})
     door = https(held.get(NAME, intake), port_of(matrix, "reidentification"))
@@ -240,7 +275,7 @@ def try_reidentification(
             visitors = {
                 name: Visitor(door, provider, Caller(context)) for name in (asks, decides, outside)
             }
-            trial = _work(visitors, people, (asks, decides, outside), deposited=deposited)
+            trial = _work(visitors, people, (asks, decides, outside), leaving)
         direct = team.run(
             "ask",
             {
@@ -265,6 +300,7 @@ def try_reidentification(
             for request, purpose in (("number", trial["purpose"]), ("kept", Purpose.HEALTH_RISK))
         ],
         turned_away=outside,
+        rights=trial["rights"],
         left=left,
     )
 
@@ -273,9 +309,9 @@ def _work(
     visitors: dict[str, Visitor],
     people: dict[str, MadeUp],
     parts: tuple[str, str, str],
-    *,
-    deposited: bool,
+    leaving: str | None,
 ) -> dict[str, Any]:
+    deposited = leaving is not None
     asks, decides, outside = parts
     first, second, third = (visitors[name] for name in parts)
     statuses: dict[str, int] = {}
@@ -303,10 +339,13 @@ def _work(
 
     drawn = secrets.token_hex(PSEUDONYM_BYTES)
 
-    def record(purpose: Purpose, whom: str) -> int:
+    def record(purpose: Purpose, whom: str, claim: Claim = Claim.ACCESS) -> int:
         page = first.visit(f"/demandes/nouvelle?motif={purpose}")
         numberings = [html.unescape(one) for one in NUMBERING.findall(page.body)]
-        given = {"numerotation": numberings[0]} if numberings else {}
+        received = datetime.now(UTC).date().isoformat()
+        given = (
+            {"numerotation": numberings[0], "objet": claim, "recue": received} if numberings else {}
+        )
         reference = f"PREUVE-{secrets.token_hex(4)}"
         return number_of(
             first.submit("/demandes", motif=purpose, reference=reference, personnes=whom, **given)
@@ -339,6 +378,19 @@ def _work(
     refused = record(Purpose.HEALTH_RISK, drawn)
     decide(refused, "refuser")
     statuses["opened after a refusal"] = opened(first, refused).status
+    # Nobody's rights are behind that one: the warehouse is asked nothing of it.
+    first.visit(f"/demandes/{kept}")
+    statuses["carried out without a claim"] = first.submit(f"/demandes/{kept}/execution").status
+
+    rights = None
+    if leaving is not None:
+        restricts = record(Purpose.EXERCISE_OF_RIGHTS, PATIENT, Claim.RESTRICTION)
+        decide(restricts, "accepter")
+        leaves = record(Purpose.EXERCISE_OF_RIGHTS, leaving, Claim.ERASURE)
+        rights = _exercise(first, second, (number, restricts, leaves), asks)
+        sought = record(Purpose.EXERCISE_OF_RIGHTS, leaving)
+        decide(sought, "accepter")
+        rights = replace(rights, found_again=len(ROW.findall(opened(first, sought).body)))
 
     for visitor in (first, second):
         visitor.visit()
@@ -354,4 +406,64 @@ def _work(
         "as_asked": [who.split(" ")[0] for who, _ in rows] == ([PATIENT] if deposited else []),
         "kept": kept,
         "refused": refused,
+        "rights": rights,
     }
+
+
+def _exercise(
+    first: Visitor, second: Visitor, requests: tuple[int, int, int], member: str
+) -> RightsTrial:
+    """Has a copy made under the first request, its use restricted, and someone else leave."""
+    reads, restricts, leaves = requests
+    statuses: dict[str, int] = {}
+
+    def tried(what: str, visitor: Visitor, request: int, act: str, **form: str) -> Answer:
+        visitor.visit(f"/demandes/{request}")
+        page = visitor.submit(f"/demandes/{request}/{act}", **form)
+        statuses[what] = page.status
+        return page
+
+    tried("leaves before a decision", first, leaves, "execution", definitif="oui")
+    second.visit(f"/demandes/{leaves}")
+    second.submit(f"/demandes/{leaves}/decision", decision="accepter")
+    tried("leaves by who accepted", second, leaves, "execution", definitif="oui")
+    tried("leaves before being looked up", first, leaves, "execution", definitif="oui")
+    tried("is looked up, and leaves after", first, leaves, "ouverture")
+    tried("is looked up, and restricted after", first, restricts, "ouverture")
+    tried("a copy before it is asked for", first, reads, "copie")
+    tried("a copy is asked for", first, reads, "execution")
+    tried("is used no more", first, restricts, "execution")
+    tried("leaves", first, leaves, "execution", definitif="oui")
+    tried("leaves twice", first, leaves, "execution", definitif="oui")
+    until = time.monotonic() + ANSWER_SECONDS
+    _shows(first, reads, READY, until)
+    left = _shows(first, leaves, DONE, until)
+    restricted = _shows(first, restricts, DONE, until)
+    tried("a copy by who accepted", second, reads, "copie")
+    copy = tried("a copy", first, reads, "copie").body
+    sources = COPIED.findall(copy)
+    return RightsTrial(
+        statuses=statuses,
+        about=ABOUT.findall(copy),
+        copied={source: sources.count(source) for source in sorted(set(sources))},
+        left=left,
+        restricted=restricted,
+        found_again=-1,
+        exercised=[
+            {"member": member, "request": request, "claim": claim}
+            for request, claim in (
+                (reads, Claim.ACCESS),
+                (restricts, Claim.RESTRICTION),
+                (leaves, Claim.ERASURE),
+            )
+        ],
+    )
+
+
+def _shows(visitor: Visitor, request: int, what: str, until: float) -> bool:
+    """Whether the page of a request comes to say something, in time."""
+    while what not in visitor.visit(f"/demandes/{request}").body:
+        if time.monotonic() > until:
+            return False
+        time.sleep(5)
+    return True

@@ -1,4 +1,4 @@
-"""Deployment proofs of the restricted team's door (5.5, 6.2, SEC-REI-4, SEC-REI-5)."""
+"""Deployment proofs of the restricted team's door (5.5, 6.2, 9.2, 9.6, SEC-REI-1, 4 and 5)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from cryptography.x509.verification import PolicyBuilder, Store, VerificationErr
 from eds.database import DATABASES
 from eds.nominative.requests import Reason
 from tests.deployment.observing import Site
+from tests.deployment.reidentifying import PATIENT
 from tests.deployment.test_encryption import OLDEST_SHARE, SOUND_RENEWALS
 
 RUNNING = {"enabled": "enabled", "active": "active"}
@@ -20,6 +21,8 @@ NOT_ITS_RIGHT = "42501"
 # Both factors, in the order the provider asks for them.
 FACTORS = ["password", "code"]
 IN_MEMORY = "tmpfs"
+# The account that answers in the warehouse, which loads deposits too.
+LOADS = "eds-intake"
 
 
 def _none(problems: list[str]) -> None:
@@ -126,6 +129,7 @@ def test_an_identity_needs_a_request_another_person_accepted(site: Site) -> None
             "opened by who accepted": 409,
             "opened by who asked": 200,
             "opened after a refusal": 409,
+            "carried out without a claim": 409,
         },
         dict(trial.statuses),
     )
@@ -168,6 +172,104 @@ def test_a_consultation_is_in_the_trace_store_even_taken_back(site: Site) -> Non
         ):
             if not found:
                 problems.append(f"request {one['request']}, opened {what}, left no trace")
+    _none(problems)
+
+
+def test_people_who_exercise_their_rights_are_answered(site: Site) -> None:
+    """Someone gets their data and is then shown to no study; someone leaves both zones for ever.
+
+    Run where the proofs deposit made-up patients: a lab. Each was asked for
+    by one person of the team and accepted by another, and the warehouse is
+    reached by the service that loads deposits, never by the door.
+    """
+    trial = site.reidentification.rights
+    if trial is None or site.deposit is None:
+        pytest.skip("the inventory names no machine that deposits made-up patients")
+    problems = _differences(
+        {
+            "leaves before a decision": 409,
+            "leaves by who accepted": 409,
+            "leaves before being looked up": 409,
+            "is looked up, and leaves after": 200,
+            "is looked up, and restricted after": 200,
+            "a copy before it is asked for": 409,
+            "a copy is asked for": 303,
+            "is used no more": 303,
+            "leaves": 303,
+            "leaves twice": 409,
+            "a copy by who accepted": 409,
+            "a copy": 200,
+        },
+        dict(trial.statuses),
+    )
+    if trial.about != [PATIENT]:
+        problems.append(f"the copy is about {len(trial.about)} people, or not who asked")
+    if not trial.copied.get(site.deposit.source):
+        problems.append(f"the copy holds nothing of the last deposit: {trial.copied}")
+    if not trial.left:
+        problems.append("the door does not say that who asked to leave has left")
+    if not trial.restricted:
+        problems.append("the door does not say that who asked for it is used no more")
+    if trial.found_again != 0:
+        problems.append("who left is still in the table of correspondence")
+    # Whom that table forgot and the warehouse holds is told by
+    # `test_intake.py::test_whoever_opposes_is_not_in_the_warehouse`; here, that it was asked.
+    for host in site.topology.hosts:
+        intake = site.observations[host.name].intake
+        if intake is None:
+            continue
+        if intake["zones"]["held"] or not intake["zones"]["forgotten"]:
+            problems.append(f"the warehouse holds {intake['zones']['held']} who left")
+        withheld = intake["zones"]["restricted"]
+        if not withheld["people"] or withheld["kept"] != withheld["people"] or withheld["shown"]:
+            problems.append(f"of those whose data may not be used, the warehouse says: {withheld}")
+    stores = [
+        seen["store"]
+        for host in site.topology.hosts
+        if (seen := site.observations[host.name].traces) and seen["store"] is not None
+    ]
+    if not stores:
+        problems.append("the site has no trace collector")
+    for store in stores:
+        problems += [
+            f"request {one['request']} ({one['claim']}) left no trace"
+            for one, found in zip(trial.exercised, store["exercised"], strict=True)
+            if not found
+        ]
+    _none(problems)
+
+
+def test_copies_of_peoples_data_are_in_memory_for_the_door_alone(site: Site) -> None:
+    """What the warehouse answers waits in memory, and the door's account alone reads it."""
+    problems = []
+    teams = {
+        host.name: seen
+        for host in site.topology.hosts
+        if (seen := site.observations[host.name].team)
+    }
+    if not teams:
+        problems.append("no host keeps the restricted team's door")
+    for name, team in teams.items():
+        held, owned = team["answers"], {"owner": LOADS, "group": team["account"], "lists": []}
+        if held["filesystem"] != IN_MEMORY:
+            problems.append(f"{name}: copies are kept on `{held['filesystem']}`")
+        if held["folder"] != owned | {"mode": "0o2750"}:
+            problems.append(f"{name}: their folder is held as {held['folder']}")
+        problems += [
+            f"{name}: a copy is held as {one}"
+            for one in held["files"]
+            if one != owned | {"mode": "0o640"}
+        ]
+        if site.reidentification.rights is not None and not held["files"]:
+            problems.append(f"{name}: no copy is there: nothing shows how one is held")
+        service = team["answering"]
+        if service["User"] != LOADS or service["CapabilityBoundingSet"]:
+            problems.append(f"{name}: what makes them runs with more rights than it needs")
+        if service["Result"] != "success":
+            problems.append(f"{name}: its last run ended in `{service['Result']}`")
+        timer = team["answering_timer"]
+        if {state: timer[state] for state in RUNNING} != RUNNING:
+            problems.append(f"{name}: nothing looks for what people asked for: {timer}")
     _none(problems)
 
 

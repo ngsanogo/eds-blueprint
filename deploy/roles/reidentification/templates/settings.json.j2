@@ -11,5 +11,7 @@
     'host': hostvars[groups['nominative'] | first].eds_blueprint_address,
     'port': reidentification_database_port,
   },
+  'answers': intake_answers,
   'numberings': reidentification_doors.numberings,
+  'copy_within_days': reidentification_copy_within_days,
 } | to_nice_json(sort_keys=true) }}

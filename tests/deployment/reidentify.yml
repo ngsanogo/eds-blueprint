@@ -48,6 +48,12 @@
   become: true
   gather_facts: false
   tasks:
+    # Whose service puts there the copies that the door hands over.
+    - name: Find where deposits come in
+      ansible.builtin.import_role:
+        name: intake
+        tasks_from: describe
+
     - name: Find the door of the restricted team
       ansible.builtin.import_role:
         name: reidentification

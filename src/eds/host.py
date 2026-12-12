@@ -11,6 +11,7 @@ The deployment hands each host that needs it the product's code in one file
     python3 -I eds.pyz take-deposits
     python3 -I eds.pyz load-deposits
     python3 -I eds.pyz keep-to-retention
+    python3 -I eds.pyz answer-rights
     python3 -I eds.pyz lend-renewal | end-renewal
     python3 -I eds.pyz renew-keys [--check]
     python3 -I eds.pyz open-reidentification
@@ -258,6 +259,28 @@ def _keep_to_retention(settings: Path, credentials: Path) -> int:
         raise CannotError(f"nothing is destroyed tonight: {_about(error)}") from error
 
 
+def _answer_rights(settings: Path, credentials: Path) -> int:
+    from eds.intake.answers import Answers
+    from eds.intake.dictionary import platform_dictionary
+    from eds.intake.rights import answer_rights
+    from eds.intake.service import connector
+    from eds.intake.settings import SettingsError, read_settings
+
+    try:
+        held = read_settings(settings)
+        return _report(
+            answer_rights(
+                held.places(),
+                Answers(held.answers),
+                platform_dictionary(),
+                connector(held.databases, credentials),
+                lambda: datetime.now(UTC),
+            )
+        )
+    except SettingsError as error:
+        raise CannotError(str(error)) from error
+
+
 def _load_deposits(settings: Path, credentials: Path) -> int:
     from eds.intake.dictionary import platform_dictionary
     from eds.intake.service import connector, load_taken
@@ -377,6 +400,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "keep-to-retention", help="destroy what both zones have kept as long as they may"
     )
     commands.add_parser(
+        "answer-rights", help="do in the warehouse what people who exercise their rights asked for"
+    )
+    commands.add_parser(
         "lend-renewal", help="let the intake zone renew the keys of the table of correspondence"
     )
     commands.add_parser("end-renewal", help="take that right back")
@@ -407,6 +433,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _take_deposits(INTAKE)
             case "keep-to-retention":
                 return _keep_to_retention(INTAKE, _credentials())
+            case "answer-rights":
+                return _answer_rights(INTAKE, _credentials())
             case "lend-renewal" | "end-renewal":
                 return _lend_renewal(arguments.command == "lend-renewal")
             case "renew-keys":

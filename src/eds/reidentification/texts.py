@@ -9,7 +9,7 @@ from importlib import resources
 import yaml
 
 from eds.compliance.model import Model
-from eds.nominative.requests import Purpose
+from eds.nominative.requests import Claim, Purpose
 
 NARROW = re.compile(r" (?=[:;?!])")
 
@@ -17,6 +17,17 @@ NARROW = re.compile(r" (?=[:;?!])")
 class PurposeText(Model):
     label: str
     about: str
+
+
+class ClaimText(Model):
+    label: str
+    about: str
+    # What to know before it is carried out, what the button says, and what is shown meanwhile.
+    before: str
+    action: str
+    doing: str
+    # What has to be ticked first, when nothing brings back what it does.
+    final: str | None = None
 
 
 class Told(Model):
@@ -28,19 +39,26 @@ class Told(Model):
 
 class Texts(Model):
     purposes: dict[Purpose, PurposeText]
+    claims: dict[Claim, ClaimText]
     refusals: dict[str, str]
     problems: dict[str, str]
     told: dict[str, Told]
+    # What the copy of their data says to the person it is about.
+    copy_notice: tuple[str, ...]
+
+
+def french(text: str) -> str:
+    """Set with typographic apostrophes, and spaces that do not break before double punctuation."""
+    return NARROW.sub("\N{NO-BREAK SPACE}", text.replace("'", "\N{RIGHT SINGLE QUOTATION MARK}"))
 
 
 def _set(read: object) -> object:
-    """A typographic apostrophe, and a space that does not break before double punctuation."""
     if isinstance(read, dict):
         return {key: _set(value) for key, value in read.items()}
+    if isinstance(read, list):
+        return [_set(value) for value in read]
     if isinstance(read, str):
-        return NARROW.sub(
-            "\N{NO-BREAK SPACE}", read.replace("'", "\N{RIGHT SINGLE QUOTATION MARK}")
-        )
+        return french(read)
     return read
 
 

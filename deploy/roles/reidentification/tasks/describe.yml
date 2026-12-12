@@ -13,4 +13,6 @@
       certificate: "{{ reidentification_etc }}/service.crt"
       key: "{{ reidentification_etc }}/service.key"
       timer: "eds-blueprint-certificate-{{ reidentification_account }}.timer"
+      answers: "{{ intake_answers }}"
+      answering: eds-blueprint-rights.service
       renewal: "eds-blueprint-certificate-{{ reidentification_account }}.service"

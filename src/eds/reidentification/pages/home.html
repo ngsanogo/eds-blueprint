@@ -4,15 +4,21 @@
 {% for one in requests %}
 <li><a href="/demandes/{{ one.number }}">
 <span class="numero">n° {{ one.number }}</span>
-<span class="motif">{{ purposes[one.purpose].label }}</span>
+<span class="motif">{{ claims[one.claim].label if one.claim else purposes[one.purpose].label }}</span>
 <span>{{ one.reference }}</span>
 <span>{{ one.people | people }}</span>
 <span class="suite">
 {%- if one.accepted is none and one.open_until > now %}enregistrée par {{ one.recorded_by }}
 {%- elif one.accepted is none %}close sans décision
 {%- elif not one.accepted %}refusée par {{ one.decided_by }}
+{%- elif one.answered_at %}{{ "copie téléchargée" if one.claim.value == "access" else "exécutée" }} le {{ one.answered_at | moment }}
 {%- elif one.open_until > now %}ouverte jusqu’au {{ one.open_until | moment }}
+{%- elif one.claim and not one.exercise %}close sans avoir été exécutée
+{%- elif one.claim and one.claim.value == "access" %}close sans que la copie ait été téléchargée
 {%- else %}close, acceptée par {{ one.decided_by }}
+{%- endif %}
+{%- if one.claim and one.accepted is not false and not one.answered_at %}
+<span class="echeance{{ " tard" if one | due(copy_within) < today }}">réponse due le {{ one | due(copy_within) | day }}</span>
 {%- endif %}</span>
 </a></li>
 {% endfor %}

@@ -33,6 +33,9 @@ intake_transit: /var/lib/eds-blueprint-intake
 # What the service reads (`INTAKE` in src/eds/host.py).
 intake_settings: /etc/eds-blueprint/intake.json
 intake_catalogue: /etc/eds-blueprint/sources.yaml
+# Where the copies of their data people asked for wait for the restricted team
+# (role `reidentification`): in memory, and gone with the request.
+intake_answers: /run/eds-blueprint-rights
 # The door: an SSH server apart from the administrators', for files alone.
 intake_door: /etc/eds-blueprint/deposits_sshd_config
 intake_door_keys: /etc/eds-blueprint/deposits-keys
