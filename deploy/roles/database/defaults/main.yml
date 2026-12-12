@@ -63,6 +63,9 @@ database_zones:
       - database: workspaces
         account: eds_extraction
         hosts: ["{{ groups['warehouse'] | first }}"]
+    local:
+      - database: workspaces
+        account: eds_airlock
 # The one this host keeps, which bears its zone's name. The flow matrix's
 # check lets no host be of both zones.
 database_zone: >-

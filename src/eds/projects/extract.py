@@ -319,6 +319,7 @@ def _withdraw(warehouse: Connection, workspace: Connection, slug: str, schema: s
                     sql.Identifier(schema), sql.Identifier(role)
                 )
             )
+            workspace.execute("select study.close_membership(%s, %s)", [slug, str(member)])
 
 
 def _create(

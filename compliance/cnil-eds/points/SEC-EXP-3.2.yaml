@@ -9,14 +9,15 @@ allows_na: true
 type: technical
 component: airlock
 phase: 4
-state: planned
-planned: >-
-  Un export que les contrôles automatiques refusent sera mis en quarantaine et signalé ; seul un
-  vérificateur habilité pourra le libérer après contrôle manuel.
+state: delivered
+response: >-
+  Un export que les contrôles refusent reste en quarantaine et est signalé. L'acceptation ordinaire
+  ne le libère pas. Seul un rôle habilité à revoir, distinct du demandeur, le libère, et cette
+  revue est enregistrée.
 proofs:
 - id: failed-export-quarantined
   scope: product
   claim: >-
-    Un export que les contrôles automatiques refusent est mis en quarantaine, déclenche une alerte
-    et ne peut être libéré que par un vérificateur habilité.
-  test: null
+    Un export que les contrôles automatiques refusent reste en quarantaine, est signalé, et ne peut
+    être libéré que par un rôle habilité à le revoir, distinct du demandeur.
+  test: tests/airlock/test_release.py::test_a_failed_file_stays_until_someone_else_reviews_it

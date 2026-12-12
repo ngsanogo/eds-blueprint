@@ -81,9 +81,10 @@ DATABASES = {
         name="workspaces",
         package="eds.workspaces",
         owner="eds_workspaces_owner",
-        accounts=("eds_extraction",),
+        accounts=("eds_extraction", "eds_airlock"),
         fed_by="eds_extraction",
         fed_from="warehouse",
+        local=("eds_airlock",),
     ),
 }
 
