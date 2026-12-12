@@ -53,6 +53,11 @@ def connector(settings: Settings) -> Callable[[], Connection]:
         sslkey=str(settings.key),
         connect_timeout=CONNECT_SECONDS,
         options=f"-c statement_timeout={STATEMENT_SECONDS}s",
+        # A server that stops answering is given up on after a minute; one
+        # that works for a minute on a statement is not.
+        keepalives_idle=30,
+        keepalives_interval=10,
+        keepalives_count=3,
         autocommit=True,
     )
 
