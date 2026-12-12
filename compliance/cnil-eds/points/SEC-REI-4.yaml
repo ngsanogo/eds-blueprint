@@ -20,8 +20,8 @@ proofs:
 - id: reidentification-team-only
   scope: deployment
   claim: >-
-    Sur le site déployé, seuls les titulaires du profil de ré-identification peuvent enregistrer une
-    demande, en décider ou consulter une identité.
+    La porte ne laisse enregistrer une demande, en décider ou consulter une identité qu'aux
+    titulaires du profil de ré-identification.
   test: tests/deployment/test_reidentification.py::test_only_the_restricted_team_comes_in
 evidence:
 - kind: site-document

@@ -17,8 +17,7 @@ response: >-
   que prévoient SEC-REI-1 et SEC-REI-3) et sa référence, puis acceptée par une seconde personne. La
   base écrit chaque consultation dans un registre, avec la demande, la date et le nombre de
   personnes, et dans le journal du serveur, donc dans l'entrepôt de traces : qui consulte ne peut pas
-  l'y effacer, et elle y reste le temps de conservation des traces (SEC-JOU-4). Le compte qui dépose
-  les identités ne peut pas les relire.
+  l'y effacer en annulant sa transaction. Le compte qui dépose les identités ne peut pas les relire.
 establishment: >-
   Le délégué à la protection des données de l'établissement revoit les motifs d'accès.
 proofs:

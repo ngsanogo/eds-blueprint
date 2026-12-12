@@ -40,7 +40,8 @@ proofs:
 - id: requests-are-the-only-way
   scope: deployment
   claim: >-
-    Sur le site déployé, une identité ne s'obtient pas sans demande acceptée par une seconde personne.
+    Le compte de la porte n'obtient une identité que pour une demande dont le service donne les deux
+    noms, celui qui l'a enregistrée et celui qui l'a acceptée.
   test: tests/deployment/test_reidentification.py::test_an_identity_needs_a_request_another_person_accepted
 evidence:
 - kind: generated-report
