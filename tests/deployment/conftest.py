@@ -86,7 +86,7 @@ def site(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactor
     )
     # A source deposits before the site is observed: nothing of it may be left in transit.
     deposit = try_deposit(inventory, listed, topology, matrix, tmp_path_factory.mktemp("deposit"))
-    observations, held_root = observe(
+    observations, held_root, during = observe(
         inventory,
         targets,
         topology,
@@ -103,6 +103,7 @@ def site(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactor
         internet=internet,
         root=held_root,
         observations=observations,
+        during=during,
         access=access,
         directory=directory,
         deposit=deposit,

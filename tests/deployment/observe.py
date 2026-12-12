@@ -601,6 +601,8 @@ def certificate_state(pki: dict[str, Any], timeout: float) -> dict[str, Any]:
     held = Path(pki["certificate"])
     timer = unit_state(pki["timer"])
     state: dict[str, Any] = {
+        # How old it is, is judged as of now, and not of when the proofs are read.
+        "read_at": datetime.now(UTC).isoformat(),
         "certificate": held.read_text() if held.is_file() else None,
         "root": Path(pki["root"]).read_text() if Path(pki["root"]).is_file() else None,
         "timer_enabled": timer["enabled"],
