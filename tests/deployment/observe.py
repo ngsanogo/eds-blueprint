@@ -563,14 +563,19 @@ def session(
     side of the handshake is over: its refusal comes as an alert on the first
     read. A service that keeps the session says nothing, or speaks first. A
     database is told which account of which database is `wanted`.
+
+    A caller turned away says whether it was while the session opened, or once
+    it believed it open.
     """
     if wanted is not None:
         context.set_alpn_protocols([POSTGRESQL])
+    turned_away = "opening"
     try:
         with (
             socket.create_connection(target, timeout=timeout) as raw,
             context.wrap_socket(raw, server_hostname=target[0]) as secured,
         ):
+            turned_away = "open"
             if wanted is not None:
                 secured.sendall(opening(wanted))
                 return answered(secured)
@@ -582,7 +587,7 @@ def session(
     except TimeoutError:
         return {"outcome": "unanswered", "detail": "no answer"}
     except (ssl.SSLError, OSError) as error:
-        return {"outcome": "ended", "detail": str(error)}
+        return {"outcome": "ended", "detail": str(error), "while": turned_away}
 
 
 def unit_state(unit: str) -> dict[str, str]:

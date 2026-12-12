@@ -96,6 +96,15 @@
         mode: "0600"
       register: traces_sessions_configuration
 
+    - name: Say how the store speaks TLS
+      ansible.builtin.template:
+        src: sessions-tls.cnf.j2
+        dest: "{{ traces_sessions_tls }}"
+        owner: root
+        group: root
+        mode: "0600"
+      register: traces_sessions_protocol
+
     - name: Install the store's service
       ansible.builtin.template:
         src: eds-blueprint-sessions.service.j2
@@ -108,6 +117,7 @@
           description: Store of administrators' sessions
           configuration: /etc/eds-blueprint/sessions.conf
           store: "{{ traces_sessions_store }}"
+          tls: "{{ traces_sessions_tls }}"
       register: traces_sessions_unit_file
 
     - name: Create the directory of what follows a renewed certificate
@@ -137,8 +147,9 @@
         enabled: true
         daemon_reload: "{{ traces_sessions_unit_file is changed or traces_sessions_renewal is changed }}"
         state: >-
-          {{ 'restarted' if traces_sessions_unit_file is changed
+          {{ 'restarted' if traces_sessions_unit_file is changed or traces_sessions_protocol is changed
              else 'reloaded' if traces_sessions_configuration is changed or traces_sessions_trust is changed
+             or pki_host_enrolled | default(false)
              else 'started' }}
 
     - name: Wait until the store of sessions listens

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A host that was off for more than a week can be deployed to again** ([ADR 15](docs/adr/0015-administrators-access.md)). Its certificate had expired, the store of administrators' sessions refused it, and sudo refused every command there. It now records on the host itself, and the next deployment gives the host another certificate, which the collector's services take up at once.
 - **Requests** ([ADR 29](docs/adr/0029-requests.md); points SEC-REI-1, SEC-REI-5, 5.5 and 9.6, each in part). The nominative zone's database answers who someone is for a request alone: one person records why, under which reference and about whom, another accepts or refuses it, and the first opens it for a week. Whom a request names is forgotten once it is closed. No screen records a request yet.
 - **Renewed keys** ([ADR 28](docs/adr/0028-renewed-keys.md); SEC-LOG-2 in part). `renew.yml` puts the table of correspondence and the register of oppositions under two new keys, in one transaction: nobody loses their pseudonym. Cut short, or run after a restore of the nominative zone, it takes up from the keys the table says it is under. The right to read every identity is lent to the service for that run alone.
 - **Completeness.** Every week the warehouse's host writes, for each source, type of stay and table, the share of the stays that have a row, since when it is at its usual level, and the months it falls below half of it: a gap in what a source extracted, which no row shows. The report holds no row, and no number below eleven.

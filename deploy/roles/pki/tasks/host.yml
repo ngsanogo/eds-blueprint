@@ -46,8 +46,14 @@
   changed_when: false
   failed_when: false
 
+# What listens with the host's certificate may still hold the one before, which
+# had expired: the roles of those services look at this.
+- name: Say whether the host has to be given another
+  ansible.builtin.set_fact:
+    pki_host_enrolled: "{{ pki_held.results | map(attribute='rc') | select | list | length > 0 }}"
+
 - name: Enrol the host
-  when: pki_held.results | map(attribute='rc') | select | list | length > 0
+  when: pki_host_enrolled
   block:
     - name: Read the password of the key that signs enrolment tokens
       ansible.builtin.include_role:

@@ -278,6 +278,31 @@ def test_every_session_as_root_is_recorded_in_the_store_of_sessions(site: Site) 
     _none(problems)
 
 
+def test_a_host_whose_certificate_the_store_refuses_is_still_administered(site: Site) -> None:
+    """The collector refuses a certificate while the session opens, not once it is open.
+
+    sudo then turns to the sessions its host holds: whoever comes to give
+    another certificate to a host that was off for too long can act as root.
+    Refused later, sudo would stop there, and so would the deployment.
+    """
+    problems = []
+    for host in site.topology.hosts:
+        tried = [
+            one
+            for one in (site.observations[host.name].pki or {}).get("sessions", [])
+            if one["flow"] == "sessions"
+        ]
+        if not tried:
+            problems.append(f"{host.name}: did not try the store of sessions")
+        problems += [
+            f"{host.name}: the store refuses a certificate too late for sudo to turn elsewhere: "
+            f"{one['with_a_stranger']}"
+            for one in tried
+            if one["with_a_stranger"].get("while") != "opening"
+        ]
+    _none(problems)
+
+
 def test_the_trace_store_names_who_came_in_and_what_they_ran_as_root(site: Site) -> None:
     """Each server's own lines reach the trace store: the bastion and every server name the
     certificate an administrator came in with (its identifier is the person's name, with its

@@ -5,6 +5,9 @@ Wants=network-online.target
 StartLimitIntervalSec=0
 
 [Service]
+{% if traces_sessions_unit.tls is defined %}
+Environment=OPENSSL_CONF={{ traces_sessions_unit.tls }}
+{% endif %}
 ExecStart=/usr/sbin/sudo_logsrvd --no-fork --file {{ traces_sessions_unit.configuration }}
 # Reads its configuration and its certificate again; sessions being recorded go on.
 ExecReload=/bin/kill -HUP $MAINPID

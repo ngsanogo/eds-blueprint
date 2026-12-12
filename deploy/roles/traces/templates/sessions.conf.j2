@@ -10,7 +10,6 @@ tls_key = {{ traces_certificate }}/host.key
 tls_checkpeer = true
 tls_verify = true
 tls_ciphers_v12 = {{ traces_sessions_tls12 | join(':') }}
-tls_ciphers_v13 = {{ traces_sessions_tls13 | join(':') }}
 
 [iolog]
 iolog_dir = {{ traces_sessions_store }}/%{hostname}/%Y-%m-%d
