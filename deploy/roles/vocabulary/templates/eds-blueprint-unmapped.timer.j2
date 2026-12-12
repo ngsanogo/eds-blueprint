@@ -1,0 +1,9 @@
+[Unit]
+Description=List every week the codes of the warehouse that no concept answers
+
+[Timer]
+OnCalendar={{ vocabulary_listed }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

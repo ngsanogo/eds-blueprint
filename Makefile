@@ -83,6 +83,8 @@ lab-up: ## Start the lab: five Debian 13 hosts and the hospital's side, its dire
 	cp .lab/sources/dossier-patient.pub .lab/sources/keys/
 	test -f .lab/sources/sources.yaml || (uv run eds intake example --patients 1 --out .lab/sources/example >/dev/null \
 		&& mv .lab/sources/example/sources.yaml .lab/sources/sources.yaml && rm -r .lab/sources/example)
+	mkdir -p -m 0700 .lab/vocabulary
+	test -f .lab/vocabulary/athena.zip || uv run python -m tests.warehouse.vocabulary .lab/vocabulary
 	$(LAB) up --detach --build --wait
 	$(LAB) exec site cut -d ' ' -f 1,2 /etc/ssh/ssh_host_ed25519_key.pub > .lab/backup-storage-host-key
 	mkdir -p -m 0700 .lab/directory

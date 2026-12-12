@@ -14,7 +14,7 @@ Delivered, in this repository today:
 
 - **The registry and its gate**: the 116 points of the check-list under [`compliance/`](compliance/), each with its state, its proofs and what only the hospital can supply; `eds registry check` validates it and `eds gate` refuses a change whose proofs are not green.
 - **The dossier generator**: `eds audit` answers the check-list point by point from the recorded proofs and a site's declarations.
-- **Ten Ansible roles** under [`deploy/roles/`](deploy/roles/). The deployment proofs under [`tests/deployment/`](tests/deployment/) check, on an installation, what they install:
+- **Eleven Ansible roles** under [`deploy/roles/`](deploy/roles/). The deployment proofs under [`tests/deployment/`](tests/deployment/) check, on an installation, what they install:
   - `filtering`: a default-deny firewall on every host, generated from a declared flow matrix;
   - `software`: what does not come from Debian, installed from a lock of versions and checksums;
   - `pki`: the site's internal authority, TLS between hosts, certificates that renew themselves;
@@ -22,12 +22,13 @@ Delivered, in this repository today:
   - `traces`: every host's journal collected in one store, kept for a bounded time, and reviewed every month by a program that selects what a person must read;
   - `identity`: sign-in with a password and a second factor, reading the establishment's directory;
   - `database`: the databases of the nominative zone and of the warehouse, each on its own server, which the intake zone's certificate alone opens, and the identity provider's;
+  - `vocabulary`: what the codes of the warehouse mean, from the two files a site gives;
   - `intake`: the door where each source deposits its files, and the service that checks, pseudonymises and loads them;
   - `backup`: nightly backups encrypted on the host, and a restore rehearsed apart;
   - `administration`: a bastion, SSH certificates for named administrators, recorded root sessions.
 - **The deposit format** of the warehouse: a closed data dictionary drawn from the [common core of French hospital warehouses](docs/adr/0020-deposit-format.md), and `eds intake check`, which refuses whatever it does not declare. The same check runs on a site, on every deposit.
 - **Pseudonymisation**: an accepted deposit parted in two, identities sealed in a [table of correspondence](docs/adr/0021-pseudonyms.md) and rows that bear pseudonyms drawn at random.
-- **The warehouse's tables and their loading**: [OMOP CDM 5.4](docs/adr/0022-warehouse.md), where every field that could name someone is held empty by the database, worked out from the deposits it keeps beside. The product brings no OMOP vocabulary: a site obtains its own.
+- **The warehouse's tables and their loading**: [OMOP CDM 5.4](docs/adr/0022-warehouse.md), where every field that could name someone is held empty by the database, worked out from the deposits it keeps beside. The product brings no OMOP vocabulary: a site obtains its own, and deploying applies it, with what the site maps itself.
 - **The lab**: the smallest installation on one machine, in containers, to deploy on and prove against.
 
 Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), retention, the register of oppositions, the researchers' workspaces, the export airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
@@ -106,6 +107,8 @@ cd deploy && uv run ansible-playbook --inventory inventories/<site> rehearse.yml
 The nominative zone and the warehouse each keep a PostgreSQL database on the first host of their zone ([ADR 23](docs/adr/0023-zone-databases.md)), which the certificate of the intake zone's host opens and no password does. A site whose server has the memory for it says so to PostgreSQL in its inventory, for that host: `database_settings: {shared_buffers: 16GB, work_mem: 128MB}`.
 
 Each source of the warehouse deposits its files over SFTP, in a folder of its own on the intake zone's host, and reads there what became of them ([ADR 24](docs/adr/0024-intake-service.md)). A site declares its sources in a catalogue its committee validates (`eds intake sources` checks it, `intake_sources` names it), hands over each one's public key as `<source>.pub` (`intake_keys_dir`), and gives their addresses (`source-systems` in `eds_blueprint_externals`). `eds intake dictionary` prints what a source's team needs to write a deposit and send it. Until a source is declared, the door lets nobody in.
+
+A code of the warehouse means something once the site gives it a vocabulary ([ADR 25](docs/adr/0025-vocabulary.md)). The site downloads one from OHDSI's [Athena](https://athena.ohdsi.org), with at least CIM10, ICD10, CCAM, LOINC, ATC, UCUM and the standard vocabularies they map to, and names the archive in its inventory (`vocabulary_archive`). The codes no concept answers are listed every week on the warehouse's host, in `/var/lib/eds-blueprint-vocabulary/unmapped.csv` (at once with `systemctl start eds-blueprint-unmapped`): filled in, that list is the site's own map (`vocabulary_map`). Both are applied at the next deployment, whole or not at all.
 
 On the first of every month (or every Monday, `traces_review_every: week`), the trace collector writes the report of the traces it received the month before: a program selects repeated failures, access outside the site's working hours (`traces_review_working_hours`), unusual volumes, gaps in the collection, and what administrators did; a holder of the `trace-reviewer` profile reads each report and signs it ([ADR 19](docs/adr/0019-trace-review.md)). Reports are kept, and purged, like the traces they quote. The report of other days, at the end of a project's entitlement for instance, is asked for on demand; every report the collector keeps is handed over to `review_handover_dir`:
 

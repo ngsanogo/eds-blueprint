@@ -7,7 +7,8 @@ from typing import Any
 
 from psycopg import Connection
 
-from eds.warehouse.loading import load, rebuild
+from eds.warehouse.loading import load
+from eds.warehouse.omop import rebuild
 from tests.databases import ask
 from tests.intake.deposits import Deposit
 from tests.warehouse.conftest import Open, Pseudonymise
@@ -194,7 +195,7 @@ def test_every_kind_of_record_says_how_it_was_recorded(
 def test_the_product_writes_no_concept_number() -> None:
     folder = Path(__file__).parents[2] / "src/eds/warehouse/transforms"
     files = sorted(folder.glob("*.sql"))
-    assert len(files) == 3
+    assert len(files) == 4
     for file in files:
         text = "\n".join(
             line.partition("--")[0] for line in file.read_text(encoding="utf-8").splitlines()

@@ -13,8 +13,9 @@ from psycopg.sql import SQL, Identifier
 from eds.intake.deposit import RefusedDepositError
 from eds.intake.dictionary import PATIENT, STAY, Reaches, platform_dictionary
 from eds.intake.values import Kind
-from eds.warehouse import loading
-from eds.warehouse.loading import LoadRefusedError, load, rebuild
+from eds.warehouse import loading, omop
+from eds.warehouse.loading import LoadRefusedError, load
+from eds.warehouse.omop import rebuild
 from tests.databases import ask
 from tests.intake.deposits import EXTRACTED, Deposit, Rows
 from tests.warehouse.conftest import Open, Pseudonymise
@@ -537,7 +538,7 @@ def test_a_failure_leaves_the_warehouse_as_it_was(
     loader, owner = warehouse(LOADS), warehouse(None)
     load(pseudonymised(deposit), loader)
     before = said(owner)
-    real = loading._transform
+    real = omop.transform
 
     def fails(connection: Connection, *names: str) -> None:
         real(connection, *names)
@@ -545,7 +546,7 @@ def test_a_failure_leaves_the_warehouse_as_it_was(
 
     later(deposit, "20261230-1")
     deposit.change("mesure", lambda rows: rows[0].update(valeur="61.5"))
-    monkeypatch.setattr(loading, "_transform", fails)
+    monkeypatch.setattr(loading, "transform", fails)
     with pytest.raises(RuntimeError):
         load(pseudonymised(deposit), loader)
     assert said(owner) == before

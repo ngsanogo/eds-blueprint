@@ -25,6 +25,7 @@ from eds.intake.transit import Said
 from eds.nominative.keys import Keys
 from tests.databases import Server
 from tests.intake.test_transit import Door
+from tests.warehouse.vocabulary import CONCEPTS, VERSION, athena, write_archive
 
 
 @pytest.fixture
@@ -36,7 +37,7 @@ def local(server: Server, monkeypatch: pytest.MonkeyPatch) -> Server:
         made.append(asked)
         assert asked["host"] == "/run/postgresql"
         assert asked["connect_timeout"] == host.CONNECT_SECONDS
-        return server.connect(str(asked["dbname"]))
+        return server.connect(str(asked["dbname"]), options=str(asked.get("options", "")))
 
     monkeypatch.setattr(psycopg, "connect", connect)
     return server
@@ -79,6 +80,60 @@ def test_the_file_runs_by_itself(tmp_path: Path) -> None:
     )
     assert done.returncode == 0, done.stderr
     assert "nominative" in done.stdout
+
+
+ROLES = Path(__file__).parents[1] / "deploy" / "roles"
+# What Debian's packages are imported as.
+IMPORTED_AS = {
+    "python3-cryptography": "cryptography",
+    "python3-psycopg": "psycopg",
+    "python3-pydantic": "pydantic",
+    "python3-yaml": "yaml",
+}
+# A host that has Python and these libraries alone.
+BARE_HOST = """
+import sys
+
+class Absent:
+    def find_spec(self, name, path=None, target=None):
+        if name in {absent}:
+            raise ModuleNotFoundError(f"this host has no {{name}}", name=name)
+
+sys.meta_path.insert(0, Absent())
+from eds.host import main
+main({command})
+"""
+
+
+@pytest.mark.parametrize(
+    ("role", "command"),
+    [
+        ("database", ["prepare-database", "warehouse"]),
+        ("vocabulary", ["load-vocabulary"]),
+        ("vocabulary", ["list-unmapped"]),
+        ("intake", ["draw-keys"]),
+        ("intake", ["take-deposits"]),
+        ("intake", ["load-deposits"]),
+    ],
+)
+def test_a_role_installs_what_the_command_it_runs_needs(role: str, command: list[str]) -> None:
+    """The product's code, and the libraries it imports: no more are on the host."""
+    tasks = yaml.safe_load((ROLES / role / "tasks" / "main.yml").read_text(encoding="utf-8"))
+    (installed,) = [
+        task["vars"]["software_libraries"]
+        for task in tasks
+        if task.get("ansible.builtin.import_role") == {"name": "software", "tasks_from": "product"}
+    ]
+    absent = set(IMPORTED_AS.values()) - {IMPORTED_AS[library] for library in installed}
+    done = subprocess.run(  # noqa: S603 - this Python, with a program written here
+        [sys.executable, "-c", BARE_HOST.format(absent=absent | {"jinja2"}, command=command)],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    # There is nothing to do here for most of them: they say so, and miss no library.
+    assert "ModuleNotFoundError" not in done.stderr, done.stderr
 
 
 def test_preparing_a_database_says_what_it_changed_once(
@@ -221,3 +276,56 @@ def test_keys_drawn_for_a_new_table_are_two_and_new(capsys: pytest.CaptureFixtur
         drawn.append(json.loads(capsys.readouterr().out))
     assert [set(keys) for keys in drawn] == [{"sealing", "finding"}] * 2
     assert len({key for keys in drawn for key in keys.values()}) == 4
+
+
+def test_the_warehouses_host_applies_what_the_site_gives(
+    local: Server,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    """Says what its codes mean, once; and what is wrong with a file, in one line."""
+    monkeypatch.setitem(DATABASES, "warehouse", DATABASES["warehouse"]._replace(name="meaning"))
+    monkeypatch.setattr(host, "VOCABULARY", tmp_path)
+    assert host.main(["prepare-database", "warehouse"]) == 0
+    capsys.readouterr()
+    assert host.main(["load-vocabulary"]) == host.CANNOT_RUN
+    assert capsys.readouterr().err == (
+        f"the vocabulary is not applied: No such file or directory: {tmp_path}/athena.zip\n"
+    )
+    write_archive(tmp_path / "athena.zip", athena())
+    assert host.main(["load-vocabulary"]) == 0
+    said = capsys.readouterr().out
+    assert said.startswith(f"vocabulary {VERSION}: {len(CONCEPTS)} concepts\n")
+    assert "it holds no CCAM: its codes mean nothing yet\n" in said
+    assert host.main(["load-vocabulary"]) == 0
+    assert capsys.readouterr().out == ""
+    (tmp_path / "unmapped.csv").unlink()
+    assert host.main(["list-unmapped"]) == 0
+    # Nobody is in this warehouse: no code to speak of, and a list all the same.
+    assert capsys.readouterr().out == ""
+    assert (tmp_path / "unmapped.csv").read_text(encoding="utf-8").count("\n") == 1
+    (tmp_path / "map.csv").write_text("a;b\n", encoding="utf-8")
+    assert host.main(["load-vocabulary"]) == host.CANNOT_RUN
+    assert capsys.readouterr().err.startswith("the site's file has other columns than")
+
+
+def test_a_fault_of_the_warehouse_is_told_without_the_row_it_quotes(
+    local: Server,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    monkeypatch.setitem(DATABASES, "warehouse", DATABASES["warehouse"]._replace(name="broken"))
+    monkeypatch.setattr(host, "VOCABULARY", tmp_path)
+    assert host.main(["prepare-database", "warehouse"]) == 0
+    with local.connect("broken") as owner:
+        owner.execute("alter table core.vocabulary add check (version = 'other')")
+    write_archive(tmp_path / "athena.zip", athena())
+    capsys.readouterr()
+    assert host.main(["load-vocabulary"]) == host.CANNOT_RUN
+    assert capsys.readouterr().err == "the vocabulary is not applied: CheckViolation (23514)\n"
+    with local.connect("broken") as owner:
+        owner.execute("drop table core.diagnostic")
+    assert host.main(["list-unmapped"]) == host.CANNOT_RUN
+    assert capsys.readouterr().err == "the list is the one before: UndefinedTable (42P01)\n"

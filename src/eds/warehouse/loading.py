@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from importlib import resources
 
 from psycopg import Connection, sql
 
@@ -21,10 +20,7 @@ from eds.intake.deposit import Rule
 from eds.intake.dictionary import DataField, Dictionary, Reaches, Table
 from eds.intake.pseudonymise import Kept, PseudonymisedDeposit
 from eds.intake.values import Kind
-
-PACKAGE = "eds.warehouse"
-# One deposit at a time. The number has no meaning.
-LOCK = 8_421_003
+from eds.warehouse.omop import LOCK, count_touched, transform
 
 _TYPES = {Kind.DATE: "date", Kind.MOMENT: "timestamp", Kind.NUMBER: "numeric"}
 
@@ -86,18 +82,6 @@ def _copied(given: PseudonymisedDeposit, table: Table) -> Iterator[tuple[Kept, .
         )
 
 
-def _transform(connection: Connection, *names: str) -> None:
-    for name in names:
-        file = resources.files(PACKAGE).joinpath("transforms", name)
-        # The product's own file: nothing from outside is ever put in it.
-        connection.execute(file.read_bytes())
-
-
-def _count(connection: Connection) -> int:
-    row = connection.execute("select count(*) from touched").fetchone()
-    return int(row[0]) if row else 0
-
-
 def _refuse_out_of_order(given: PseudonymisedDeposit, connection: Connection) -> None:
     last = connection.execute(
         "select name, extracted_at from core.deposit where source = %s "
@@ -157,22 +141,6 @@ def load(given: PseudonymisedDeposit, connection: Connection) -> Loaded:
                         rows_in.write_row(row)
                 rows[table.id] = cursor.rowcount
             connection.execute(sql.SQL("analyze {}").format(_incoming(table)))
-        _transform(connection, "1_core.sql", "2_concepts.sql", "3_omop.sql")
-        people = _count(connection)
+        transform(connection, "0_kinds.sql", "1_core.sql", "2_concepts.sql", "3_omop.sql")
+        people = count_touched(connection)
     return Loaded(source=given.source, deposit=given.deposit, rows=rows, people=people)
-
-
-def rebuild(connection: Connection) -> int:
-    """Works the OMOP tables out again for everyone; returns how many people.
-
-    To be called once the site has changed its vocabulary, or what it maps.
-    """
-    with connection.transaction():
-        connection.execute("select pg_advisory_xact_lock(%s)", [LOCK])
-        connection.execute(
-            "create temp table touched on commit drop as "
-            "select distinct patient_id as person_id from core.patient"
-        )
-        connection.execute("analyze touched")
-        _transform(connection, "2_concepts.sql", "3_omop.sql")
-        return _count(connection)

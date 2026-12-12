@@ -109,6 +109,8 @@ class Observation:
     databases: dict[str, Any] | None
     # On the host deposits come in at: where they pass, and who gets at them.
     intake: dict[str, Any] | None
+    # On the warehouse's host: the site's vocabulary, and what it gives the codes.
+    vocabulary: dict[str, Any] | None
     # On a host that saves: one more backup, what reached the storage, and a
     # restore of it rehearsed apart.
     backups: dict[str, Any] | None
@@ -307,6 +309,7 @@ def observe(
             administration=seen["administration"],
             databases=seen["databases"],
             intake=seen["intake"],
+            vocabulary=seen["vocabulary"],
             backups=seen["backups"],
             rehearsal=seen["rehearsal"],
         )

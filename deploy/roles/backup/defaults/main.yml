@@ -60,17 +60,38 @@ backup_components:
           SELECT (SELECT count(*) FROM public.eds_migration)
           + (SELECT count(*) FROM correspondence.person)
           + (SELECT count(*) FROM correspondence.consultation)
+  # Its vocabulary is saved as the site gave it, once, and not as millions of
+  # rows every night: after a restore, the deployment applies it again.
   - id: warehouse
     what: the warehouse, what was deposited and OMOP
     host: "{{ groups['warehouse'] | first }}"
+    sources: [/var/lib/eds-blueprint-vocabulary]
     dumps:
-      - argv: [runuser, --user, postgres, --, pg_dump, --format=custom, warehouse]
+      - argv:
+          - runuser
+          - --user
+          - postgres
+          - --
+          - pg_dump
+          - --format=custom
+          - --exclude-table-data=core.vocabulary
+          - --exclude-table-data=omop.concept
+          - --exclude-table-data=omop.concept_ancestor
+          - --exclude-table-data=omop.concept_class
+          - --exclude-table-data=omop.concept_relationship
+          - --exclude-table-data=omop.concept_synonym
+          - --exclude-table-data=omop.domain
+          - --exclude-table-data=omop.drug_strength
+          - --exclude-table-data=omop.relationship
+          - --exclude-table-data=omop.source_to_concept_map
+          - --exclude-table-data=omop.vocabulary
+          - warehouse
         into: /var/backups/eds-blueprint/warehouse/warehouse.dump
         counted: >-
           SELECT (SELECT count(*) FROM public.eds_migration)
           + (SELECT count(*) FROM core.deposit)
           + (SELECT count(*) FROM omop.person)
-          + (SELECT count(*) FROM omop.concept)
+          + (SELECT count(*) FROM omop.measurement)
   # Written to while they are saved: a file may grow, or change, after its copy.
   - id: traces
     what: the traces and the administrators' sessions

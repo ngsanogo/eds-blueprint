@@ -1,0 +1,22 @@
+# What a code means in the warehouse: the vocabulary the site obtained from
+# OHDSI, and what it maps itself (ADR 25).
+
+# Set by the site's inventory, on the machine that deploys:
+#   vocabulary_archive   the archive OHDSI's site Athena gave the site, as
+#                        downloaded. Without it everything is loaded, and no
+#                        code has a concept.
+#   vocabulary_map       the site's own file, for the codes the archive maps to
+#                        nothing and for those it corrects: comma-separated
+#                        text in UTF-8, whose columns are `source_vocabulary_id`,
+#                        `source_code`, `target_concept_id` and, if the site
+#                        wants, `source_code_description` and `rows`. The list
+#                        of codes without a concept, which the warehouse's
+#                        host keeps and makes again every week, is such a file.
+
+# Where the host keeps them, and that list: `VOCABULARY` in src/eds/host.py.
+vocabulary_folder: /var/lib/eds-blueprint-vocabulary
+# The account of the database server, which applies them.
+vocabulary_account: postgres
+# When that list is made again (systemd calendar): sources deposit new codes.
+# `systemctl start eds-blueprint-unmapped` makes it at once.
+vocabulary_listed: "Sun *-*-* 05:00:00"

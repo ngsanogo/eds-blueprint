@@ -228,6 +228,14 @@ LINKS = (
     "union all select 'extension', extname from pg_extension where extname <> 'plpgsql' "
     "order by 1, 2;"
 )
+# Which vocabulary the OMOP tables were worked out with, and what it gives them.
+APPLIED = "select encode(archive, 'hex'), coalesce(encode(map, 'hex'), '') from core.vocabulary;"
+GIVEN_MEANING = (
+    "select (select count(*) from omop.concept), "
+    "(select count(*) from omop.source_to_concept_map), "
+    "(select count(*) from omop.person "
+    "where gender_concept_id = 0 and gender_source_value in ('h', 'f'));"
+)
 # The service of the intake zone, and what is asked of systemd about it.
 INTAKE_UNITS = (
     "eds-blueprint-deposits.service",
@@ -1643,20 +1651,19 @@ def door_settings(settings: str) -> dict[str, str]:
     return dict(line.split(" ", 1) for line in said.splitlines() if " " in line)
 
 
+def unit_properties(name: str) -> dict[str, str]:
+    """What systemd says of a unit."""
+    said = (output_of([*UNIT_STATE, name]) or "").splitlines()
+    return dict(line.split("=", 1) for line in said if "=" in line)
+
+
 def intake_state(intake: dict[str, Any]) -> dict[str, Any]:
     """Where deposits pass, who gets at them, and what the service that loads them runs with."""
     deposits, transit = Path(intake["deposits"]), Path(intake["transit"])
     door = intake["door"]
     confined = sorted(deposits.glob("source-*"))
     settings = door_settings(intake["settings"])
-    units = {
-        name: dict(
-            line.split("=", 1)
-            for line in (output_of([*UNIT_STATE, name]) or "").splitlines()
-            if "=" in line
-        )
-        for name in INTAKE_UNITS
-    }
+    units = {name: unit_properties(name) for name in INTAKE_UNITS}
     return {
         "transit": in_transit([*(folder / door["incoming"] for folder in confined), transit]),
         "folders": {str(path): held_as(path) for path in (*deposits.parents, deposits, transit)},
@@ -1679,6 +1686,32 @@ def intake_state(intake: dict[str, Any]) -> dict[str, Any]:
         "units": units,
         "keys": kept_in_memory(Path(intake["keys"])),
         "certificate": closed_to_others(Path(intake["certificate"], "host.key")),
+    }
+
+
+def digest_of(file: Path) -> str:
+    """A file's SHA-256; nothing when there is no such file."""
+    if not file.is_file():
+        return ""
+    with file.open("rb") as held:
+        return hashlib.file_digest(held, "sha256").hexdigest()
+
+
+def vocabulary_state(vocabulary: dict[str, Any]) -> dict[str, Any]:
+    """The site's files this host keeps, those the warehouse was worked out with, and the result."""
+    folder = Path(vocabulary["folder"])
+    applied = database_answers(APPLIED, "--dbname=warehouse")
+    counted = database_answers(GIVEN_MEANING, "--dbname=warehouse") or [["0", "0", "0"]]
+    concepts, said, without_sex = map(int, counted[0])
+    return {
+        "kept": {"archive": digest_of(folder / "athena.zip"), "map": digest_of(folder / "map.csv")},
+        "applied": dict(zip(("archive", "map"), applied[0], strict=True)) if applied else None,
+        "mapped": vocabulary["mapped"],
+        "concepts": concepts,
+        "said": said,
+        "without_sex": without_sex,
+        "list": unit_properties("eds-blueprint-unmapped.timer"),
+        "listed": (folder / "unmapped.csv").is_file(),
     }
 
 
@@ -2149,6 +2182,9 @@ def main() -> None:
         if request["databases"]
         else None,
         "intake": intake_state(request["intake"]) if runs(request["intake"], "host") else None,
+        "vocabulary": vocabulary_state(request["vocabulary"])
+        if runs(request["vocabulary"], "host")
+        else None,
         # Last: the run it makes saves what the observation left in the trace store.
         "backups": backup_state(request["backups"], request["traces"])
         if runs(request["backups"], "saves")

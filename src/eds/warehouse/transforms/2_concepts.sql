@@ -5,27 +5,6 @@
 -- is the dictionary's own. For a code it says nothing of, the concept is 0,
 -- which OMOP reads as "no matching concept", and the code stays beside it.
 
--- What a code may be: the vocabularies that hold it and the domains its
--- concepts belong to. A code without a concept goes where `usual` says.
-create temp table domain_of (kind text, domain_id text, usual boolean) on commit drop;
-insert into domain_of values
-    -- A diagnosis code may also state a circumstance, which OMOP calls an observation.
-    ('CIM10', 'Condition', true),
-    ('CIM10', 'Observation', false),
-    ('CCAM', 'Procedure', true),
-    ('LOINC', 'Measurement', true),
-    ('ATC', 'Drug', true),
-    ('UCUM', 'Unit', true),
-    ('eds:sexe', 'Gender', true),
-    ('eds:type-sejour', 'Visit', true),
-    ('eds:mode-entree', 'Visit', true),
-    ('eds:mode-sortie', 'Visit', true),
-    ('eds:type-diagnostic', 'Condition Status', true),
-    ('eds:comparateur', 'Meas Value Operator', true),
-    ('eds:voie', 'Route', true),
-    ('eds:source-deces', 'Type Concept', true),
-    ('eds:recorded', 'Type Concept', true);
-
 -- The values of the dictionary's lists that OHDSI's documentation names. A
 -- site gives the others, and corrects these, in `source_to_concept_map`, under
 -- the same `eds:` names.
@@ -57,38 +36,42 @@ insert into named values
     ('eds:recorded', 'administration', 'EHR administration record'),
     ('eds:recorded', 'periode', 'Standard algorithm from EHR');
 
-create temp table code on commit drop as
-select 'CIM10' as kind, code_cim10 as value
+-- Every code a row about the people of `touched` bears.
+create temp view coded as
+select 'CIM10' as kind, code_cim10 as value, person_id
 from core.diagnostic join touched on patient_id = person_id
-union
-select 'eds:type-diagnostic', type_diagnostic
+union all
+select 'eds:type-diagnostic', type_diagnostic, person_id
 from core.diagnostic join touched on patient_id = person_id
-union
-select 'CCAM', code_ccam from core.acte join touched on patient_id = person_id
-union
-select 'LOINC', code_loinc from core.biologie join touched on patient_id = person_id
-union
-select 'LOINC', code_loinc from core.mesure join touched on patient_id = person_id
-union
-select 'UCUM', unite from core.biologie join touched on patient_id = person_id
-union
-select 'UCUM', unite from core.mesure join touched on patient_id = person_id
-union
-select 'ATC', code_atc from core.prescription join touched on patient_id = person_id
-union
-select 'ATC', code_atc from core.administration join touched on patient_id = person_id
-union
-select 'eds:voie', voie from core.prescription join touched on patient_id = person_id
+union all
+select 'CCAM', code_ccam, person_id from core.acte join touched on patient_id = person_id
+union all
+select 'LOINC', code_loinc, person_id from core.biologie join touched on patient_id = person_id
+union all
+select 'LOINC', code_loinc, person_id from core.mesure join touched on patient_id = person_id
+union all
+select 'UCUM', unite, person_id from core.biologie join touched on patient_id = person_id
+union all
+select 'UCUM', unite, person_id from core.mesure join touched on patient_id = person_id
+union all
+select 'ATC', code_atc, person_id from core.prescription join touched on patient_id = person_id
+union all
+select 'ATC', code_atc, person_id from core.administration join touched on patient_id = person_id
+union all
+select 'eds:voie', voie, person_id from core.prescription join touched on patient_id = person_id
 where voie is not null
-union
-select 'eds:voie', voie from core.administration join touched on patient_id = person_id
+union all
+select 'eds:voie', voie, person_id from core.administration join touched on patient_id = person_id
 where voie is not null
-union
-select 'eds:mode-entree', mode_entree from core.sejour join touched on patient_id = person_id
+union all
+select 'eds:mode-entree', mode_entree, person_id from core.sejour join touched on patient_id = person_id
 where mode_entree is not null
-union
-select 'eds:mode-sortie', mode_sortie from core.sejour join touched on patient_id = person_id
-where mode_sortie is not null
+union all
+select 'eds:mode-sortie', mode_sortie, person_id from core.sejour join touched on patient_id = person_id
+where mode_sortie is not null;
+
+create temp table code on commit drop as
+select kind, value from coded
 union
 select kind, value from named
 union

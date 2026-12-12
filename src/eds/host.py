@@ -4,6 +4,8 @@ The deployment hands each host that needs it the product's code in one file
 (`bundle`), which Debian's own Python and Debian's own libraries run:
 
     python3 -I eds.pyz prepare-database ZONE
+    python3 -I eds.pyz load-vocabulary
+    python3 -I eds.pyz list-unmapped
     python3 -I eds.pyz draw-keys
     python3 -I eds.pyz take-deposits
     python3 -I eds.pyz load-deposits
@@ -20,7 +22,8 @@ import os
 import sys
 import traceback
 import zipfile
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from importlib import resources
 from importlib.resources.abc import Traversable
@@ -28,7 +31,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from psycopg import Connection
+
     from eds.intake.transit import Said
+    from eds.warehouse.vocabulary import Kind
 
 ENTRY = "from eds.host import main\n\nraise SystemExit(main())\n"
 # Every file bears this date: the same code always makes the same file.
@@ -41,6 +47,9 @@ CANNOT_RUN = 2
 # where systemd hands that service the keys and the certificate it signs in with.
 INTAKE = Path("/etc/eds-blueprint/intake.json")
 CREDENTIALS = "CREDENTIALS_DIRECTORY"
+# Where the deployment puts what the site gives of OMOP's vocabulary, and finds
+# the codes that have no meaning in it (role `vocabulary`).
+VOCABULARY = Path("/var/lib/eds-blueprint-vocabulary")
 
 
 class CannotError(Exception):
@@ -116,6 +125,73 @@ def _report(lines: Iterable[Said]) -> int:
     return CANNOT_RUN if failed else 0
 
 
+@contextmanager
+def _warehouse(undone: str) -> Iterator[Connection]:
+    """The warehouse of this host, as its tables' owner; a failure is told after `undone`."""
+    import psycopg
+
+    from eds.database import DATABASES, QUIET
+    from eds.warehouse.vocabulary import VocabularyError
+
+    warehouse = DATABASES["warehouse"]
+    try:
+        with psycopg.connect(
+            host=SOCKET,
+            dbname=warehouse.name,
+            connect_timeout=CONNECT_SECONDS,
+            # Tables are worked out again here too: the server writes no error of it.
+            options=f"-c {QUIET} -c role={warehouse.owner}",
+            autocommit=True,
+        ) as connection:
+            yield connection
+    except VocabularyError as error:
+        raise CannotError(str(error)) from error
+    except psycopg.Error as error:
+        what = error.sqlstate or str(error).partition("\n")[0]
+        raise CannotError(f"{undone}: {type(error).__name__} ({what})") from error
+    except OSError as error:
+        raise CannotError(f"{undone}: {_about(error)}") from error
+
+
+def _tell(lines: Iterable[str], kinds: Iterable[Kind]) -> int:
+    """Says it, and what the codes of the warehouse mean."""
+    for line in lines:
+        sys.stdout.write(f"{line}\n")
+    for kind in kinds:
+        sys.stdout.write(
+            f"{kind.name}: {kind.without} codes of {kind.codes} without a concept, "
+            f"on {kind.rows_without} rows of {kind.rows}\n"
+        )
+    return 0
+
+
+def _load_vocabulary(folder: Path) -> int:
+    from eds.warehouse.vocabulary import apply
+
+    site_map = folder / "map.csv"
+    with _warehouse("the vocabulary is not applied") as connection:
+        applied = apply(
+            connection,
+            folder / "athena.zip",
+            site_map if site_map.is_file() else None,
+            folder / "unmapped.csv",
+        )
+    if applied is None:
+        return 0
+    absent = [f"it holds no {name}: its codes mean nothing yet" for name in applied.absent]
+    return _tell(
+        [f"vocabulary {applied.version}: {applied.concepts} concepts", *absent], applied.kinds
+    )
+
+
+def _list_unmapped(folder: Path) -> int:
+    from eds.warehouse.vocabulary import list_unmapped
+
+    with _warehouse("the list is the one before") as connection:
+        kinds = list_unmapped(connection, folder / "unmapped.csv")
+    return _tell([], kinds)
+
+
 def _draw_keys() -> int:
     from eds.nominative.keys import Keys
 
@@ -172,6 +248,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     database.add_argument("zone", choices=("nominative", "warehouse"))
     commands.add_parser(
+        "load-vocabulary",
+        help="apply the vocabulary and the map the site gives, when either changed",
+    )
+    commands.add_parser(
+        "list-unmapped", help="write the list of the warehouse's codes that have no concept"
+    )
+    commands.add_parser(
         "draw-keys", help="print new keys for a table of correspondence that holds nobody yet"
     )
     commands.add_parser(
@@ -183,6 +266,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         match arguments.command:
             case "prepare-database":
                 return _prepare_database(arguments.zone)
+            case "load-vocabulary":
+                return _load_vocabulary(VOCABULARY)
+            case "list-unmapped":
+                return _list_unmapped(VOCABULARY)
             case "draw-keys":
                 return _draw_keys()
             case "take-deposits":
