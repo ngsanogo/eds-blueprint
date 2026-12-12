@@ -71,6 +71,13 @@
         name: pki
         tasks_from: provider
 
+- name: Keep the identities and the warehouse apart, each in its zone's own database
+  hosts: nominative[0]:warehouse[0]
+  any_errors_fatal: true
+  become: true
+  roles:
+    - database
+
 # Before the administrators' play: on a first deployment, that one closes the
 # servers to the account deploying.
 - name: Save every night what each host holds, encrypted, to the site's storage

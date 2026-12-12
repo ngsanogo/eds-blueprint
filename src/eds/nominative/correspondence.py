@@ -23,7 +23,6 @@ from psycopg import Connection
 
 from eds.nominative.keys import Keys, KeysError
 
-PACKAGE = "eds.nominative"
 # 128 bits, as the registry's SEC-PSE-1.3 claims: not a UUID, which holds 122.
 PSEUDONYM_BYTES = 16
 # One deposit at a time: two would draw two pseudonyms for one newcomer.

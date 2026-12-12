@@ -8,6 +8,7 @@ from typing import Any
 import yaml
 
 from eds.backup import save
+from eds.database import DATABASES
 from eds.network.matrix import Channel, Zone, platform_matrix
 
 DEPLOY = Path(__file__).parents[2] / "deploy"
@@ -53,12 +54,22 @@ def test_what_is_saved_is_where_each_component_keeps_it() -> None:
     assert saved["traces"]["sources"] == [traces["traces_store"], traces["traces_sessions_store"]]
     (dump,) = saved["identity"]["dumps"]
     assert dump["argv"][-1] == defaults("identity")["identity_database"]
-    assert "--format=custom" in dump["argv"]
+    for id_, database in DATABASES.items():
+        (dump,) = saved[id_]["dumps"]
+        assert dump["argv"][-1] == database.name
+    dumps = [dump for component in saved.values() for dump in component.get("dumps", [])]
+    assert all("--format=custom" in dump["argv"] and dump["counted"] for dump in dumps)
+    # Two hosts of one site never write the same file, nor two components of one host.
+    assert len({dump["into"] for dump in dumps}) == len(dumps)
 
 
 def test_every_component_is_saved_where_it_runs() -> None:
     assert defaults()["backup_services"] == "{{ groups['services'] | first }}"
-    assert {component["host"] for component in components().values()} == {"{{ backup_services }}"}
+    zones = defaults("database")["database_zones"]
+    for id_, component in components().items():
+        assert component["host"] == (
+            zones[id_]["host"] if id_ in zones else "{{ backup_services }}"
+        )
     assert defaults("secrets")["secrets_host"] == defaults("pki")["pki_authority"]
 
 
@@ -76,10 +87,11 @@ def test_the_role_installs_the_tool_the_product_proves() -> None:
     assert resolved(settings["backup_settings"], settings) == str(save.SETTINGS)
 
 
-def test_backups_leave_by_the_flow_the_matrix_declares() -> None:
-    flow = {flow.id: flow for flow in platform_matrix().flows}["backups"]
-    assert (flow.source, flow.destination) == (Zone.SERVICES, "backup-storage")
-    assert flow.channel is Channel.SSH
+def test_backups_leave_by_the_flows_the_matrix_declares() -> None:
+    flows = [flow for flow in platform_matrix().flows if flow.destination == "backup-storage"]
+    # The zones that hold state, and no other.
+    assert {flow.source for flow in flows} == {Zone.SERVICES, Zone.NOMINATIVE, Zone.WAREHOUSE}
+    assert {flow.channel for flow in flows} == {Channel.SSH}
     external = {external.id: external for external in platform_matrix().externals}
     assert external["backup-storage"].site_port
     assert "eds_blueprint_externals['backup-storage']" in defaults()["backup_storage_address"]

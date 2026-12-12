@@ -29,7 +29,7 @@
             | map(attribute='changed') | flatten | length == 0
           - backup_rehearsed.sources | map(attribute='gone') | flatten | length == 0
           - backup_rehearsed.store == {} or (backup_rehearsed.store.same and backup_rehearsed.store.listed_alike)
-          - backup_rehearsed.identity == {} or backup_rehearsed.identity.people == backup_rehearsed.identity.live
+          - backup_rehearsed.database == {} or backup_rehearsed.database.restored == backup_rehearsed.database.live
         fail_msg: >-
           The backups restored apart differ from what is live:
           {{ backup_rehearsed | to_nice_json }}
@@ -38,6 +38,6 @@
           {{ backup_rehearsed.sources | map(attribute='month') | unique | join(', ') }} and found as live
           {{- '; the secrets store opened with the shares and holds the same secrets (' ~ backup_rehearsed.store.secrets ~ ')'
               if backup_rehearsed.store else '' }}
-          {{- "; the identity provider's database loaded and holds the same people (" ~ backup_rehearsed.identity.people ~ ')'
-              if backup_rehearsed.identity else '' }}.
+          {{- '; the database `' ~ backup_rehearsed.database.name ~ '` loaded and counts the same rows ('
+              ~ backup_rehearsed.database.restored ~ ')' if backup_rehearsed.database else '' }}.
       when: backup_rehearsed is defined

@@ -1,0 +1,12 @@
+# Written by the deployment: every way into this server, and no other.
+# No line takes a password.
+
+# Its administrator, from this host, as the system account `postgres`.
+local    all                        postgres                                        peer
+# Who shows the certificate `pg_ident.conf` names, over TLS.
+{% for way in database_ways %}
+{% for host in way.hosts %}
+{% set address = way.address | default(hostvars[host].eds_blueprint_address) %}
+hostssl  {{ '%-26s' | format(way.database) }} {{ '%-26s' | format(way.account) }} {{ address }}/{{ '128' if ':' in address else '32' }}  cert map=eds_blueprint
+{% endfor %}
+{% endfor %}

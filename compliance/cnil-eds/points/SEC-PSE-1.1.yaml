@@ -16,7 +16,8 @@ response: >-
   écrit dans les tables de l'entrepôt, ni comme clé, ni dans les champs qui conservent la valeur
   d'origine.
 planned: >-
-  L'entrepôt sera installé sur le site, où seul le service d'alimentation pourra y écrire.
+  Sur le site, le service d'alimentation pseudonymisera chaque dépôt, et sera le seul à écrire dans
+  l'entrepôt.
 proofs:
 - id: source-identifier-not-stored
   scope: product

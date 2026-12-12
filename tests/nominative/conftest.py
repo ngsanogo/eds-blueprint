@@ -5,7 +5,6 @@ from collections.abc import Callable, Iterator
 import pytest
 from psycopg import Connection
 
-from eds.nominative.correspondence import PACKAGE
 from eds.nominative.keys import Keys
 from tests.databases import Server
 
@@ -20,7 +19,7 @@ def keys() -> Keys:
 
 @pytest.fixture
 def nominative(server: Server) -> Iterator[Open]:
-    name = server.make(PACKAGE)
+    name = server.make("nominative")
     opened: list[Connection] = []
 
     def open_as(role: str | None) -> Connection:

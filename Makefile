@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help check format lint types test registry gate secrets audit clean \
+.PHONY: help check format lint types test test-hosts registry gate secrets audit clean \
 	lab lab-up lab-bootstrap lab-sign-in lab-deploy lab-prove lab-soak lab-emergency lab-status lab-down
 
 EVIDENCE := build/evidence
@@ -16,7 +16,7 @@ LAB_KEY := .lab/people/$(LAB_ADMINISTRATOR)
 help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-check: lint types test registry gate ## Everything that needs no lab: lint, types, tests, registry, gate
+check: lint types test test-hosts registry gate ## Everything that needs no lab: lint, types, tests, registry, gate
 
 format: ## Rewrite the code in the project's style
 	uv run ruff format .
@@ -34,6 +34,16 @@ lint: ## Style, static analysis, workflow, shell and deployment checks
 
 types: ## Static typing
 	uv run mypy
+
+# Under a project name of its own, so that two runs at once do not meet.
+test-hosts: ## Tests of what the hosts run, with Debian's own Python and libraries
+	project="eds-blueprint-tests-$$$$"; \
+	EDS_TEST_PASSWORD="$$(uv run python -c 'import secrets; print(secrets.token_urlsafe(24))')"; \
+	export EDS_TEST_PASSWORD; \
+	docker compose --project-name "$$project" --file tests/compose.yaml run --rm --build debian; \
+	outcome=$$?; \
+	docker compose --project-name "$$project" --file tests/compose.yaml down --volumes --timeout 0; \
+	exit $$outcome
 
 test: ## Tests with coverage; records the product proofs
 	uv run coverage erase

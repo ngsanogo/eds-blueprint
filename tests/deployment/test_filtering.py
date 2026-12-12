@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 
 from eds.network.filtering import is_declared, render_nftables, render_table
-from eds.network.topology import resolve
+from eds.network.matrix import Flow
+from eds.network.topology import Topology, resolve
 from tests.deployment.observing import WITNESSES, Site
 
 # The packet went through: something answered, even to say nothing listens.
@@ -71,11 +72,19 @@ def test_an_outside_machine_reaches_no_host(site: Site) -> None:
     _none(problems)
 
 
+def _within_one_host(flow: Flow, topology: Topology) -> bool:
+    """Whether both ends of a flow are one and the same host on this site."""
+    ends = {*resolve(flow.source, topology), *resolve(flow.destination, topology)}
+    return len(ends) == 1
+
+
 def test_declared_flows_are_open(site: Site) -> None:
     """Every declared TCP flow that starts on a platform host gets through.
 
     Flows that start outside the platform, and UDP flows, cannot be told apart
     from here; `test_loaded_rules_are_the_generated_ones` covers their rules.
+    Between two zones of one host, a flow meets no filter: what it ends in is
+    tried by the proofs of that service.
     """
     hosts = {host.name: host for host in site.topology.hosts}
     problems = []
@@ -98,7 +107,9 @@ def test_declared_flows_are_open(site: Site) -> None:
     startable = {
         flow.id
         for flow in site.matrix.flows
-        if flow.protocol == "tcp" and site.matrix.external(flow.source) is None
+        if flow.protocol == "tcp"
+        and site.matrix.external(flow.source) is None
+        and not _within_one_host(flow, site.topology)
     }
     problems += [f"`{flow}` could not be tried" for flow in sorted(startable - tried)]
     _none(problems)

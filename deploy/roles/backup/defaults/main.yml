@@ -23,8 +23,9 @@ backup_storage_path: /repository
 
 # What the platform saves, by component and by the host that runs it. A source
 # is saved as it is; a dump is what its command prints, for what cannot be
-# copied while it runs, and is saved with its directory. Nothing else is: what
-# the deployment makes again is made again.
+# copied while it runs, and is saved with its directory. `counted` is what a
+# rehearsal asks of a database and of its dump once loaded, whose answers must
+# be one. Nothing else is saved: what the deployment makes again is made again.
 backup_services: "{{ groups['services'] | first }}"
 backup_components:
   # Saved stopped by the deployment, whenever what it holds changed: it comes
@@ -45,6 +46,31 @@ backup_components:
     dumps:
       - argv: [runuser, --user, postgres, --, pg_dump, --format=custom, keycloak]
         into: /var/backups/eds-blueprint/identity/keycloak.dump
+        counted: >-
+          SELECT count(*) FROM user_entity JOIN realm ON realm.id = user_entity.realm_id
+          WHERE realm.name = 'eds-blueprint'
+  # Who is behind each pseudonym, sealed with keys that are not there.
+  - id: nominative
+    what: the table of correspondence
+    host: "{{ groups['nominative'] | first }}"
+    dumps:
+      - argv: [runuser, --user, postgres, --, pg_dump, --format=custom, nominative]
+        into: /var/backups/eds-blueprint/nominative/nominative.dump
+        counted: >-
+          SELECT (SELECT count(*) FROM public.eds_migration)
+          + (SELECT count(*) FROM correspondence.person)
+          + (SELECT count(*) FROM correspondence.consultation)
+  - id: warehouse
+    what: the warehouse, what was deposited and OMOP
+    host: "{{ groups['warehouse'] | first }}"
+    dumps:
+      - argv: [runuser, --user, postgres, --, pg_dump, --format=custom, warehouse]
+        into: /var/backups/eds-blueprint/warehouse/warehouse.dump
+        counted: >-
+          SELECT (SELECT count(*) FROM public.eds_migration)
+          + (SELECT count(*) FROM core.deposit)
+          + (SELECT count(*) FROM omop.person)
+          + (SELECT count(*) FROM omop.concept)
   # Written to while they are saved: a file may grow, or change, after its copy.
   - id: traces
     what: the traces and the administrators' sessions

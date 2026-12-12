@@ -1,0 +1,43 @@
+# Hands the host the product's own code, in one file, and Debian's libraries
+# it needs there (`software_libraries`). The deploying machine makes the file
+# from the code it deploys with: the same code makes the same file.
+
+- name: Install the libraries the product's code needs here
+  ansible.builtin.apt:
+    name: "{{ ['python3'] + software_libraries }}"
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the deploying machine's directory of software
+  ansible.builtin.file:
+    path: "{{ software_dir }}"
+    state: directory
+    mode: "0700"
+  delegate_to: localhost
+  become: false
+
+- name: Put the product's code in one file
+  ansible.builtin.command:
+    argv: [eds, bundle, --out, "{{ software_dir }}/{{ software_product | basename }}"]
+  delegate_to: localhost
+  become: false
+  throttle: 1
+  changed_when: false
+
+- name: Create the directory of the product's code
+  ansible.builtin.file:
+    path: "{{ software_product | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"  # NOSONAR - software, read by the accounts that run it, like /usr
+
+- name: Hand the host the product's code
+  ansible.builtin.copy:
+    src: "{{ software_dir }}/{{ software_product | basename }}"
+    dest: "{{ software_product }}"
+    owner: root
+    group: root
+    mode: "0644"  # NOSONAR - software, read by the accounts that run it, like /usr

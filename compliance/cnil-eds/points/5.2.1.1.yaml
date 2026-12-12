@@ -13,9 +13,10 @@ response: >-
   Les données directement identifiantes sont séparées des autres avant le chargement : elles ne vont
   que dans la base nominative. Dans l'entrepôt, les champs que le modèle OMOP prévoit pour un nom,
   une adresse, une date de naissance complète ou un texte libre existent et restent vides : la base
-  refuse d'y écrire.
+  refuse d'y écrire. Sur le site, les deux bases sont installées sur des serveurs distincts.
 planned: >-
-  Les deux bases seront installées sur des serveurs distincts.
+  Sur le site, le service d'alimentation fera cette séparation à chaque dépôt, et sera le seul à
+  écrire dans l'entrepôt.
 proofs:
 - id: warehouse-has-no-identifying-column
   scope: product
@@ -32,4 +33,10 @@ proofs:
   scope: deployment
   claim: >-
     La base nominative et la base de l'entrepôt sont hébergées sur des serveurs distincts.
+  test: tests/deployment/test_databases.py::test_identities_and_the_warehouse_are_on_two_servers
+- id: warehouse-loaded-by-intake-alone
+  scope: deployment
+  claim: >-
+    Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
+    l'entrepôt.
   test: null

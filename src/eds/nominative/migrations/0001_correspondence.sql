@@ -87,20 +87,10 @@ end
 $$;
 revoke all on function correspondence.consult from public;
 
--- Two accounts, neither of which a warehouse knows. The one that pseudonymises
--- writes identities and cannot read them back; the one that re-identifies
--- reads them by the function above, and changes nothing.
-do $$
-begin
-    if not exists (select from pg_roles where rolname = 'eds_pseudonymisation') then
-        create role eds_pseudonymisation nologin;
-    end if;
-    if not exists (select from pg_roles where rolname = 'eds_reidentification') then
-        create role eds_reidentification nologin;
-    end if;
-end
-$$;
-
+-- Two accounts, neither of which a warehouse knows, made before this file runs
+-- (`src/eds/database.py`). The one that pseudonymises writes identities and
+-- cannot read them back; the one that re-identifies reads them by the function
+-- above, and changes nothing.
 grant usage on schema correspondence to eds_pseudonymisation, eds_reidentification;
 
 grant select, insert on correspondence.sealed_with to eds_pseudonymisation;

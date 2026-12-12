@@ -8,11 +8,14 @@ from typing import Any
 import pytest
 
 from eds.backup.save import ENCRYPTION, HASH, KEY_DERIVATION, month_before, month_of
+from eds.database import DATABASES
 from tests.deployment.observing import Site
 
 RUNNING = {"enabled": "enabled", "active": "active"}
 # What the deployment gives a host to reach its backups: root's alone.
 KEYS = ("key", "password", "known_hosts", "settings")
+# What people sign in with, who is behind each pseudonym, and the warehouse.
+KEPT_DATABASES = frozenset({"keycloak", *DATABASES})
 # How every repository is made (ADR 16).
 MADE = (ENCRYPTION, HASH, KEY_DERIVATION)
 
@@ -104,11 +107,13 @@ def test_a_restore_rehearsed_apart_finds_what_is_live(site: Site) -> None:
     Every source restores from this month's repository, or the month
     before's, and holds what is live: the same files, or files that only grew
     since. The secrets store restored opens with the administrators' shares
-    and holds the same secrets; the identity provider's database restored
-    holds the same people.
+    and holds the same secrets. Every database of the platform restored
+    counts as many rows as the live one: the identity provider's people, the
+    table of correspondence, the warehouse.
     """
     problems = []
     months = _recent_months()
+    loaded = set()
     for host, backups in _saving(site).items():
         rehearsal = site.observations[host].rehearsal
         if rehearsal is None:
@@ -133,14 +138,15 @@ def test_a_restore_rehearsed_apart_finds_what_is_live(site: Site) -> None:
                 problems.append(f"{host}: the secrets store restored differs from the live one")
             if not int(store["secrets"]):
                 problems.append(f"{host}: the secrets store restored holds nothing: nothing proven")
-        identity = rehearsal["identity"]
-        if identity:
-            if not int(identity["live"]):
-                problems.append(f"{host}: the identity provider holds no one: nothing proven")
-            if int(identity["people"]) != int(identity["live"]):
+        database = rehearsal["database"]
+        if database:
+            loaded.add(database["name"])
+            if not int(database["live"]):
+                problems.append(f"{host}: `{database['name']}` holds nothing: nothing proven")
+            if int(database["restored"]) != int(database["live"]):
                 problems.append(
-                    f"{host}: the identity provider's database restored holds "
-                    f"{identity['people']} people, the live one {identity['live']}"
+                    f"{host}: `{database['name']}` restored counts {database['restored']} rows, "
+                    f"the live one {database['live']}"
                 )
     rehearsed = [
         rehearsal
@@ -149,8 +155,9 @@ def test_a_restore_rehearsed_apart_finds_what_is_live(site: Site) -> None:
     ]
     if not any(rehearsal["store"] for rehearsal in rehearsed):
         problems.append("no secrets store was restored and opened")
-    if not any(rehearsal["identity"] for rehearsal in rehearsed):
-        problems.append("no identity provider's database was restored")
+    problems += [
+        f"the database `{name}` was not restored" for name in sorted(KEPT_DATABASES - loaded)
+    ]
     _none(problems)
 
 

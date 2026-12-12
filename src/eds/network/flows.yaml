@@ -99,12 +99,39 @@ flows:
     purpose: >-
       Vérification auprès de l'annuaire de l'établissement de l'identité et du mot de passe des
       personnes qui s'authentifient
+  - id: identities
+    source: intake
+    destination: nominative
+    protocol: tcp
+    port: 5432
+    channel: tls
+    purpose: >-
+      Dépôt des identités dans la base nominative, qui rend le pseudonyme de chaque personne
+  - id: warehouse-loading
+    source: intake
+    destination: warehouse
+    protocol: tcp
+    port: 5432
+    channel: tls
+    purpose: Chargement dans l'entrepôt des données pseudonymisées
   - id: backups
     source: services
     destination: backup-storage
     protocol: tcp
     channel: ssh
     purpose: Envoi des sauvegardes, chiffrées sur le serveur, au stockage de l'établissement
+  - id: nominative-backups
+    source: nominative
+    destination: backup-storage
+    protocol: tcp
+    channel: ssh
+    purpose: Envoi des sauvegardes de la base nominative, chiffrées sur le serveur
+  - id: warehouse-backups
+    source: warehouse
+    destination: backup-storage
+    protocol: tcp
+    channel: ssh
+    purpose: Envoi des sauvegardes de l'entrepôt, chiffrées sur le serveur
   - id: name-resolution-udp
     source: platform
     destination: dns

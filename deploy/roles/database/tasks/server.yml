@@ -1,0 +1,79 @@
+# Runs the host's PostgreSQL server: who comes in shows a certificate of the
+# site's authority, or is the server's own account on its own host.
+
+- name: Install the database server
+  ansible.builtin.apt:
+    name: postgresql
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the directory of the server's certificate
+  ansible.builtin.file:
+    path: "{{ database_tls }}"
+    state: directory
+    owner: postgres
+    group: postgres
+    mode: "0700"
+
+- name: Install what hands the host's certificate to the server
+  ansible.builtin.template:
+    src: eds-blueprint-database-certificate.j2
+    dest: /usr/local/sbin/eds-blueprint-database-certificate
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Create the directory of what follows a renewed certificate
+  ansible.builtin.file:
+    path: /etc/systemd/system/eds-blueprint-certificate.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"  # NOSONAR - holds units, which systemd shows to anyone
+
+- name: Hand the certificate over again after each renewal
+  ansible.builtin.copy:
+    content: |
+      [Service]
+      ExecStartPost=/usr/local/sbin/eds-blueprint-database-certificate
+    dest: /etc/systemd/system/eds-blueprint-certificate.service.d/database.conf
+    owner: root
+    group: root
+    mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+  register: database_renewal
+
+- name: Hand over the certificate the host holds now
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/eds-blueprint-database-certificate]
+  changed_when: false
+
+- name: Find the server Debian made
+  ansible.builtin.command:
+    argv: [pg_lsclusters, --no-header]
+  register: database_clusters
+  changed_when: false
+  failed_when: database_clusters.stdout_lines | length != 1
+
+- name: Write the server's settings and every way into it
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/etc/postgresql/{{ database_cluster }}/{{ item.dest }}"
+    owner: postgres
+    group: postgres
+    mode: "0640"
+  loop:
+    - { src: postgresql.conf.j2, dest: conf.d/eds-blueprint.conf }
+    - { src: pg_hba.conf.j2, dest: pg_hba.conf }
+    - { src: pg_ident.conf.j2, dest: pg_ident.conf }
+  loop_control:
+    label: "{{ item.dest }}"
+  register: database_written
+
+- name: Run the server with these settings, now and after a boot
+  ansible.builtin.systemd_service:
+    name: "{{ database_service }}"
+    enabled: true
+    daemon_reload: "{{ database_renewal is changed }}"
+    state: "{{ 'restarted' if database_written is changed else 'started' }}"

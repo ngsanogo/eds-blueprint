@@ -9,12 +9,13 @@ allows_na: true
 type: technical
 component: nominative
 phase: 2
-state: partial
+state: delivered
 response: >-
   Les données nominatives et les données pseudonymisées se lisent avec des comptes distincts : aucun
-  rôle de base de données n'entre dans les deux bases.
-planned: >-
-  Sur le site, aucun compte de connexion n'existera à la fois sur les deux bases.
+  rôle de base de données n'entre dans les deux bases. Sur le site, chaque base a son serveur et ne
+  connaît que les comptes de sa zone ; aucun ne s'ouvre avec un mot de passe, et aucun n'agit au nom
+  d'un autre. Chaque serveur garde son propre compte d'administration, qui ne s'ouvre que depuis ce
+  serveur.
 proofs:
 - id: no-role-spans-both-zones
   scope: product
@@ -24,5 +25,6 @@ proofs:
 - id: no-shared-database-account
   scope: deployment
   claim: >-
-    Aucun compte de base de données n'existe à la fois sur la base nominative et sur la base de l'entrepôt.
-  test: null
+    Hors le compte d'administration propre à chaque serveur, aucun compte de base de données n'existe
+    à la fois sur la base nominative et sur la base de l'entrepôt.
+  test: tests/deployment/test_databases.py::test_no_account_is_on_both_databases

@@ -1,7 +1,8 @@
 #!/bin/sh
-# Gives the identity provider and its database their own copies of the host's
-# certificate: run by the deployment, and after each renewal. A copy takes the
-# place of the one before it in one step, so that neither reads half a file.
+# Gives the identity provider its own copy of the host's certificate: run by
+# the deployment, and after each renewal. A copy takes the place of the one
+# before it in one step, so that the provider never reads half a file. It reads
+# its copies again by itself.
 set -eu
 
 held={{ identity_certificate }}
@@ -18,8 +19,3 @@ openssl pkcs8 -topk8 -nocrypt -in "$held/host.key" -outform DER -out {{ identity
 chown {{ identity_account }}:{{ identity_account }} {{ identity_tls }}/host.pk8.new
 chmod 0400 {{ identity_tls }}/host.pk8.new
 mv --force {{ identity_tls }}/host.pk8.new {{ identity_tls }}/host.pk8
-
-give postgres 0444 "$held/host.crt" {{ identity_database_tls }}/host.crt
-give postgres 0400 "$held/host.key" {{ identity_database_tls }}/host.key
-# The provider reads its copies again by itself; a running database is told to.
-systemctl try-reload-or-restart 'postgresql@*.service'

@@ -1,0 +1,129 @@
+"""Deployment proofs of the zones' databases (5.2.1.1, 5.8, SEC-LOG-5)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from eds.database import DATABASES
+from eds.network.matrix import Zone
+from tests.deployment.observing import Site
+
+# What the tables of each zone's database are under.
+SCHEMAS = {"nominative": {"correspondence"}, "warehouse": {"core", "omop"}}
+# The server's own account, which comes in from its own host and no other.
+ADMINISTRATOR = "postgres"
+# How a database refuses: that account does not come in from there, or not with that certificate.
+NO_WAY_IN = "28000"
+
+
+def _none(problems: list[str]) -> None:
+    """Every problem found on the site is reported, not only the first one."""
+    if problems:
+        pytest.fail("\n".join(problems), pytrace=False)
+
+
+def _kept(site: Site) -> dict[str, dict[str, Any]]:
+    """What each host that keeps a zone's database holds, by host."""
+    return {
+        host.name: seen["kept"]
+        for host in site.topology.hosts
+        if (seen := site.observations[host.name].databases) is not None and seen["kept"]
+    }
+
+
+def test_identities_and_the_warehouse_are_on_two_servers(site: Site) -> None:
+    """The table of correspondence is on one server, the warehouse on another, and neither on both.
+
+    Each server that keeps a zone's database says which databases it holds
+    and what their tables are under: one zone's, and nothing of the other's.
+    """
+    kept = _kept(site)
+    problems = []
+    keepers = []
+    for zone, schemas in SCHEMAS.items():
+        name = DATABASES[zone].name
+        found = [
+            host
+            for host, held in kept.items()
+            if any(schemas & set(names) for names in held["databases"].values())
+        ]
+        if len(found) != 1:
+            problems.append(f"the tables of `{zone}` are on {found or 'no host'}")
+        keepers += found
+        for host in found:
+            databases = kept[host]["databases"]
+            if set(databases) != {ADMINISTRATOR, name} or databases[ADMINISTRATOR]:
+                problems.append(f"{host}: holds more than `{zone}`: {databases}")
+            elif set(databases[name]) != schemas:
+                problems.append(f"{host}: {databases[name]} is not what `{zone}` holds")
+    if len(set(keepers)) != len(keepers):
+        problems.append("identities and the warehouse are on one server")
+    _none(problems)
+
+
+def test_no_account_is_on_both_databases(site: Site) -> None:
+    """No account of one zone's database is known to the other's, and none acts as another.
+
+    Each server has its own administrator, which bears the same name on both:
+    it comes in from that server alone, as its system account, and no
+    password opens it or any other account.
+    """
+    kept = _kept(site)
+    problems = []
+    known = []
+    for host, held in kept.items():
+        names = {account["name"] for account in held["accounts"]}
+        if ADMINISTRATOR not in names or not held["ways_in"] or held["acting_as"] is None:
+            problems.append(f"{host}: the accounts of its database could not be read")
+            continue
+        known.append(names - {ADMINISTRATOR})
+        for account in held["accounts"]:
+            if account["password"]:
+                problems.append(f"{host}: the account `{account['name']}` has a password")
+            if account["superuser"] and account["name"] != ADMINISTRATOR:
+                problems.append(f"{host}: the account `{account['name']}` administers the server")
+        problems += [f"{host}: `{member}` acts as `{other}`" for member, other in held["acting_as"]]
+        problems += [
+            f"{host}: its administrator comes in by {way}"
+            for way in held["ways_in"]
+            if {ADMINISTRATOR, "all"} & set(way["account"].split(","))
+            and (way["type"], way["method"]) != ("local", "peer")
+        ]
+    if len(known) != len(SCHEMAS) or not all(known):
+        problems.append(f"not every database was read, or knows its zone's accounts: {known}")
+    else:
+        problems += [f"`{name}` is on both databases" for name in sorted(known[0] & known[1])]
+    _none(problems)
+
+
+def test_only_the_intake_zone_signs_in_to_a_zones_database(site: Site) -> None:
+    """Each host knocks at both databases as every account: one zone is let in, as one account.
+
+    The intake zone's host signs in as the account that files identities, and
+    as the one that loads the warehouse. The same host asking for any other
+    account is refused. So is any other host, with a certificate of the
+    site's authority, when its packets arrive at all.
+    """
+    problems = []
+    let_in = set()
+    for host in site.topology.hosts:
+        seen = site.observations[host.name].databases
+        if seen is None or not seen["doors"]:
+            problems.append(f"{host.name}: knocked at no door")
+            continue
+        for door in seen["doors"]:
+            zone, account, outcome = door["zone"], door["account"], door["outcome"]
+            where = f"{host.name}: `{account}` at the database of `{zone}`"
+            expected = Zone.INTAKE in host.zones and account == DATABASES[zone].signs_in
+            if outcome == "kept":
+                let_in.add(zone)
+                if not expected:
+                    problems.append(f"{where} is let in")
+            elif expected:
+                problems.append(f"{where} is not let in: {door}")
+            elif outcome not in {"filtered", "denied"} and door.get("kind") != NO_WAY_IN:
+                problems.append(f"{where}: nothing shows why it is refused: {door}")
+    problems += [f"nobody signs in to `{zone}`" for zone in sorted(set(DATABASES) - let_in)]
+    _none(problems)

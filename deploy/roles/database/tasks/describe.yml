@@ -1,0 +1,9 @@
+# Changes nothing. Tells the deployment proofs which databases the platform
+# keeps, where, and who signs in to them.
+
+- name: Describe the databases of the zones
+  ansible.builtin.set_fact:
+    database_observed:
+      kept: "{{ database_zone }}"
+      zones: "{{ database_zones }}"
+      port: "{{ database_port }}"

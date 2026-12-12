@@ -7,10 +7,8 @@ from pathlib import Path
 from psycopg import Connection
 
 from eds.intake.pseudonymise import pseudonymise
-from eds.nominative.correspondence import PACKAGE as NOMINATIVE
 from eds.nominative.correspondence import Purpose, consult
 from eds.nominative.keys import Keys
-from eds.warehouse.loading import PACKAGE as WAREHOUSE
 from eds.warehouse.loading import load
 from tests.databases import Server, ask
 from tests.intake.deposits import Deposit
@@ -48,13 +46,17 @@ def holding(connection: Connection, text: str) -> bool:
 
 def test_no_account_enters_both_zones(server: Server) -> None:
     with (
-        server.connect(server.make(NOMINATIVE)) as nominative,
-        server.connect(server.make(WAREHOUSE)) as warehouse,
+        server.connect(server.make("nominative")) as nominative,
+        server.connect(server.make("warehouse")) as warehouse,
     ):
         identities = accounts(nominative, "correspondence")
         data = accounts(warehouse, "core", "omop")
-        assert identities == {"eds_pseudonymisation", "eds_reidentification"}
-        assert data == {"eds_loading", "eds_reading"}
+        assert identities == {
+            "eds_nominative_owner",
+            "eds_pseudonymisation",
+            "eds_reidentification",
+        }
+        assert data == {"eds_warehouse_owner", "eds_loading", "eds_reading"}
         # Nor does one act as another.
         assert (
             ask(
@@ -73,7 +75,7 @@ def test_identities_go_to_the_nominative_zone_and_to_no_other(
 ) -> None:
     deposit = Deposit(tmp_path / "out")
     keys = Keys.draw()
-    zone, name = server.make(NOMINATIVE), server.make(WAREHOUSE)
+    zone, name = server.make("nominative"), server.make("warehouse")
     with server.connect(zone, "eds_pseudonymisation") as intake:
         given = pseudonymise(deposit.check(), intake, keys)
     with server.connect(name, "eds_loading") as loader:

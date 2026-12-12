@@ -45,14 +45,15 @@ def with_flow(matrix: FlowMatrix, **flow: object) -> FlowMatrix:
     return FlowMatrix.model_validate(data)
 
 
-LOAD = {
-    "id": "warehouse-load",
+# A flow the platform does not need.
+EXTRA = {
+    "id": "extra",
     "source": "intake",
     "destination": "warehouse",
     "protocol": "tcp",
-    "port": 5432,
+    "port": 5499,
     "channel": "tls",
-    "purpose": "Chargement de l'entrepôt",
+    "purpose": "Flux de plus",
 }
 
 
@@ -99,18 +100,18 @@ def test_accepted_flows_come_only_from_the_matrix(host: str) -> None:
 
 def test_a_flow_exists_exactly_when_the_matrix_declares_it() -> None:
     before = render_nftables(MATRIX, TOPOLOGY, "eds")
-    assert "5432" not in before
+    assert "5499" not in before
 
-    declared = with_flow(MATRIX, **LOAD)
+    declared = with_flow(MATRIX, **EXTRA)
     warehouse = render_nftables(declared, TOPOLOGY, "eds")
     intake = render_nftables(declared, TOPOLOGY, "nom")
-    assert 'ip saddr 192.0.2.12 tcp dport 5432 accept comment "warehouse-load"' in warehouse
-    assert 'ip daddr 192.0.2.13 tcp dport 5432 accept comment "warehouse-load"' in intake
+    assert 'ip saddr 192.0.2.12 tcp dport 5499 accept comment "extra"' in warehouse
+    assert 'ip daddr 192.0.2.13 tcp dport 5499 accept comment "extra"' in intake
     # No other host hears of it, and nothing else changed for those two.
     for host in ("adm", "svc", "esp"):
         assert render_nftables(declared, TOPOLOGY, host) == render_nftables(MATRIX, TOPOLOGY, host)
     assert set(accepted(warehouse)) - set(accepted(before)) == {
-        'ip saddr 192.0.2.12 tcp dport 5432 accept comment "warehouse-load"'
+        'ip saddr 192.0.2.12 tcp dport 5499 accept comment "extra"'
     }
 
 
@@ -126,12 +127,15 @@ def test_rules_per_host() -> None:
         ),
     )
     inbound = [rule for rule in host_rules(MATRIX, TOPOLOGY, "eds") if rule.direction == "in"]
-    assert inbound == [Rule("in", "administration", "tcp", 22, (ip_network("192.0.2.10"),))]
+    assert inbound == [
+        Rule("in", "administration", "tcp", 22, (ip_network("192.0.2.10"),)),
+        Rule("in", "warehouse-loading", "tcp", 5432, (ip_network("192.0.2.12"),)),
+    ]
 
 
 def test_a_host_never_needs_a_rule_to_reach_itself() -> None:
-    co_located = with_flow(MATRIX, **(LOAD | {"destination": "nominative"}))
-    assert "5432" not in render_nftables(co_located, TOPOLOGY, "nom")
+    co_located = with_flow(MATRIX, **(EXTRA | {"destination": "nominative"}))
+    assert "5499" not in render_nftables(co_located, TOPOLOGY, "nom")
 
 
 def test_an_unknown_host_has_no_ruleset() -> None:
@@ -141,7 +145,7 @@ def test_an_unknown_host_has_no_ruleset() -> None:
 
 def test_declared_flows_and_rules_agree() -> None:
     """`is_declared`, which the deployment proofs trust, matches the generated rules."""
-    declared = with_flow(MATRIX, **LOAD)
+    declared = with_flow(MATRIX, **EXTRA)
     ports = (*probe_ports(declared, TOPOLOGY), 8080)
     for source in TOPOLOGY.hosts:
         for destination in TOPOLOGY.hosts:
@@ -194,7 +198,7 @@ def test_is_declared_knows_externals_and_protocols() -> None:
 
 
 def test_probe_ports_are_the_declared_tcp_ports() -> None:
-    assert probe_ports(MATRIX, TOPOLOGY) == (22, 53, 443, 636, 2514, 3142, 8443, 30344)
+    assert probe_ports(MATRIX, TOPOLOGY) == (22, 53, 443, 636, 2514, 3142, 5432, 8443, 30344)
 
 
 def test_networks_and_ipv6_are_rendered_per_family() -> None:

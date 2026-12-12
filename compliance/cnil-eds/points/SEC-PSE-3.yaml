@@ -14,7 +14,8 @@ response: >-
   par un pseudonyme tiré au hasard, le même dans tous les dépôts. Le chargeur de l'entrepôt
   n'accepte que des enregistrements ainsi pseudonymisés.
 planned: >-
-  L'entrepôt sera installé sur le site, où seul le service d'alimentation pourra y écrire.
+  Sur le site, le service d'alimentation pseudonymisera chaque dépôt, et sera le seul à écrire dans
+  l'entrepôt.
 proofs:
 - id: provider-pseudonymised
   scope: product

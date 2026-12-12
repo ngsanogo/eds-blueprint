@@ -152,20 +152,9 @@ create index mesure_person on core.mesure (patient_id);
 create index prescription_person on core.prescription (patient_id);
 create index administration_person on core.administration (patient_id);
 
--- Two accounts, which the nominative zone's database does not know. The one
--- that loads writes both schemas; it reads the vocabulary and does not change
+-- Two accounts, which the nominative zone's database does not know, made before
+-- this file runs (`src/eds/database.py`). The one that loads writes both schemas; it reads the vocabulary and does not change
 -- it. The one that reads has OMOP alone, and changes nothing.
-do $$
-begin
-    if not exists (select from pg_roles where rolname = 'eds_loading') then
-        create role eds_loading nologin;
-    end if;
-    if not exists (select from pg_roles where rolname = 'eds_reading') then
-        create role eds_reading nologin;
-    end if;
-end
-$$;
-
 grant usage on schema core, omop to eds_loading;
 grant select, insert, update, delete on all tables in schema core, omop to eds_loading;
 grant usage on all sequences in schema core, omop to eds_loading;

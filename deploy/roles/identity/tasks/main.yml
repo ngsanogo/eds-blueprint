@@ -18,9 +18,9 @@
       certificate of the establishment's directory.
     quiet: true
 
-- name: Install the Java machine the provider runs on, and its database server
+- name: Install the Java machine the provider runs on
   ansible.builtin.apt:
-    name: [openjdk-21-jre-headless, postgresql]
+    name: openjdk-21-jre-headless
     state: present
     install_recommends: false
     update_cache: true
@@ -53,7 +53,6 @@
     - { path: "{{ identity_tls }}", owner: "{{ identity_account }}", mode: "0700" }
     - { path: "{{ identity_state }}", owner: "{{ identity_account }}", mode: "0700" }
     - { path: "{{ identity_passwords_dir }}", owner: "{{ identity_account }}", mode: "0700" }
-    - { path: "{{ identity_database_tls }}", owner: postgres, mode: "0700" }
     - { path: /usr/local/lib/eds-blueprint, owner: root, mode: "0700" }
   loop_control:
     label: "{{ item.path }}"
@@ -93,7 +92,7 @@
     group: root
     mode: "0600"
 
-- name: Install what hands the host's certificate to the provider and its database
+- name: Install what hands the host's certificate to the provider
   ansible.builtin.template:
     src: eds-blueprint-identity-certificate.j2
     dest: /usr/local/sbin/eds-blueprint-identity-certificate
