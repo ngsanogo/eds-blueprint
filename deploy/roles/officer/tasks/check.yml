@@ -1,0 +1,20 @@
+# Changes nothing. Says, before any host is touched, that the site does not say
+# whom to write to, or says it in a way nothing could use.
+
+- name: Check that the site says who its data-protection officer is, and how to write to them
+  ansible.builtin.assert:
+    that: eds_blueprint_officer | default({}) | dict2items | map(attribute='key') | sort == ['address', 'encryption', 'relay', 'sender']
+    fail_msg: >-
+      `eds_blueprint_officer` says where the data-protection officer is written to: `address`,
+      `sender`, `relay` and `encryption`
+    quiet: true
+
+- name: Check that they can be written to that way
+  ansible.builtin.command:
+    argv: >-
+      {{ ['eds', 'reidentification', 'officer']
+         + (['--root', officer_relay_root] if officer_relay_root is defined else []) }}
+    stdin: "{{ lookup('ansible.builtin.template', 'officer.json.j2') }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false

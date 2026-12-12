@@ -1,0 +1,12 @@
+# Changes nothing. Tells the deployment proofs what writes to the officer, and
+# how to ask the relay whether it would take a message.
+
+- name: Describe what tells the data-protection officer
+  ansible.builtin.set_fact:
+    officer_observed:
+      host: "{{ inventory_hostname == groups['intake'] | first }}"
+      service: eds-blueprint-officer.service
+      timer: eds-blueprint-officer.timer
+      settings: "{{ officer_settings }}"
+      account: "{{ intake_account }}"
+      asks: "{{ officer_asks }}"

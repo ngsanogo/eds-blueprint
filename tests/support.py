@@ -143,6 +143,7 @@ EXTERNALS: dict[str, Any] = {
     "backup-storage": {"networks": ["192.0.2.22"], "port": 22},
     "directory": {"networks": ["192.0.2.89"], "port": 636},
     "dns": {"networks": ["192.0.2.53"]},
+    "mail-relay": {"networks": ["192.0.2.25"], "port": 587},
     "ntp": {"networks": ["192.0.2.123"]},
     "package-mirror": {"networks": ["192.0.2.80"], "port": 3142},
     "source-systems": {"networks": ["192.0.2.60", "192.0.2.61"]},

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pydantic import Field, ValidationError
+from pydantic import Field
 
 from eds.compliance.model import Model, Slug
-from eds.intake.settings import Server, SettingsError
+from eds.intake.settings import Server, read
 from eds.reidentification.address import URL
 
 
@@ -40,10 +40,4 @@ class Settings(Model):
 
 
 def read_settings(path: Path) -> Settings:
-    try:
-        return Settings.model_validate_json(path.read_bytes())
-    except OSError as error:
-        raise SettingsError(f"{path}: cannot be read: {error.strerror}") from error
-    except ValidationError as error:
-        where = ", ".join(".".join(map(str, item["loc"])) or "JSON" for item in error.errors())
-        raise SettingsError(f"{path}: is not written as it should be: {where}") from error
+    return read(path, Settings)

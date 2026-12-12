@@ -26,6 +26,7 @@ from eds.intake.example import example_catalogue
 from eds.intake.transit import Said
 from eds.nominative.correspondence import Correspondence
 from eds.nominative.keys import Keys
+from eds.reidentification import officer as sender
 from tests.databases import Server
 from tests.intake.test_transit import Door
 from tests.warehouse.vocabulary import CONCEPTS, VERSION, athena, write_archive
@@ -127,6 +128,8 @@ main({command})
         ("intake", ["take-deposits"]),
         ("intake", ["load-deposits"]),
         ("intake", ["keep-to-retention"]),
+        # With what the role `intake` installed on the same host.
+        ("intake", ["tell-officer"]),
         ("reidentification", ["open-reidentification"]),
     ],
 )
@@ -260,6 +263,57 @@ def test_requests_are_answered_without_the_keys_of_identities(
     monkeypatch.setattr("eds.intake.selection.select_people", lambda *_: iter([looked]))
     assert host.main(["select-people"]) == 0
     assert capsys.readouterr() == (f"{looked.text}\n", "")
+
+
+@pytest.fixture
+def officer(settings: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """What the deployment writes to say who the data-protection officer is."""
+    written = settings.with_name("officer.json")
+    held = {
+        "relay": {"host": "relais.example.org", "port": 587},
+        "encryption": "starttls",
+        "root": None,
+        "sender": "entrepot@example.org",
+        "officer": "delegue@example.org",
+    }
+    written.write_text(json.dumps(held), encoding="utf-8")
+    monkeypatch.setattr(host, "OFFICER", written)
+    return written
+
+
+def test_the_officer_is_written_to_without_the_keys_of_identities(
+    officer: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    officer.with_name("keys.json").unlink()
+    told = Said("request 3: the data-protection officer is told")
+    held_back = Said("the data-protection officer is not told: no relay", failed=True)
+    monkeypatch.setattr(sender, "tell_officer", lambda *_: iter([told, held_back]))
+    # A unit that failed is what an operator sees.
+    assert host.main(["tell-officer"]) == host.CANNOT_RUN
+    assert capsys.readouterr() == (f"{told.text}\n", f"{held_back.text}\n")
+
+
+def test_the_relay_is_asked_at_deployment_and_nothing_is_sent(
+    officer: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[tuple[str, sender.Certificate]] = []
+    monkeypatch.setattr(sender, "check", lambda mail, shown: asked.append((mail.relay.host, shown)))
+    monkeypatch.setattr(sender, "tell_officer", lambda *_: pytest.fail("a message was sent"))
+    assert host.main(["tell-officer", "--check"]) == 0
+    # The host's own certificate is there for a relay that asks for one, as on any other day.
+    held = officer.parent
+    shown = sender.Certificate(held / "host.crt", held / "host.key")
+    assert asked == [("relais.example.org", shown)]
+
+    def refuses(*_: object) -> None:
+        raise sender.MailError("the mail relay answered 554")
+
+    monkeypatch.setattr(sender, "check", refuses)
+    assert host.main(["tell-officer", "--check"]) == host.CANNOT_RUN
+    assert capsys.readouterr().err == "the mail relay answered 554\n"
+    officer.write_text("{}", encoding="utf-8")
+    assert host.main(["tell-officer", "--check"]) == host.CANNOT_RUN
+    assert "should be" in capsys.readouterr().err
 
 
 def test_a_fault_of_the_program_never_quotes_what_it_was_reading(

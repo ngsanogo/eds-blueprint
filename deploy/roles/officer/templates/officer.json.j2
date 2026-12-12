@@ -1,0 +1,7 @@
+{{ {
+  'relay': {'host': eds_blueprint_officer.relay, 'port': officer_relay_port},
+  'encryption': eds_blueprint_officer.encryption,
+  'root': officer_trusted if officer_relay_root is defined else none,
+  'sender': eds_blueprint_officer.sender,
+  'officer': eds_blueprint_officer.address,
+} | to_nice_json(sort_keys=true) }}

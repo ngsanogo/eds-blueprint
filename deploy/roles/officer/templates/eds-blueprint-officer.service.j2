@@ -1,0 +1,38 @@
+[Unit]
+Description=Write to the data-protection officer of each medical emergency
+
+[Service]
+Type=oneshot
+# The account that loads deposits: it signs in to the database that holds the requests.
+User={{ intake_account }}
+Group={{ intake_account }}
+ExecStart=/usr/bin/python3 -I {{ software_product }} tell-officer
+# What opens that database, and tells the relay who writes if it asks. The keys
+# that say who is behind a pseudonym are not given.
+LoadCredential=host.crt:{{ intake_certificate }}/host.crt
+LoadCredential=host.key:{{ intake_certificate }}/host.key
+LoadCredential=root_ca.crt:{{ intake_certificate }}/root_ca.crt
+# A relay may take ten minutes to take a message, one after the other.
+TimeoutStartSec=1h
+# It runs every minute: the journal keeps what it did and what failed, not each start.
+SyslogLevel=notice
+LogLevelMax=notice
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectControlGroups=true
+UMask=0077
+{% if eds_blueprint_confine_system_calls | default(true) %}
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+{% endif %}

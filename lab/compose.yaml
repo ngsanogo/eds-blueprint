@@ -84,14 +84,14 @@ services:
       platform:
         ipv4_address: 10.213.7.14
 
-  # The hospital's side: its package proxy, its backup storage and its
-  # directory, on a machine outside the platform from which the proofs also
+  # The hospital's side: its package proxy, its backup storage, its directory
+  # and its mail relay, on a machine outside the platform from which the proofs also
   # try to get in.
   site:
     <<: *machine
     # Ready once its directory serves TLS, whose root the lab then copies out.
     healthcheck:
-      test: ["CMD", "systemctl", "is-active", "--quiet", "ssh.service", "lab-directory-setup.service"]
+      test: ["CMD", "systemctl", "is-active", "--quiet", "ssh.service", "lab-directory-setup.service", "lab-mail-relay.service"]
       interval: 30s
       start_period: 60s
       start_interval: 1s

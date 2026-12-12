@@ -20,7 +20,7 @@
 <input type="hidden" name="motif" value="{{ purpose.value }}">
 <div>
 <label for="reference">Référence de la demande</label>
-<p class="aide" id="reference-aide">Celle du courrier ou du protocole que l’établissement conserve. Pas de nom.</p>
+<p class="aide" id="reference-aide">Celle du courrier ou du protocole que l’établissement conserve. Ni nom, ni numéro de patient, ni pseudonyme&nbsp;: elle se lit hors de ces pages.</p>
 <input id="reference" name="reference" required maxlength="64" autocomplete="off" value="{{ typed.get('reference', '') }}"{{ tied("reference", helped=true) }}>
 {{ problem("reference") }}
 </div>

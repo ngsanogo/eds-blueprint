@@ -76,6 +76,47 @@ def test_one_records_another_accepts_and_the_first_sees_who_it_is(house: House) 
     assert consulted(house) == [(1, 2)]
 
 
+def test_an_emergency_says_whether_the_officer_was_told(house: House) -> None:
+    """The identity does not wait for it, and a message held back is not left for a log to say."""
+    first = house.browser(FIRST)
+    officer = "Délégué à la protection des données"
+    assert "est prévenu" in first.read("/demandes/nouvelle").split("Urgence médicale")[1]
+    status, where = first.submit(
+        "/demandes",
+        motif="medical-emergency",
+        reference="URG-2026/3",
+        personnes=house.people["IPP-1"],
+    )
+    assert status == 303
+    assert officer not in first.read(where)
+    house.browser(SECOND).submit(f"{where}/decision", decision="accepter")
+    assert first.submit(f"{where}/ouverture")[0] == 200
+    assert "un message part dans la minute" in first.read(where)
+    house.later(timedelta(minutes=6))
+    assert "pas encore prévenu" in first.read(where)
+    with house.connect("eds_pseudonymisation") as service:
+        requests.told(service, int(where.rpartition("/")[2]))
+    page = first.read(where)
+    # What the platform knows, and no more: the officer may not have read it.
+    assert "message remis au relais de messagerie le" in page.split(officer)[1]
+    assert "pas encore prévenu" not in page
+    # Of another request, the officer is told nothing, and the page neither.
+    assert officer not in first.read(accepted(house, "IPP-1"))
+
+
+def test_a_reference_names_nobody(house: House) -> None:
+    """The officer's mail says it, and so do the register and the traces."""
+    first, pseudonym = house.browser(FIRST), house.people["IPP-1"]
+    for motif, reference, whom in (
+        ("medical-emergency", pseudonym, pseudonym),
+        ("medical-emergency", f"URG-{pseudonym.upper()}", house.people["IPP-2"]),
+        ("exercise-of-rights", "IPP-1", "IPP-2 IPP-1"),
+    ):
+        status, page = first.submit("/demandes", motif=motif, reference=reference, personnes=whom)
+        assert (status, "Une référence ne désigne personne" in page) == (422, True)
+    assert ask(house.connect(None), "select 1 from correspondence.request") == []
+
+
 def test_someone_exercising_their_rights_is_named_by_their_number(house: House) -> None:
     first, second = house.browser(FIRST), house.browser(SECOND)
     assert "Numéro du patient (IPP)" in first.read("/demandes/nouvelle?motif=exercise-of-rights")

@@ -14,7 +14,7 @@ Delivered, in this repository today:
 
 - **The registry and its gate**: the 116 points of the check-list under [`compliance/`](compliance/), each with its state, its proofs and what only the hospital can supply; `eds registry check` validates it and `eds gate` refuses a change whose proofs are not green.
 - **The dossier generator**: `eds audit` answers the check-list point by point from the recorded proofs and a site's declarations.
-- **Thirteen Ansible roles** under [`deploy/roles/`](deploy/roles/). The deployment proofs under [`tests/deployment/`](tests/deployment/) check, on an installation, what they install:
+- **Fourteen Ansible roles** under [`deploy/roles/`](deploy/roles/). The deployment proofs under [`tests/deployment/`](tests/deployment/) check, on an installation, what they install:
   - `filtering`: a default-deny firewall on every host, generated from a declared flow matrix;
   - `software`: what does not come from Debian, installed from a lock of versions and checksums;
   - `pki`: the site's internal authority, TLS between hosts, certificates that renew themselves;
@@ -26,6 +26,7 @@ Delivered, in this repository today:
   - `completeness`: every week, what each source's extraction is missing;
   - `intake`: the door where each source deposits its files, and the service that checks, pseudonymises and loads them;
   - `reidentification`: the pages where the restricted team records a request, has a colleague accept it and looks identities up, behind the identity provider; and what does in the warehouse what its requests ask for;
+  - `officer`: what writes to the hospital's data-protection officer when a medical emergency is accepted;
   - `backup`: nightly backups encrypted on the host, and a restore rehearsed apart;
   - `administration`: a bastion, SSH certificates for named administrators, recorded root sessions.
 - **The deposit format** of the warehouse: a closed data dictionary drawn from the [common core of French hospital warehouses](docs/adr/0020-deposit-format.md), and `eds intake check`, which refuses whatever it does not declare. The same check runs on a site, on every deposit.
@@ -33,6 +34,7 @@ Delivered, in this repository today:
 - **Oppositions**: a patient who opposes, by any means and before any source speaks of them, is [kept out of the warehouse](docs/adr/0026-oppositions.md) at every load, and taken out of it if they were there.
 - **People's rights**: whoever asks gets [a copy of everything the warehouse holds about them](docs/adr/0031-rights.md), leaves it, or stays there and is used no more, once two people of the restricted team saw the request.
 - **Whom a study writes to**: the restricted team [describes people by medical criteria](docs/adr/0032-recontact.md), the warehouse finds them, and a second person accepts before anyone reads who they are.
+- **Emergencies**: an accepted medical emergency opens an identity at once, and [the hospital's data-protection officer is written to](docs/adr/0033-emergency-alert.md), through its own mail relay, within the minute.
 - **Retention**: every night, what was collected longer ago than the site keeps it, twenty years at most, is [destroyed in both zones](docs/adr/0027-retention.md), with the identity of whoever has nothing left.
 - **The warehouse's tables and their loading**: [OMOP CDM 5.4](docs/adr/0022-warehouse.md), where every field that could name someone is held empty by the database, worked out from the deposits it keeps beside. The product brings no OMOP vocabulary: a site obtains its own, and deploying applies it, with what the site maps itself.
 - **The lab**: the smallest installation on one machine, in containers, to deploy on and prove against.
@@ -44,12 +46,12 @@ What the registry says of the 116 points today:
 <!-- registry-coverage:start -->
 | Type of point | Points | Delivered | Partly delivered | Planned | Site alone |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Technical | 42 | 28 | 7 | 7 | 0 |
-| Mixed | 33 | 15 | 3 | 15 | 0 |
+| Technical | 42 | 27 | 8 | 7 | 0 |
+| Mixed | 33 | 16 | 3 | 14 | 0 |
 | Organisational | 41 | 0 | 0 | 0 | 41 |
-| **Total** | **116** | **43** | **10** | **22** | **41** |
+| **Total** | **116** | **43** | **11** | **21** | **41** |
 
-The registry names 234 proofs: 189 name a test, 45 wait for theirs.
+The registry names 243 proofs: 198 name a test, 45 wait for theirs.
 <!-- registry-coverage:end -->
 
 - **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.
@@ -123,6 +125,8 @@ That is also where people who exercise their rights are answered ([ADR 31](docs/
 A nominative zone brought back from a backup has lost what people asked since. Bring the warehouse back from the same night, or it holds people nobody can find any more; run `renew.yml` if the keys were renewed since; have the sources deposit again; and have the team record again the requests to leave or on the use of data made since that night: the trace store lists them (`rights exercised`). When the warehouse alone remembers them, the night's run (`eds-blueprint-intake-retention`) fails until the register holds as many again.
 
 For a study, or to warn of a danger, the request may describe people instead of naming them ([ADR 32](docs/adr/0032-recontact.md)): the codes of a diagnosis, an act or a drug, or a result, and since when. Within minutes the page tells a colleague how many people of the warehouse are concerned, and which codes it does not know. Whoever recorded the request learns it once the colleague has accepted, and not before: a count answers any question about one person, once the criteria are narrow enough. They then read what it takes to write to them, or take it as a spreadsheet; the address is in the hospital's own records, and so is whether someone died. `journalctl -u eds-blueprint-selection` says which requests were looked for, and which search lasted too long.
+
+A medical emergency is a request like the others, and the hospital's data-protection officer is written to as soon as it is accepted ([ADR 33](docs/adr/0033-emergency-alert.md)). The message gives the request's number, its reference and who accepted it, and the platform adds neither a name nor a pseudonym. A site says which relay takes its mail (`mail-relay` in `eds_blueprint_externals`, with its port) and who writes to whom: `eds_blueprint_officer: {address: …, sender: …, relay: <the name on its certificate>, encryption: starttls}`, or `tls`. `officer_relay_root` names the root that signed the relay's certificate, when Debian does not trust it. Deployment asks the relay whether it would take such a message, sends none, and stops if it would not. A relay that asks who writes is shown the host's certificate, which the platform's authority signed; have it take mail from that address for the officer alone. `sender` is a mailbox someone reads: a message the relay took and could not deliver comes back there, and the platform does not know. Before relying on it, record an emergency for a pseudonym nobody has, have it accepted, and check that the officer received it. When the page says that the officer was not told, the team tells them by the hospital's own means. `journalctl -u eds-blueprint-officer` says what was sent, and why a message waits; a relay that hangs up may be refusing the host's certificate.
 
 The nominative zone and the warehouse each keep a PostgreSQL database on the first host of their zone ([ADR 23](docs/adr/0023-zone-databases.md)), which a certificate opens, as one account, and no password does. A site whose server has the memory for it says so to PostgreSQL in its inventory, for that host: `database_settings: {shared_buffers: 16GB, work_mem: 128MB}`.
 

@@ -1,0 +1,12 @@
+[Unit]
+Description=Lab hospital mail relay
+# The certificate it shows is made at the first boot.
+After=lab-directory-setup.service
+Requires=lab-directory-setup.service
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/local/lib/lab-mail-relay.py
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

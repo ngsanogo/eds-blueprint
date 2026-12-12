@@ -55,6 +55,18 @@
         tasks_from: describe
       when: inventory_hostname in platform
 
+    - name: Find the product's code, which asks the mail relay
+      ansible.builtin.import_role:
+        name: software
+        tasks_from: held
+      when: inventory_hostname == groups['intake'] | first
+
+    - name: Find what writes to the data-protection officer
+      ansible.builtin.import_role:
+        name: officer
+        tasks_from: describe
+      when: inventory_hostname in platform
+
     - name: Find which vocabulary the warehouse was given
       ansible.builtin.import_role:
         name: vocabulary
@@ -122,6 +134,11 @@
             {{ database_observed | combine({'doors': doors, 'team': reidentification_observed})
                if on_the_platform else none }}
           team: "{{ reidentification_observed if on_the_platform else none }}"
+          officer: "{{ officer_observed if on_the_platform else none }}"
+          # The hospital's side, where the inventory says the officer's mail arrives.
+          mail: >-
+            {{ {'folder': receives_the_officers_mail, 'about': told_about}
+               if receives_the_officers_mail is defined else none }}
           intake: "{{ intake_observed if on_the_platform else none }}"
           vocabulary: "{{ vocabulary_observed if on_the_platform else none }}"
           completeness: "{{ completeness_observed if on_the_platform else none }}"

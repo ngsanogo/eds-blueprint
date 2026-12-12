@@ -1,0 +1,56 @@
+# Each medical emergency that opens identities is told to the hospital's
+# data-protection officer, through its own mail relay. The host where the
+# requests are answered writes: it signs in to their database already.
+
+- name: Trust the authority that signed the relay's certificate
+  ansible.builtin.copy:
+    src: "{{ officer_relay_root }}"
+    dest: "{{ officer_trusted }}"
+    owner: root
+    group: "{{ intake_account }}"
+    mode: "0640"
+  when: officer_relay_root is defined
+
+- name: Trust no other than Debian's when the site names none
+  ansible.builtin.file:
+    path: "{{ officer_trusted }}"
+    state: absent
+  when: officer_relay_root is not defined
+
+- name: Say whom to write to, and through which relay
+  ansible.builtin.template:
+    src: officer.json.j2
+    dest: "{{ officer_settings }}"
+    owner: root
+    group: "{{ intake_account }}"
+    mode: "0640"
+
+# A relay that would refuse the message on the day of an emergency stops the
+# deployment today. Nothing is sent.
+- name: Ask the relay whether it would take a message to the officer
+  ansible.builtin.command:
+    argv: "{{ officer_asks }}"
+  register: officer_asked
+  until: officer_asked.rc == 0
+  retries: 3
+  delay: 10
+  changed_when: false
+
+- name: Install what writes to the officer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+  loop:
+    - eds-blueprint-officer.service
+    - eds-blueprint-officer.timer
+  register: officer_units
+
+- name: Write to them from now on and after a boot
+  ansible.builtin.systemd_service:
+    name: eds-blueprint-officer.timer
+    enabled: true
+    state: "{{ 'restarted' if officer_units is changed else 'started' }}"
+    daemon_reload: "{{ officer_units is changed }}"

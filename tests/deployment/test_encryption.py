@@ -22,16 +22,19 @@ from tests.deployment.observing import Site
 # session of a caller that shows no certificate of the authority. A flow in
 # the second is started by a person, who proves who they are once the session
 # is open: `test_identity.py` shows how. A flow in the third goes to a service
-# of the establishment, which knows the platform by the account it gave it:
-# what the platform proves there is that it checks the server, which
-# `test_directory.py` shows.
+# of the establishment, which knows the platform as it chooses to: by an
+# account for the directory, by the host's address for the mail relay, or by
+# its certificate if that relay asks for one. What the platform proves there
+# is that it checks the server: `test_directory.py` and
+# `tests/nominative/test_officer.py` show it. SEC-AUT-3 is delivered in part
+# for them.
 MUTUALLY_AUTHENTICATED = frozenset(
     {"certificate-authority", "traces", "sessions", "identities", "warehouse-loading"}
 )
 STARTED_BY_PEOPLE = frozenset(
     {"identity", "administrator-sign-in", "administrator-certificates", "reidentification"}
 )
-TO_THE_ESTABLISHMENT = frozenset({"directory"})
+TO_THE_ESTABLISHMENT = frozenset({"directory", "officer-mail"})
 # The provider takes no certificate from the restricted team's door, which
 # asks it, as any browser may, to exchange a person's code: it proves with
 # PKCE that it asked for that code (`tests/reidentification/test_signin.py`).

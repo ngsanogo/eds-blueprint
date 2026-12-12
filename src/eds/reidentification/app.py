@@ -94,6 +94,8 @@ FORM_SECONDS = REQUEST_SECONDS - 2
 PARIS = ZoneInfo("Europe/Paris")
 
 REFERENCE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,63}")
+# The register, the traces and the officer's mail say the reference: the database refuses it too.
+HOLDS_PSEUDONYM = re.compile(r"[0-9a-f]{32}", re.IGNORECASE)
 PSEUDONYM = re.compile(r"[0-9a-f]{32}")
 # A patient's number, as a deposit writes it.
 NUMBER = SHAPES[Kind.IDENTIFIER]
@@ -106,6 +108,9 @@ HEALTH_SECONDS = 10
 # minutes: for ever, it would keep their session from ending.
 LOOK_AGAIN_SECONDS = 15
 LOOKS = 16
+# The officer's message leaves within the minute. Later than this, something
+# holds it back, and the page says whom to warn.
+OFFICER_TOLD_WITHIN = timedelta(minutes=5)
 # The largest number the register gives.
 LARGEST = 2**63 - 1
 
@@ -532,6 +537,8 @@ class Door:
         reference = form.get("reference", "").strip()
         if not REFERENCE.fullmatch(reference):
             problems["reference"] = said["reference"]
+        elif HOLDS_PSEUDONYM.search(reference) or reference in form.get("personnes", "").split():
+            problems["reference"] = said["reference-names"]
         if described is not None:
             criteria = forms.criteria(form, described, self._today(), problems)
             if problems:
@@ -617,6 +624,8 @@ class Door:
             must_look=must_look,
             done=done,
             waits=waits,
+            untold=one.decided_at is not None
+            and self.clock() - one.decided_at > OFFICER_TOLD_WITHIN,
             look_again=looks + 1 if waits and looks < LOOKS else 0,
             every=LOOK_AGAIN_SECONDS,
         )

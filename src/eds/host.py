@@ -13,6 +13,7 @@ The deployment hands each host that needs it the product's code in one file
     python3 -I eds.pyz keep-to-retention
     python3 -I eds.pyz answer-rights
     python3 -I eds.pyz select-people
+    python3 -I eds.pyz tell-officer [--check]
     python3 -I eds.pyz lend-renewal | end-renewal
     python3 -I eds.pyz renew-keys [--check]
     python3 -I eds.pyz open-reidentification
@@ -56,6 +57,8 @@ INTAKE = Path("/etc/eds-blueprint/intake.json")
 CREDENTIALS = "CREDENTIALS_DIRECTORY"
 # What it writes of the restricted team's door (role `reidentification`).
 REIDENTIFICATION = Path("/etc/eds-blueprint/reidentification.json")
+# And how the hospital's data-protection officer is written to (role `officer`).
+OFFICER = Path("/etc/eds-blueprint/officer.json")
 # Where the deployment puts what the site gives of OMOP's vocabulary, and finds
 # the codes that have no meaning in it (role `vocabulary`).
 VOCABULARY = Path("/var/lib/eds-blueprint-vocabulary")
@@ -296,6 +299,23 @@ def _select_people(settings: Path, credentials: Path) -> int:
         raise CannotError(str(error)) from error
 
 
+def _tell_officer(settings: Path, officer: Path, credentials: Path, *, check: bool) -> int:
+    from eds.intake.service import connector
+    from eds.intake.settings import SettingsError, read, read_settings
+    from eds.reidentification import officer as told
+
+    try:
+        mail = read(officer, told.Mail)
+        shown = told.Certificate(credentials / "host.crt", credentials / "host.key")
+        if check:
+            told.check(mail, shown)
+            return 0
+        connect = connector(read_settings(settings).databases, credentials)
+        return _report(told.tell_officer(mail, shown, lambda: connect("nominative")))
+    except (SettingsError, told.MailError) as error:
+        raise CannotError(str(error)) from error
+
+
 def _load_deposits(settings: Path, credentials: Path) -> int:
     from eds.intake.dictionary import platform_dictionary
     from eds.intake.service import connector, load_taken
@@ -420,6 +440,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser(
         "select-people", help="look in the warehouse for the people that requests describe"
     )
+    officer = commands.add_parser(
+        "tell-officer", help="write to the data-protection officer of each medical emergency"
+    )
+    officer.add_argument(
+        "--check",
+        action="store_true",
+        help="ask the mail relay whether it would, and write nothing",
+    )
     commands.add_parser(
         "lend-renewal", help="let the intake zone renew the keys of the table of correspondence"
     )
@@ -455,6 +483,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _answer_rights(INTAKE, _credentials())
             case "select-people":
                 return _select_people(INTAKE, _credentials())
+            case "tell-officer":
+                return _tell_officer(INTAKE, OFFICER, _credentials(), check=arguments.check)
             case "lend-renewal" | "end-renewal":
                 return _lend_renewal(arguments.command == "lend-renewal")
             case "renew-keys":

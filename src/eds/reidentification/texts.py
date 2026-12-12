@@ -49,6 +49,13 @@ class Told(Model):
     action: str = "Revenir à l\N{RIGHT SINGLE QUOTATION MARK}accueil"
 
 
+class OfficerText(Model):
+    """What the data-protection officer is written of a medical emergency."""
+
+    subject: str
+    text: str
+
+
 class Texts(Model):
     purposes: dict[Purpose, PurposeText]
     claims: dict[Claim, ClaimText]
@@ -58,6 +65,7 @@ class Texts(Model):
     told: dict[str, Told]
     # What the copy of their data says to the person it is about.
     copy_notice: tuple[str, ...]
+    officer: OfficerText
 
 
 def french(text: str) -> str:

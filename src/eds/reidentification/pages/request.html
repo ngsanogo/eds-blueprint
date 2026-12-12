@@ -42,6 +42,9 @@
 {% if request.decided_by %}
 <dt>Décidée</dt><dd>par {{ request.decided_by }}, le {{ request.decided_at | moment }}</dd>
 {% endif %}
+{% if request.accepted and request.purpose.value == "medical-emergency" %}
+<dt>Délégué à la protection des données</dt><dd>{% if request.officer_told_at %}message remis au relais de messagerie le {{ request.officer_told_at | moment }}{% elif untold %}<strong>pas encore prévenu</strong>&nbsp;: prévenez-le vous-même, et avertissez l’équipe technique{% else %}un message part dans la minute{% endif %}</dd>
+{% endif %}
 {% if request.exercise and request.exercise.done_at %}
 <dt>{{ "Copie préparée" if request.claim.value == "access" else "Exécutée" }}</dt><dd>le {{ request.exercise.done_at | moment }}, pour {{ request.exercise.people | people }} {{ "connues" if request.exercise.people > 1 else "connue" }} de l’entrepôt</dd>
 {% endif %}

@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import ssl
 import sys
 from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+
+from pydantic import ValidationError
 
 from eds import __version__
 from eds.administration.administrators import (
@@ -58,6 +61,7 @@ from eds.pki.emergency import (
     emergency_certificate,
 )
 from eds.reidentification.address import URL
+from eds.reidentification.officer import Mail
 
 OK, FOUND_PROBLEMS, CANNOT_RUN = 0, 1, 2
 
@@ -216,6 +220,19 @@ def _parser() -> argparse.ArgumentParser:
         help="write a first password the provider accepts, to be changed, in a file only you read",
     )
     temporary.add_argument("--out", type=Path, required=True, help="the file to write it to")
+
+    reidentification = commands.add_parser(
+        "reidentification", help="check how the restricted team's door is set up"
+    )
+    officer = reidentification.add_subparsers(
+        dest="action", required=True, metavar="ACTION"
+    ).add_parser(
+        "officer",
+        help="check how the data-protection officer is written to (JSON, standard input)",
+    )
+    officer.add_argument(
+        "--root", type=Path, help="the root that signed the relay's certificate, in PEM"
+    )
 
     intake = commands.add_parser("intake", help="check what a source deposits for the warehouse")
     intake_commands = intake.add_subparsers(dest="action", required=True, metavar="ACTION")
@@ -493,6 +510,23 @@ def _identity_realm(arguments: argparse.Namespace) -> int:
     return OK
 
 
+def _reidentification_officer(arguments: argparse.Namespace) -> int:
+    try:
+        Mail.model_validate_json(sys.stdin.read())
+    except ValidationError as error:
+        # An address may be wrong in it: which field, and not what it holds.
+        where = sorted({".".join(map(str, item["loc"])) or "JSON" for item in error.errors()})
+        print(f"not written as it should be: {', '.join(where)}", file=sys.stderr)
+        return FOUND_PROBLEMS
+    if arguments.root is not None:
+        try:
+            ssl.create_default_context(cafile=str(arguments.root))
+        except OSError:
+            print(f"{arguments.root}: holds no certificate that can be read", file=sys.stderr)
+            return FOUND_PROBLEMS
+    return OK
+
+
 def _identity_client_drift(_arguments: argparse.Namespace) -> int:
     try:
         asked = json.load(sys.stdin)
@@ -681,6 +715,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ("identity", "directory"): _identity_directory,
         ("identity", "directory-drift"): _identity_directory_drift,
         ("identity", "temporary-password"): _identity_temporary_password,
+        ("reidentification", "officer"): _reidentification_officer,
         ("intake", "dictionary"): _intake_dictionary,
         ("intake", "sources"): _intake_sources,
         ("intake", "check"): _intake_check,
