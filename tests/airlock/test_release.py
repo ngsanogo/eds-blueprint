@@ -6,6 +6,7 @@ from datetime import date
 
 import psycopg
 import pytest
+from psycopg import Connection
 
 from eds.airlock.release import AirlockError, approve, review, submit
 from tests.databases import Server, ask
@@ -14,7 +15,7 @@ ENDS = date(2027, 6, 1)
 _NOTE = "Ces contrôles ne suffisent pas à établir que le fichier est anonyme."
 
 
-def _ready(connection) -> None:
+def _ready(connection: Connection) -> None:
     connection.execute("select study.open('cardio')")
     connection.execute("select study.admit('cardio', 'ada', %s)", [ENDS])
     connection.execute("select airlock.entitle('lea')")
