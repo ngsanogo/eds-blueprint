@@ -236,6 +236,8 @@ GIVEN_MEANING = (
     "(select count(*) from omop.person "
     "where gender_concept_id = 0 and gender_source_value in ('h', 'f'));"
 )
+# Who has deposited what the warehouse holds.
+SOURCES = "select distinct source from core.deposit"
 # The pseudonyms the nominative zone has forgotten, and those the warehouse still holds.
 FORGOTTEN = "select encode(pseudonym, 'hex') from correspondence.forgotten"
 STILL_HELD = (
@@ -1819,6 +1821,30 @@ def vocabulary_state(vocabulary: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def completeness_state(completeness: dict[str, Any]) -> dict[str, Any]:
+    """The report made now, and whoever else might read it."""
+    folder = Path(completeness["folder"])
+    made = {path.name: path.stat().st_mtime for path in folder.glob("completeness.*")}
+    output_of(["systemctl", "start", "eds-blueprint-completeness.service"])
+    files = {path.name: path.stat() for path in folder.glob("completeness.*")}
+    return {
+        "timer": unit_properties("eds-blueprint-completeness.timer"),
+        "service": unit_properties("eds-blueprint-completeness.service"),
+        "made": sorted(name for name, seen in files.items() if seen.st_mtime > made.get(name, 0)),
+        "open": sorted(name for name, seen in files.items() if seen.st_mode & 0o077),
+        "sources": [
+            line.split("`")[1]
+            for line in (folder / "completeness.md").read_text(encoding="utf-8").splitlines()
+            if line.startswith("## Source `")
+        ]
+        if "completeness.md" in files
+        else [],
+        "deposited": sorted(
+            source for (source,) in database_answers(SOURCES, "--dbname=warehouse") or []
+        ),
+    }
+
+
 def database_state(identity: dict[str, Any]) -> dict[str, Any]:
     """Who signs in to the provider's database, by what, and how the provider reaches it."""
     accounts = database_answers(SIGNING_IN)
@@ -2288,6 +2314,9 @@ def main() -> None:
         "intake": intake_state(request["intake"]) if runs(request["intake"], "host") else None,
         "vocabulary": vocabulary_state(request["vocabulary"])
         if runs(request["vocabulary"], "host")
+        else None,
+        "completeness": completeness_state(request["completeness"])
+        if runs(request["completeness"], "host")
         else None,
         # Last: the run it makes saves what the observation left in the trace store.
         "backups": backup_state(request["backups"], request["traces"])

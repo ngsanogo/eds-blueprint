@@ -111,6 +111,7 @@ main({command})
         ("database", ["prepare-database", "warehouse"]),
         ("vocabulary", ["load-vocabulary"]),
         ("vocabulary", ["list-unmapped"]),
+        ("completeness", ["report-completeness"]),
         ("intake", ["draw-keys"]),
         ("intake", ["take-deposits"]),
         ("intake", ["load-deposits"]),
@@ -321,6 +322,50 @@ def test_the_warehouses_host_applies_what_the_site_gives(
     (tmp_path / "map.csv").write_text("a;b\n", encoding="utf-8")
     assert host.main(["load-vocabulary"]) == host.CANNOT_RUN
     assert capsys.readouterr().err.startswith("the site's file has other columns than")
+
+
+def test_the_warehouses_host_says_how_complete_it_is(
+    local: Server,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    """The journal names the tables that have gaps; a failure leaves the report before."""
+    monkeypatch.setitem(DATABASES, "warehouse", DATABASES["warehouse"]._replace(name="complete"))
+    monkeypatch.setattr(host, "COMPLETENESS", tmp_path)
+    assert host.main(["prepare-database", "warehouse"]) == 0
+    capsys.readouterr()
+    with local.connect("complete") as owner:
+        owner.execute(
+            """
+            with given as (
+                insert into core.deposit (source, name, extracted_at)
+                values ('dossier-patient', 'depot', '2026-04-10') returning deposit_id
+            ), people as (
+                insert into core.person (pseudonym)
+                select decode(md5(n::text), 'hex') from generate_series(1, 90) as n
+                returning person_id
+            ), stays as (
+                insert into core.stay (pseudonym)
+                select decode(md5(n::text), 'hex') from generate_series(1, 90) as n
+                returning stay_id
+            )
+            insert into core.sejour
+                (deposit_id, patient_id, sejour_id, finess, type_sejour, date_debut)
+            select deposit_id, person_id, stay_id, '000000000', 'MCO',
+                case when stay_id <= 45 then date '2026-01-05' else date '2026-03-05' end
+            from given, people join stays on stay_id = person_id
+            """
+        )
+    assert host.main(["report-completeness"]) == 0
+    assert capsys.readouterr().out == "dossier-patient, MCO: sejour, low months: 1\n"
+    report = (tmp_path / "completeness.md").read_text(encoding="utf-8")
+    assert "| `MCO` | `sejour` | 90 |  | 45 | 01/2026 | 02/2026 |" in report
+    with local.connect("complete") as owner:
+        owner.execute("drop table core.acte")
+    assert host.main(["report-completeness"]) == host.CANNOT_RUN
+    assert capsys.readouterr().err == "the report is the one before: UndefinedTable (42P01)\n"
+    assert (tmp_path / "completeness.md").read_text(encoding="utf-8") == report
 
 
 def test_a_fault_of_the_warehouse_is_told_without_the_row_it_quotes(

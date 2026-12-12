@@ -90,12 +90,13 @@
   roles:
     - database
 
-- name: Give the codes of the warehouse the meaning the site's vocabulary has for them
+- name: Give the codes of the warehouse their meaning, and say how complete what it holds is
   hosts: warehouse[0]
   any_errors_fatal: true
   become: true
   roles:
     - vocabulary
+    - completeness
 
 # Before the backups, which save the secrets store once it holds the keys drawn here.
 - name: Let the declared sources deposit, and load what they deposit
