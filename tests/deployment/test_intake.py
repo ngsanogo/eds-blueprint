@@ -58,6 +58,26 @@ def test_a_made_up_deposit_goes_from_its_source_to_the_warehouse(site: Site) -> 
     _none(problems)
 
 
+def test_whoever_opposes_is_not_in_the_warehouse(site: Site) -> None:
+    """Every pseudonym the nominative zone has forgotten is gone from the warehouse.
+
+    Where the inventory names a machine that plays a source, a patient it has
+    just deposited then opposes: nothing of theirs is loaded with the deposit
+    that says so, and what the one before had brought is taken out.
+    """
+    seen = _intake(site)["forgotten"]
+    problems = []
+    if seen["held"]:
+        problems.append(f"the warehouse holds {seen['held']} pseudonyms that stand for nobody")
+    if site.deposit is not None:
+        report = site.deposit.reports[site.deposit.opposing]
+        if report is None or report["loaded_at"] is None or report["opposed"] != 1:
+            problems.append(f"`{site.deposit.opposing}` was not loaded without them: {report}")
+        if not seen["forgotten"]:
+            problems.append("nobody was forgotten: nothing shows that the warehouse forgets")
+    _none(problems)
+
+
 def test_a_source_does_nothing_but_deposit(site: Site) -> None:
     """The sources' door gives no terminal, no tunnel, and no sight of anything but one's folder."""
     intake = _intake(site)

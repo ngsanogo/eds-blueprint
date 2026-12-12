@@ -10,7 +10,7 @@ France has a common core for this. A working group started in January 2023, « S
 
 ## Decision
 
-**The dictionary is drawn from the common core.** Its tables, the names of its fields, its analyses and their units come from these guides; [`dictionary.yaml`](../../src/eds/intake/dictionary.yaml) names them, their licence and the day they were read. The project alone answers for what it made of them: their publisher has neither reviewed nor approved it. An establishment that already produces the core has few columns to change. The format is not the guides' FHIR profiles: a hospital's teams extract tables, and a table is what an auditor can read.
+**The dictionary is drawn from the common core.** Its tables, the names of its fields, its analyses and their units come from these guides; [`dictionary.yaml`](../../src/eds/intake/dictionary.yaml) names them, their licence and the day they were read. The project alone answers for what it made of them: their publisher has neither reviewed nor approved it. An establishment that already produces the core has few columns to change. The format is not the guides' FHIR profiles: a hospital's teams extract tables, and a table is what an auditor can read. Note, 2026-12-12: one more table, `opposition`, is the project's own, and nothing of it reaches the warehouse ([ADR 26](0026-oppositions.md)).
 
 **It is adapted to what this version may hold.** Each item left out is named in the dictionary with its reason, and shown with it:
 

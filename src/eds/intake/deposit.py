@@ -8,7 +8,8 @@ and the deposit is refused once more of them are than its source is allowed.
 
 Rows collected longer ago than the référentiel lets a warehouse keep them
 are left out, and are nobody's fault: a deposit replayed later holds more of
-them.
+them. An opposition is neither set aside nor left out: one that cannot be read
+has the deposit refused, whatever its source is allowed.
 
 What is reported names tables, fields, rules and line numbers, and never
 quotes the deposit: a wrong value, a column or a file of more may be a
@@ -32,7 +33,7 @@ from typing import Annotated, Any, Literal, NamedTuple, TextIO
 from pydantic import AwareDatetime, Field, StringConstraints, ValidationError
 
 from eds.compliance.model import Model, Slug
-from eds.intake.dictionary import DataField, Dictionary, Table
+from eds.intake.dictionary import OPPOSITION, DataField, Dictionary, Table
 from eds.intake.sources import Catalogue, Source
 from eds.intake.values import Kind, Value, ValueRefusedError, read_value
 
@@ -200,6 +201,8 @@ class Report(Model):
     refusals: tuple[Refusal, ...] = ()
     tables: tuple[TableCount, ...] = ()
     faults: tuple[Fault, ...] = ()
+    # Patients of the deposit who oppose being in the warehouse: nothing of theirs went there.
+    opposed: int = 0
 
     @property
     def accepted(self) -> bool:
@@ -394,7 +397,12 @@ class _TableChecker:
             if _day(value) > self.extracted_on and not column.planned:
                 raise _Fault(Rule.AFTER_EXTRACTION, column.id)
         collected = row[self.table.collected]
-        expired = collected is not None and _day(collected) < self.oldest
+        expired = (
+            collected is not None
+            and _day(collected) < self.oldest
+            # Never too old to be respected.
+            and self.table.id != OPPOSITION
+        )
         for reference in self.references:
             value = row[reference.id]
             if value is None or reference.refers is None:
@@ -600,8 +608,9 @@ def check_deposit(
                 break
             continue
         counts.append(count)
-        if count.faulty * 100 > source.tolerated_percent * count.rows:
-            about = f"{count.faulty} sur {count.rows}, {source.tolerated_percent:g} % au plus"
+        tolerated = 0 if table.id == OPPOSITION else source.tolerated_percent
+        if count.faulty * 100 > tolerated * count.rows:
+            about = f"{count.faulty} sur {count.rows}, {tolerated:g} % au plus"
             refusals.append(Refusal(rule=Rule.TOO_MANY_FAULTS, table=table.id, about=about))
     report = Report(
         checked_at=checked_at,
@@ -637,6 +646,11 @@ def render_report(report: Report) -> str:
     lines.append(f"- Contrôle : {_when(report.checked_at)}")
     if report.loaded_at is not None:
         lines.append(f"- Chargement : {_when(report.loaded_at)}")
+    if report.opposed:
+        lines.append(
+            f"- Patients écartés : {report.opposed}, opposés à figurer dans l'entrepôt ; aucune de "
+            "leurs lignes n'y est entrée"
+        )
     if report.refusals:
         lines += ["", "## Motifs du refus", ""]
         for refusal in report.refusals:

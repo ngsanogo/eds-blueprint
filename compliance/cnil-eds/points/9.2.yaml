@@ -10,13 +10,21 @@ allows_na: false
 type: mixed
 component: rights
 phase: 5
-state: planned
+state: partial
+response: >-
+  Le droit d'opposition s'exerce : les données d'un patient qui s'oppose sont retirées de l'entrepôt
+  et de la table de correspondance, et n'y reviennent pas (points 9.4 et 9.7).
 planned: >-
   Chaque demande d'exercice de droit sera enregistrée ; la plateforme retrouvera les données de la
   personne et exécutera l'extraction, la rectification, la limitation ou l'effacement, en suivant
   les délais de réponse.
 establishment: La personne habilitée de l'établissement traite les demandes.
 proofs:
+- id: opposition-exercised
+  scope: product
+  claim: >-
+    Une opposition retire de l'entrepôt et de la table de correspondance tout ce qui concerne la personne.
+  test: tests/intake/test_opposition.py::test_an_opposition_takes_out_of_the_warehouse_what_was_loaded
 - id: access-request-extracts
   scope: product
   claim: Une demande d'accès produit l'extraction complète des données de la personne.

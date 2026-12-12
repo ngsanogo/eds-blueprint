@@ -10,21 +10,40 @@ allows_na: false
 type: technical
 component: opposition
 phase: 2
-state: planned
-planned: >-
-  Le registre des oppositions sera appliqué à chaque chargement : les données d'un patient opposé
-  seront écartées durablement, et celles déjà chargées seront retirées.
+state: delivered
+response: >-
+  Le registre des oppositions est consulté à chaque chargement : rien de ce qui concerne un patient
+  opposé n'entre dans l'entrepôt, et ce qui y était déjà en est retiré, avec son identité et son
+  pseudonyme. L'entrepôt est averti à chaque chargement de tous ceux qui en sont sortis, de sorte
+  qu'un dépôt rejoué ou une sauvegarde restaurée ne les y ramène pas durablement. La table de
+  correspondance retrouve les données d'un patient à partir de son identifiant, pour l'exercice de
+  ses autres droits.
 proofs:
 - id: opposed-excluded-at-load
   scope: product
   claim: Les données d'un patient opposé sont écartées à chaque chargement.
-  test: null
+  test: tests/intake/test_opposition.py::test_someone_who_opposes_is_set_aside_at_every_load
 - id: opposition-removes-loaded-data
   scope: product
   claim: >-
     L'enregistrement d'une opposition retire de l'entrepôt les données déjà chargées du patient.
-  test: null
+  test: tests/intake/test_opposition.py::test_an_opposition_takes_out_of_the_warehouse_what_was_loaded
 - id: opposition-survives-replay
   scope: product
   claim: Rejouer un chargement ne réintroduit pas les données d'un patient opposé.
-  test: null
+  test: tests/intake/test_opposition.py::test_a_load_replayed_brings_nobody_back
+- id: opposition-survives-restore
+  scope: product
+  claim: >-
+    Un entrepôt restauré d'une sauvegarde antérieure à l'opposition perd de nouveau les données du
+    patient au chargement suivant.
+  test: tests/intake/test_opposition.py::test_a_warehouse_brought_back_from_before_forgets_again
+- id: opposed-absent-from-warehouse
+  scope: deployment
+  claim: L'entrepôt ne contient aucun des pseudonymes que la zone nominative a oubliés.
+  test: tests/deployment/test_intake.py::test_whoever_opposes_is_not_in_the_warehouse
+- id: person-found-from-identifier
+  scope: product
+  claim: >-
+    La table de correspondance mène de l'identifiant d'un patient à son pseudonyme, et retour.
+  test: tests/nominative/test_correspondence.py::test_the_table_leads_from_a_person_to_their_pseudonym_and_back

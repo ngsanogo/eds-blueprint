@@ -22,6 +22,15 @@ from pydantic import Field, HttpUrl, StringConstraints, model_validator
 from eds.compliance.model import Model, Slug, Text
 from eds.intake.values import WRITTEN, Kind, mod10
 
+# The two tables whose rows have an identifier of their own.
+PATIENT, STAY = "patient", "sejour"
+# The one that goes to the register of oppositions, and its fields: who, what
+# they say, how and when they said it.
+OPPOSITION = "opposition"
+WHO, SAYS, CHANNEL, SAID_ON = "patient_id", "sens", "canal", "date_parole"
+# What they say, as its list names it: no other word is understood.
+OPPOSES, NO_LONGER = "opposition", "levee"
+
 FieldId = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9]*(_[a-z0-9]+)*$")]
 LoincCode = Annotated[str, StringConstraints(pattern=r"^[0-9]{1,5}-[0-9]$")]
 
@@ -173,7 +182,13 @@ class Table(Model):
             )
         analysed = any(f.kind is Kind.ANALYSIS and f.required for f in self.fields)
         for field in self.fields:
-            if field.kind is Kind.IDENTIFIER and field.refers is None and field.id != self.key:
+            if (
+                field.kind is Kind.IDENTIFIER
+                and field.refers is None
+                and field.id != self.key
+                # Whoever opposes may be nobody the deposit speaks of.
+                and self.id != OPPOSITION
+            ):
                 raise ValueError(f"`{self.id}.{field.id}` identifies no row of any table")
             if field.kind is Kind.UNIT and not analysed:
                 raise ValueError(f"`{self.id}.{field.id}` is the unit of no analysis")
@@ -212,10 +227,6 @@ class Analysis(Model):
         if not mod10(self.code.replace("-", "")):
             raise ValueError(f"{self.code} is not a LOINC code: its check digit is wrong")
         return self
-
-
-# The two tables whose rows have an identifier of their own.
-PATIENT, STAY = "patient", "sejour"
 
 
 class Dictionary(Model):
@@ -257,13 +268,28 @@ class Dictionary(Model):
             f"`{table.id}.{field.id}`"
             for table in self.tables
             for field in table.fields
-            if field.reaches is Reaches.NEVER and table.id != PATIENT
+            if field.reaches is Reaches.NEVER and table.id not in (PATIENT, OPPOSITION)
         ]
         if lost:
             raise ValueError(
                 f"{', '.join(lost)} would be lost: what the warehouse never gets is part of a "
                 f"patient's identity (`{PATIENT}`)"
             )
+        said = seen.get(OPPOSITION)
+        if (
+            said is None
+            or set(said.by_id) != {WHO, SAYS, CHANNEL, SAID_ON}
+            or said.by_id[WHO].kind is not Kind.IDENTIFIER
+            or said.collected != SAID_ON
+            or not all(field.required for field in said.fields)
+        ):
+            raise ValueError(
+                f"`{OPPOSITION}` says who opposes, what they say, how and when, and no more"
+            )
+        if set(self.values.get(str(said.by_id[SAYS].list), ())) != {OPPOSES, NO_LONGER}:
+            raise ValueError(f"`{OPPOSITION}.{SAYS}` says `{OPPOSES}` or `{NO_LONGER}`")
+        if said.reaching:
+            raise ValueError(f"nothing of `{OPPOSITION}` reaches the warehouse")
         if {analysis.table for analysis in self.analyses} != with_analyses:
             raise ValueError("every table of results, and no other, has its list of analyses")
         codes = [(analysis.table, analysis.code) for analysis in self.analyses]
@@ -274,6 +300,11 @@ class Dictionary(Model):
     @cached_property
     def by_id(self) -> dict[str, Table]:
         return {table.id: table for table in self.tables}
+
+    @cached_property
+    def reaching(self) -> tuple[Table, ...]:
+        """The tables the warehouse gets something of."""
+        return tuple(table for table in self.tables if table.reaching)
 
     @cached_property
     def identity(self) -> tuple[DataField, ...]:

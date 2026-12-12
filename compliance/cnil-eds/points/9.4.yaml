@@ -8,18 +8,28 @@ allows_na: false
 type: mixed
 component: opposition
 phase: 2
-state: planned
-planned: >-
-  Une opposition sera enregistrable quel que soit le canal (courrier, guichet, formulaire, case
-  cochée par le professionnel), avec sa date et son canal, dès l'information de la personne.
-establishment: Les supports d'information de l'établissement indiquent comment s'opposer.
+state: delivered
+response: >-
+  Toute source déclarée peut déposer des oppositions, quel que soit le canal : courrier, courriel,
+  téléphone, guichet, formulaire remis avec l'information, case cochée par un professionnel, service
+  en ligne ou tout autre moyen. Chacune est inscrite avec sa date et son canal au registre des
+  oppositions, même si aucune source n'a encore parlé du patient.
+establishment: >-
+  Les supports d'information de l'établissement indiquent comment s'opposer ; l'établissement
+  déclare la ou les sources qui déposent les oppositions qu'il reçoit.
 proofs:
 - id: opposition-by-any-channel
   scope: product
   claim: >-
     Le registre des oppositions accepte une opposition pour chacun des canaux prévus et en conserve
-    la date.
-  test: null
+    la date, y compris celle d'un patient dont aucune source n'a parlé.
+  test: tests/intake/test_opposition.py::test_an_opposition_is_taken_by_any_channel_and_keeps_its_date
+- id: opposition-never-set-aside
+  scope: product
+  claim: >-
+    Une opposition illisible fait refuser le dépôt, quoi que le catalogue tolère de la source : elle
+    n'est jamais écartée en silence.
+  test: tests/intake/test_deposit.py::test_an_opposition_that_cannot_be_read_is_never_set_aside
 evidence:
 - kind: site-document
   description: Supports d'information indiquant comment s'opposer

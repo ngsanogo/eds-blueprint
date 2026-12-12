@@ -7,6 +7,7 @@ and is observed without this trial.
 
 from __future__ import annotations
 
+import csv
 import json
 import subprocess
 import sys
@@ -17,8 +18,9 @@ from typing import Any
 
 import pytest
 
-from eds.intake.dictionary import platform_dictionary
-from eds.intake.example import write_example
+from eds.intake.deposit import read_manifest
+from eds.intake.dictionary import OPPOSES, OPPOSITION, platform_dictionary
+from eds.intake.example import seal, write_example
 from eds.intake.transit import ACCOUNT, QUIET
 from eds.network.matrix import FlowMatrix, Zone
 from eds.network.topology import Topology
@@ -29,6 +31,8 @@ SENDER = "sends_made_up_deposits"
 PLAYBOOK = Path(__file__).with_name("deposit.yml")
 DEPLOY = Path(__file__).parents[2] / "deploy"
 PATIENTS = 20
+# The first of them, who opposes being in the warehouse once there.
+OPPOSED = "IPP0000001"
 # A deposit is taken a minute after its last change, when the timer next looks.
 WAIT_SECONDS = int(QUIET.total_seconds()) + 240
 ANSIBLE_SECONDS = WAIT_SECONDS + 300
@@ -39,8 +43,9 @@ class DepositTrial:
     """What the door let a source do, and what became of what it deposited."""
 
     source: str
-    # One the check accepts, and one it does not.
+    # One the check accepts; the next, in which a patient opposes; one the check refuses.
     right: str
+    opposing: str
     wrong: str
     # What the source tried besides depositing, and whether it could.
     tried: dict[str, Any]
@@ -50,11 +55,23 @@ class DepositTrial:
     left: list[str]
 
 
-def _made_up(scratch: Path, now: datetime) -> tuple[str, str]:
-    """Two deposits, named after this minute so that a later run's come after them."""
+def _oppose(folder: Path, now: datetime) -> None:
+    """Adds to a deposit, as its source would, that one of its patients opposes."""
+    said = read_manifest(folder)
+    with (folder / f"{OPPOSITION}.csv").open("a", encoding="utf-8", newline="") as file:
+        csv.writer(file, lineterminator="\n").writerow(
+            (OPPOSED, OPPOSES, "guichet", now.date().isoformat())
+        )
+    rows = {table: held.rows for table, held in said.tables.items()}
+    rows[OPPOSITION] += 1
+    seal(folder, said.source, said.deposit, said.extracted_at, rows)
+
+
+def _made_up(scratch: Path, now: datetime) -> tuple[str, ...]:
+    """The deposits, named after this minute so that a later run's come after them."""
     names = []
-    for step in (0, 1):
-        number = 2 * (now.hour * 60 + now.minute) + step
+    for step in range(3):
+        number = 3 * (now.hour * 60 + now.minute) + step
         folder = write_example(
             scratch / f"made-{step}",
             platform_dictionary(),
@@ -65,7 +82,7 @@ def _made_up(scratch: Path, now: datetime) -> tuple[str, str]:
         )
         names.append(folder.name)
         folder.rename(scratch / "deposits" / folder.name)
-    return names[0], names[1]
+    return tuple(names)
 
 
 def try_deposit(
@@ -82,7 +99,9 @@ def try_deposit(
         return None
     source: str = hostvars[senders[0]][SENDER]["source"]
     (scratch / "deposits").mkdir()
-    right, wrong = _made_up(scratch, datetime.now(UTC).replace(microsecond=0))
+    now = datetime.now(UTC).replace(microsecond=0)
+    right, opposing, wrong = _made_up(scratch, now)
+    _oppose(scratch / "deposits" / opposing, now)
     (scratch / "deposits" / wrong / "courrier.txt").write_text("made up", encoding="utf-8")
     out = scratch / "answers.json"
     variables = scratch / "request.json"
@@ -90,7 +109,7 @@ def try_deposit(
         json.dumps(
             {
                 "folder": str(scratch / "deposits"),
-                "deposits": [right, wrong],
+                "deposits": [right, opposing, wrong],
                 "door": {
                     "address": str(topology.in_zone(Zone.INTAKE)[0].address),
                     "port": port_of(matrix, "deposits"),
@@ -125,4 +144,4 @@ def try_deposit(
     if done.returncode != 0:
         pytest.fail(f"{senders[0]} could not deposit:\n{done.stdout}", pytrace=False)
     answers = json.loads(out.read_text(encoding="utf-8"))
-    return DepositTrial(source=source, right=right, wrong=wrong, **answers)
+    return DepositTrial(source=source, right=right, opposing=opposing, wrong=wrong, **answers)
