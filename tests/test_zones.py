@@ -7,11 +7,12 @@ from pathlib import Path
 from psycopg import Connection
 
 from eds.intake.pseudonymise import pseudonymise
-from eds.nominative.correspondence import Purpose, consult
 from eds.nominative.keys import Keys
+from eds.nominative.requests import Named, Purpose
 from eds.warehouse.loading import load
 from tests.databases import Server, ask
 from tests.intake.deposits import Deposit
+from tests.nominative.asking import look_up
 
 
 def accounts(connection: Connection, *schemas: str) -> set[str]:
@@ -83,12 +84,11 @@ def test_identities_go_to_the_nominative_zone_and_to_no_other(
         load(given, loader)
     someone = deposit.rows("patient")[0]
     with server.connect(zone, "eds_reidentification") as team:
-        (found,) = consult(
+        (found,) = look_up(
             team,
             keys,
             Purpose.EXERCISE_OF_RIGHTS,
-            "D-1",
-            identifiers=[("hopital-exemple", someone["patient_id"])],
+            people=[Named("hopital-exemple", someone["patient_id"])],
         )
     assert found.identity["nom"] == someone["nom"]
     assert found.identity["date_naissance"] == someone["date_naissance"]

@@ -12,27 +12,28 @@ component: nominative
 phase: 2
 state: partial
 response: >-
-  Une identité ne se consulte que par une fonction de la base nominative, qui exige un motif de la
-  liste fermée du référentiel et la référence d'une demande, et les écrit dans un registre avec la
-  date, le compte et le nombre de personnes. Le compte qui dépose les identités ne peut pas les
-  relire.
+  Une identité ne se consulte que pour une demande enregistrée dans la base nominative, avec un motif
+  de la liste fermée du référentiel et sa référence, puis acceptée par une seconde personne. La base
+  écrit chaque consultation dans un registre, avec la demande, la date et le nombre de personnes. Le
+  compte qui dépose les identités ne peut pas les relire.
 planned: >-
   Sur le site, l'accès à la zone nominative passera uniquement par des procédures fondées sur cette
-  fonction, et chaque consultation sera tracée avec son motif.
+  règle, et chaque consultation sera tracée avec son motif.
 establishment: >-
   Le délégué à la protection des données de l'établissement revoit les motifs d'accès.
 proofs:
 - id: nominative-access-needs-purpose
   scope: product
   claim: >-
-    Toute consultation d'une identité de la zone nominative est refusée sans motif appartenant à la
-    liste fermée du référentiel, et le compte qui consulte n'a pas d'autre accès aux identités.
-  test: tests/nominative/test_correspondence.py::test_no_identity_is_read_without_a_purpose_of_the_referentiel
+    Une demande de consultation est refusée sans motif appartenant à la liste fermée du référentiel,
+    sans référence ou sans personne désignée, même à qui s'adresse directement à la base.
+  test: tests/nominative/test_requests.py::test_a_request_needs_a_purpose_of_the_referentiel_a_reference_and_someone
 - id: nominative-identities-write-only
   scope: product
   claim: >-
     Le compte qui dépose les identités dans la zone nominative ne peut ni les relire, ni les
-    supprimer, ni consulter le registre des consultations.
+    supprimer, ni consulter le registre des consultations ; celui qui ré-identifie n'a aucun accès
+    direct aux identités.
   test: tests/nominative/test_correspondence.py::test_each_account_can_do_its_part_and_no_more
 - id: nominative-consultations-traced
   scope: deployment

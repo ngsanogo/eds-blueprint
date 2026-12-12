@@ -14,18 +14,17 @@ from eds.nominative.correspondence import (
     PSEUDONYM_BYTES,
     Correspondence,
     Newcomer,
-    Person,
     Pseudonym,
-    Purpose,
     Tally,
-    consult,
 )
 from eds.nominative.keys import Keys, KeysError
+from eds.nominative.requests import Named, Person, Purpose, consult
+from tests.nominative.asking import ASKS, look_up
 from tests.nominative.conftest import Open
 
 WRITES, READS = "eds_pseudonymisation", "eds_reidentification"
 HOSPITAL = "hospital"
-TABLES = ("sealed_with", "person", "stay", "professional", "consultation")
+TABLES = ("sealed_with", "person", "stay", "professional", "request", "subject", "consultation")
 
 
 def someone(identifier: str = "IPP0000001", on: str = "2026-01-10", **identity: str) -> Newcomer:
@@ -92,8 +91,8 @@ def test_an_identity_follows_the_source_and_never_goes_back(nominative: Open, ke
     intake, team = nominative(WRITES), nominative(READS)
 
     def known() -> str | None:
-        (person,) = consult(
-            team, keys, Purpose.EXERCISE_OF_RIGHTS, "D-1", identifiers=[(HOSPITAL, "IPP0000001")]
+        (person,) = look_up(
+            team, keys, Purpose.EXERCISE_OF_RIGHTS, people=[Named(HOSPITAL, "IPP0000001")]
         )
         return person.identity["nom"]
 
@@ -148,16 +147,14 @@ def test_the_table_leads_from_a_person_to_their_pseudonym_and_back(
         "IPP0000001",
         {"nom": "Zoé d'Exemple", "prenom": "Camille", "ins": None},
     )
-    by_number = consult(
-        team, keys, Purpose.EXERCISE_OF_RIGHTS, "D-1", identifiers=[(HOSPITAL, "IPP0000001")]
+    by_number = look_up(
+        team, keys, Purpose.EXERCISE_OF_RIGHTS, people=[Named(HOSPITAL, "IPP0000001")]
     )
     assert by_number == (expected,)
-    by_pseudonym = consult(
-        team, keys, Purpose.MEDICAL_EMERGENCY, "D-2", pseudonyms=[given["IPP0000001"]]
-    )
+    by_pseudonym = look_up(team, keys, Purpose.MEDICAL_EMERGENCY, pseudonyms=[given["IPP0000001"]])
     assert by_pseudonym == (expected,)
-    unknown = consult(
-        team, keys, Purpose.HEALTH_RISK, "D-3", identifiers=[("other-hospital", "IPP0000001")]
+    unknown = look_up(
+        team, keys, Purpose.EXERCISE_OF_RIGHTS, people=[Named("other-hospital", "IPP0000001")]
     )
     assert unknown == ()
 
@@ -170,6 +167,12 @@ def test_identities_and_identifiers_are_sealed_in_the_table(nominative: Open, ke
         filed.begin()
         filed.stays(HOSPITAL, [("IEP7654321", people["IPP7654321"])])
         filed.professionals(["10000000009"])
+    look_up(
+        nominative(READS),
+        keys,
+        Purpose.EXERCISE_OF_RIGHTS,
+        people=[Named(HOSPITAL, "IPP7654321")],
+    )
 
     def holding(looked_for: str) -> list[str]:
         """The tables that hold a text: in the clear, or as the bytes of it."""
@@ -186,7 +189,7 @@ def test_identities_and_identifiers_are_sealed_in_the_table(nominative: Open, ke
         return found
 
     # The search finds what is there in the clear, or it would prove nothing.
-    assert holding(HOSPITAL) == ["person", "stay"]
+    assert holding(HOSPITAL) == ["person", "stay", "subject"]
     assert holding(people["IPP7654321"]) == ["person", "stay"]
     for secret in (
         "IPP7654321",
@@ -212,41 +215,14 @@ def test_other_keys_are_refused_before_anything_is_filed(nominative: Open, keys:
         with pytest.raises(KeysError, match=reason):
             file(intake, other, someone())
         with pytest.raises(KeysError, match=reason):
-            consult(nominative(READS), other, Purpose.HEALTH_RISK, "D-1")
+            consult(nominative(READS), other, ASKS, 1)
     _, tally = file(intake, keys, someone())
     assert tally == Tally(known_people=1)
 
 
-def test_no_identity_is_read_without_a_purpose_of_the_referentiel(
-    nominative: Open, keys: Keys
-) -> None:
-    given, _ = file(nominative(WRITES), keys, someone("IPP0000001"), someone("IPP0000002"))
-    team, owner = nominative(READS), nominative(None)
-    asked = "select * from correspondence.consult(%s, %s, %s::bytea[], '{}'::bytea[])"
-    everyone = [bytes.fromhex(pseudonym) for pseudonym in given.values()]
-    for purpose, request in (
-        ("curiosity", "D-1"),
-        ("", "D-1"),
-        (None, "D-1"),
-        ("health-risk", ""),
-        ("health-risk", None),
-        ("health-risk", "no request,\nreally"),
-    ):
-        with pytest.raises(errors.IntegrityError):
-            team.execute(asked, [purpose, request, everyone])
-    register = "select purpose, request, people, asked_by from correspondence.consultation"
-    assert owner.execute(register).fetchall() == []
-    # Each purpose the code knows is one the database takes, and is written down.
-    for number, purpose in enumerate(Purpose):
-        assert len(consult(team, keys, purpose, f"D-{number}", pseudonyms=given.values())) == 2
-    assert owner.execute(f"{register} order by number").fetchall() == [
-        (purpose.value, f"D-{number}", 2, READS) for number, purpose in enumerate(Purpose)
-    ]
-
-
 def test_each_account_can_do_its_part_and_no_more(nominative: Open, keys: Keys) -> None:
     given, _ = file(nominative(WRITES), keys, someone())
-    consult(nominative(READS), keys, Purpose.HEALTH_RISK, "D-1", pseudonyms=given.values())
+    look_up(nominative(READS), keys, Purpose.HEALTH_RISK, pseudonyms=given.values())
     intake, team = nominative(WRITES), nominative(READS)
     refused: list[tuple[Connection, str]] = [
         # Who files identities does not read them back, nor who asked for them.
@@ -255,7 +231,10 @@ def test_each_account_can_do_its_part_and_no_more(nominative: Open, keys: Keys) 
         (intake, "select identifier from correspondence.stay"),
         (intake, "select identifier from correspondence.professional"),
         (intake, "select * from correspondence.consultation"),
-        (intake, "select * from correspondence.consult('health-risk', 'D-1', '{}', '{}')"),
+        (intake, "select * from correspondence.consult('camille.exemple', 1)"),
+        (intake, "select * from correspondence.request"),
+        (intake, "select * from correspondence.subject"),
+        (intake, "select correspondence.decide('camille.exemple', 1, true)"),
         (intake, "update correspondence.person set pseudonym = pseudonym"),
         (intake, "delete from correspondence.person"),
         (intake, "delete from correspondence.sealed_with"),
@@ -264,6 +243,11 @@ def test_each_account_can_do_its_part_and_no_more(nominative: Open, keys: Keys) 
         (team, "select pseudonym from correspondence.stay"),
         (team, "select * from correspondence.consultation"),
         (team, "delete from correspondence.consultation"),
+        (team, "update correspondence.request set accepted = true"),
+        (team, "delete from correspondence.request"),
+        (team, "insert into correspondence.subject (request, pseudonym) values (1, '')"),
+        (team, "delete from correspondence.subject"),
+        (team, "select correspondence.close_requests()"),
         (team, "insert into correspondence.sealed_with (mark, sealed) values ('', '')"),
         (team, "update correspondence.person set verified_on = now()"),
         # Neither makes anything of its own there.
@@ -275,13 +259,6 @@ def test_each_account_can_do_its_part_and_no_more(nominative: Open, keys: Keys) 
             connection.execute(statement.encode())
 
 
-def test_a_table_nobody_was_filed_in_knows_nobody(nominative: Open, keys: Keys) -> None:
-    team, owner = nominative(READS), nominative(None)
-    assert consult(team, keys, Purpose.HEALTH_RISK, "D-1", pseudonyms=[Pseudonym("0" * 32)]) == ()
-    # Asked all the same, and so written down.
-    assert owner.execute("select people from correspondence.consultation").fetchall() == [(0,)]
-
-
 def test_deposits_are_filed_one_at_a_time(nominative: Open, keys: Keys) -> None:
     first, second = nominative(WRITES), nominative(WRITES)
     file(first, keys, someone("IPP0000009"))  # so that the keys are written down already
@@ -291,20 +268,3 @@ def test_deposits_are_filed_one_at_a_time(nominative: Open, keys: Keys) -> None:
         with pytest.raises(errors.LockNotAvailable):
             file(second, keys, someone())
     assert file(second, keys, someone())[1] == Tally(new_people=1)
-
-
-def test_a_consultation_undone_by_its_caller_is_still_in_the_servers_log(
-    nominative: Open, keys: Keys
-) -> None:
-    given, _ = file(nominative(WRITES), keys, someone())
-    team, owner = nominative(READS), nominative(None)
-    logged: list[tuple[str | None, str | None]] = []
-    # What the server logs, as it logs it: it shows this session a copy.
-    team.execute("set client_min_messages = log")
-    team.add_notice_handler(lambda said: logged.append((said.severity, said.message_primary)))
-    with team.transaction(force_rollback=True):
-        consult(team, keys, Purpose.HEALTH_RISK, "D-9", pseudonyms=given.values())
-    assert logged == [
-        ("LOG", f"identities consulted by {READS}: purpose health-risk, request D-9, people 1")
-    ]
-    assert owner.execute("select count(*) from correspondence.consultation").fetchone() == (0,)

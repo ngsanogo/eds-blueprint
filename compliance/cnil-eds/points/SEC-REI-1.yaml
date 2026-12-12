@@ -9,16 +9,20 @@ allows_na: true
 type: technical
 component: rights
 phase: 5
-state: planned
+state: partial
+response: >-
+  La base nominative retrouve le pseudonyme d'une personne à partir du numéro que l'établissement lui
+  donne, pour une demande enregistrée puis acceptée par une seconde personne.
 planned: >-
-  Une procédure retrouvera le pseudonyme d'une personne à partir de son identité, par la zone
-  nominative, puis extraira ou supprimera ses données dans l'entrepôt avec ce seul pseudonyme.
+  L'équipe restreinte mènera cette procédure depuis le site ; les données de la personne seront
+  extraites ou supprimées dans l'entrepôt avec ce seul pseudonyme.
 proofs:
 - id: identity-to-pseudonym
   scope: product
   claim: >-
-    À partir des éléments d'identité fournis, la procédure retrouve le pseudonyme de la personne.
-  test: null
+    À partir du numéro que l'établissement donne à la personne, la procédure retrouve son
+    pseudonyme.
+  test: tests/nominative/test_requests.py::test_someone_exercising_their_rights_is_found_by_who_they_are
 - id: rights-operation-by-pseudonym
   scope: product
   claim: >-

@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import secrets
 import subprocess
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -74,6 +75,19 @@ def ask(
         **{name: sql.Identifier(*value.split(".")) for name, value in names.items()}
     )
     return connection.execute(query, values or None).fetchall()
+
+
+def waits(owner: Connection) -> None:
+    """Returns once a session of this database waits for what another holds."""
+    for _ in range(200):
+        if ask(
+            owner,
+            "select 1 from pg_stat_activity "
+            "where datname = current_database() and wait_event_type = 'Lock'",
+        ):
+            return
+        time.sleep(0.05)
+    raise AssertionError("no session waits for another")
 
 
 @contextmanager

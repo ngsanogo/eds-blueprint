@@ -40,12 +40,12 @@ What the registry says of the 116 points today:
 <!-- registry-coverage:start -->
 | Type of point | Points | Delivered | Partly delivered | Planned | Site alone |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Technical | 42 | 26 | 8 | 8 | 0 |
-| Mixed | 33 | 10 | 4 | 19 | 0 |
+| Technical | 42 | 26 | 9 | 7 | 0 |
+| Mixed | 33 | 10 | 6 | 17 | 0 |
 | Organisational | 41 | 0 | 0 | 0 | 41 |
-| **Total** | **116** | **36** | **12** | **27** | **41** |
+| **Total** | **116** | **36** | **15** | **24** | **41** |
 
-The registry names 208 proofs: 151 name a test, 57 wait for theirs.
+The registry names 211 proofs: 156 name a test, 55 wait for theirs.
 <!-- registry-coverage:end -->
 
 - **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.

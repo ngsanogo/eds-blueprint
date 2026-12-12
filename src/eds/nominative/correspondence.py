@@ -6,7 +6,7 @@ compute one from the other, whatever they know, without this table.
 
 Two people who come to this table have different rights (`migrations/`):
 whoever pseudonymises a deposit files identities and cannot read them back;
-whoever re-identifies says why, and the database writes it down first.
+whoever re-identifies goes through a request that two people saw (`requests.py`).
 
 Beside it is the register of those who oppose being in the warehouse. They
 get no pseudonym and their identity is not kept. If they had one, it is
@@ -20,7 +20,6 @@ import secrets
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from enum import StrEnum
 from typing import Any, LiteralString, NamedTuple, NewType
 
 from psycopg import Connection
@@ -39,17 +38,6 @@ LOCK = 8_421_002
 Pseudonym = NewType("Pseudonym", str)
 # What a deposit says of someone and the warehouse is not told: a name, a birth date…
 Identity = Mapping[str, str | None]
-
-
-class Purpose(StrEnum):
-    """Why an identity may be looked up: the référentiel's purposes, and no other."""
-
-    STUDY_RECONTACT = "study-recontact"
-    GENETIC_FINDING = "genetic-finding"
-    INCIDENTAL_FINDING = "incidental-finding"
-    HEALTH_RISK = "health-risk"
-    EXERCISE_OF_RIGHTS = "exercise-of-rights"
-    MEDICAL_EMERGENCY = "medical-emergency"
 
 
 class Newcomer(NamedTuple):
@@ -74,15 +62,6 @@ class Forgotten(NamedTuple):
 
     people: tuple[Pseudonym, ...]
     stays: tuple[Pseudonym, ...]
-
-
-class Person(NamedTuple):
-    """Someone looked up, for a purpose."""
-
-    pseudonym: Pseudonym
-    numbering: str
-    identifier: str
-    identity: Identity
 
 
 @dataclass
@@ -111,7 +90,7 @@ def _drawn() -> bytes:
     return secrets.token_bytes(PSEUDONYM_BYTES)
 
 
-def _check_keys(connection: Connection, keys: Keys) -> bool:
+def check_keys(connection: Connection, keys: Keys) -> bool:
     """Whether the table was begun; refuses keys that are not those it was begun with."""
     held = connection.execute("select mark, sealed from correspondence.sealed_with").fetchone()
     if held is None:
@@ -134,7 +113,7 @@ class Correspondence:
     def begin(self) -> None:
         """To be called first, in the transaction that files the deposit."""
         self.connection.execute("select pg_advisory_xact_lock(%s)", [LOCK])
-        if not _check_keys(self.connection, self.keys):
+        if not check_keys(self.connection, self.keys):
             mark = self.keys.mark("keys")
             self.connection.execute(
                 "insert into correspondence.sealed_with (mark, sealed) values (%s, %s)",
@@ -340,40 +319,3 @@ def leave(connection: Connection, gone: Sequence[Pseudonym]) -> int:
         [list(gone)],
     ).fetchone()
     return int(row[0]) if row else 0
-
-
-def consult(
-    connection: Connection,
-    keys: Keys,
-    purpose: Purpose,
-    request: str,
-    *,
-    pseudonyms: Iterable[Pseudonym] = (),
-    identifiers: Iterable[tuple[str, str]] = (),
-) -> tuple[Person, ...]:
-    """Who these pseudonyms stand for, or which these people were given.
-
-    `identifiers` are pairs: whose numbers, and the number. `request` is the
-    recorded request this answers. Both are written down by the database,
-    with the caller's account, before it answers.
-    """
-    _check_keys(connection, keys)
-    found = connection.execute(
-        "select pseudonym, numbering, mark, identifier, identity "
-        "from correspondence.consult(%s, %s, %s::bytea[], %s::bytea[])",
-        [
-            purpose.value,
-            request,
-            [bytes.fromhex(pseudonym) for pseudonym in pseudonyms],
-            [keys.mark("person", numbering, identifier) for numbering, identifier in identifiers],
-        ],
-    ).fetchall()
-    return tuple(
-        Person(
-            Pseudonym(pseudonym.hex()),
-            numbering,
-            keys.unseal(identifier, "identifier", mark),
-            json.loads(keys.unseal(identity, "identity", mark)),
-        )
-        for pseudonym, numbering, mark, identifier, identity in found
-    )

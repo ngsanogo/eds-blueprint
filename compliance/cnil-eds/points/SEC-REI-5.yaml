@@ -10,10 +10,14 @@ allows_na: false
 type: mixed
 component: rights
 phase: 5
-state: planned
+state: partial
+response: >-
+  La base nominative ne restitue une identité que pour une demande enregistrée, qui dit d'avance son
+  motif, sa référence et les personnes visées, et qu'une seconde personne a acceptée. Seul son auteur
+  l'ouvre, pendant une semaine, et chaque ouverture est écrite dans un registre.
 planned: >-
-  Une procédure de ré-identification ne s'exécutera qu'en référence à une demande enregistrée et
-  après validation par une seconde personne habilitée.
+  Sur le site, l'équipe restreinte n'aura pas d'autre moyen d'atteindre une identité que ces
+  demandes.
 establishment: >-
   Le délégué à la protection des données de l'établissement contrôle périodiquement le journal de
   ces procédures.
@@ -22,10 +26,21 @@ proofs:
   scope: product
   claim: >-
     Une procédure de ré-identification ne s'exécute pas sans référence à une demande enregistrée.
-  test: null
+  test: tests/nominative/test_requests.py::test_nothing_opens_without_a_recorded_request
 - id: second-person-validates
   scope: product
   claim: L'exécution exige la validation d'une seconde personne habilitée.
+  test: tests/nominative/test_requests.py::test_a_second_person_has_to_accept_it
+- id: request-opens-its-people-alone
+  scope: product
+  claim: >-
+    Une demande acceptée ne donne accès qu'aux personnes qu'elle désignait quand la seconde personne
+    l'a validée.
+  test: tests/nominative/test_requests.py::test_what_one_asked_and_another_accepted_opens_those_people_alone
+- id: requests-are-the-only-way
+  scope: deployment
+  claim: >-
+    Sur le site déployé, une identité ne s'obtient pas sans demande acceptée par une seconde personne.
   test: null
 evidence:
 - kind: generated-report

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Any
 
@@ -9,10 +10,13 @@ import pytest
 from psycopg import Connection, errors
 
 from eds.nominative import renewal
-from eds.nominative.correspondence import Correspondence, Newcomer, Purpose, Tally, Word, consult
+from eds.nominative.correspondence import Correspondence, Newcomer, Tally, Word
 from eds.nominative.keys import Keys, KeysError
 from eds.nominative.renewal import Renewed, lend, renew, sealed_with, take_back
-from tests.databases import ask
+from eds.nominative.requests import Named, Purpose, Reason, RequestError, consult, named
+from eds.nominative.requests import ask as ask_for
+from tests.databases import ask, waits
+from tests.nominative.asking import ASKS, look_up
 from tests.nominative.conftest import Open
 
 WRITES, READS = "eds_pseudonymisation", "eds_reidentification"
@@ -28,7 +32,10 @@ SEALED = {
     "stay": ("pseudonym", "mark, identifier"),
     "professional": ("pseudonym", "mark, identifier"),
     "opposition": ("number", "mark, identifier"),
+    "subject": ("number", "mark, identifier"),
 }
+# What each value was sealed as, when it is not an identifier of the table.
+SEALED_AS = {"opposition": "opposition", "subject": "asked"}
 
 
 def file(connection: Connection, keys: Keys) -> tuple[Any, Tally]:
@@ -63,26 +70,64 @@ def test_new_keys_open_the_table_and_everyone_keeps_their_pseudonym(
 ) -> None:
     owner, intake, team = nominative(None), nominative(WRITES), nominative(READS)
     given, _ = file(intake, keys)
+    asked = [Named(HOSPITAL, "IPP3"), Named(HOSPITAL, "IPP-UNKNOWN")]
+    request = ask_for(team, keys, ASKS, Purpose.EXERCISE_OF_RIGHTS, "D-1", people=asked)
+    ask_for(team, keys, ASKS, Purpose.HEALTH_RISK, "D-2", pseudonyms=given[0].values())
     before = {table: held(owner, table) for table in SEALED}
     new = Keys.draw()
     lend(owner)
-    assert renew(intake, keys, new) == Renewed(people=7, stays=7, professionals=2, words=1)
+    assert renew(intake, keys, new) == Renewed(people=7, stays=7, professionals=2, words=1, asked=2)
     take_back(owner)
     # Every sealed value and every mark is another, and no row came or went.
     for table, rows in before.items():
         after = held(owner, table)
         assert after.keys() == rows.keys()
         for name, row in rows.items():
-            assert not set(row) & set(after[name]), table
+            assert not (set(row) & set(after[name])) - {None}, table
     # The same deposit finds everyone, and no identity looks changed.
     again, tally = file(intake, new)
     assert again == given
     assert tally == Tally(known_people=7, known_stays=7, known_professionals=2, opposed_people=1)
-    found = consult(team, new, Purpose.EXERCISE_OF_RIGHTS, "D-1", identifiers=[(HOSPITAL, "IPP3")])
+    found = look_up(team, new, Purpose.EXERCISE_OF_RIGHTS, people=[Named(HOSPITAL, "IPP3")])
     assert [(one.identifier, one.identity["nom"]) for one in found] == [("IPP3", "Exemple 3")]
-    assert ask(owner, "select renewed_by, people, words from correspondence.renewal") == [
-        (WRITES, 7, 1)
+    # A request recorded before still says whom it is about.
+    assert list(named(team, new, request)) == asked
+    assert ask(owner, "select renewed_by, people, words, asked from correspondence.renewal") == [
+        (WRITES, 7, 1, 2)
     ]
+
+
+def test_nobody_is_named_by_a_mark_the_table_no_longer_uses(nominative: Open, keys: Keys) -> None:
+    """A request recorded during a renewal, or after it with the keys of before, is refused."""
+    owner, intake, team = nominative(None), nominative(WRITES), nominative(READS)
+    file(intake, keys)
+    lend(owner)
+    team.execute("set lock_timeout = '100ms'")
+    asked = [Named(HOSPITAL, "IPP3")]
+    with intake.transaction():
+        renew(intake, keys, Keys.draw())
+        with pytest.raises(errors.LockNotAvailable):
+            ask_for(team, keys, ASKS, Purpose.EXERCISE_OF_RIGHTS, "D-1", people=asked)
+    with pytest.raises(RequestError) as refused:
+        ask_for(team, keys, ASKS, Purpose.EXERCISE_OF_RIGHTS, "D-1", people=asked)
+    assert refused.value.reason is Reason.OTHER_KEYS
+
+
+def test_a_request_recorded_as_a_renewal_begins_is_renewed_too(
+    nominative: Open, keys: Keys
+) -> None:
+    owner, intake, team = nominative(None), nominative(WRITES), nominative(READS)
+    file(intake, keys)
+    lend(owner)
+    new = Keys.draw()
+    asked = [Named(HOSPITAL, "IPP3")]
+    with ThreadPoolExecutor(max_workers=1) as beside:
+        with team.transaction():
+            request = ask_for(team, keys, ASKS, Purpose.EXERCISE_OF_RIGHTS, "D-1", people=asked)
+            renewal_beside = beside.submit(renew, intake, keys, new)
+            waits(owner)
+        assert renewal_beside.result().asked == 1
+    assert list(named(team, new, request)) == asked
 
 
 def test_the_keys_of_before_open_nothing_any_more(nominative: Open, keys: Keys) -> None:
@@ -94,11 +139,11 @@ def test_the_keys_of_before_open_nothing_any_more(nominative: Open, keys: Keys) 
     with pytest.raises(KeysError, match="not those"):
         file(intake, keys)
     with pytest.raises(KeysError, match="not those"):
-        consult(team, keys, Purpose.EXERCISE_OF_RIGHTS, "D-1")
+        consult(team, keys, ASKS, 1)
     for table in SEALED:
         for mark, sealed, *_ in held(owner, table).values():
             with pytest.raises(KeysError):
-                keys.unseal(sealed, "opposition" if table == "opposition" else "identifier", mark)
+                keys.unseal(sealed, SEALED_AS.get(table, "identifier"), mark)
 
 
 def test_the_table_says_which_keys_it_is_under(nominative: Open, keys: Keys) -> None:
@@ -184,6 +229,8 @@ def test_who_pseudonymises_reads_identities_only_while_it_is_lent_the_right(
         "update correspondence.stay set person = person",
         "update correspondence.opposition set opposes = false",
         "select from correspondence.consultation",
+        "select from correspondence.request",
+        "update correspondence.subject set request = request",
         "delete from correspondence.renewal",
         "update correspondence.renewal set people = 0",
     ],
