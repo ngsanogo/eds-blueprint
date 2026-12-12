@@ -1,0 +1,65 @@
+# Run by the deployment proofs on the machine that plays a source
+# (`depositing.py`): deposits made-up patients as that source's extraction
+# would, waits for the platform's answers and hands them back. Leaves nothing
+# there; the patients stay in the warehouse, which is why a site whose
+# warehouse holds anyone never names such a machine.
+#
+# Given in `--extra-vars`: `folder` (the made-up deposits), `deposits` (their
+# names), `door` (address, port and account), `wait` (seconds) and `out` (a file
+# of the machine running the proofs).
+
+- name: Deposit made-up patients as a source does
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Make a place in memory for the deposits and the key
+      ansible.builtin.tempfile:
+        path: /run
+        state: directory
+        prefix: eds-blueprint-proof-
+      register: scratch
+
+    - name: Deposit, then remove every trace of it here
+      block:
+        - name: Bring the deposits
+          ansible.builtin.copy:
+            src: "{{ folder }}/"
+            dest: "{{ scratch.path }}/"
+            owner: root
+            group: root
+            mode: "0600"
+            directory_mode: "0700"
+
+        - name: Bring the source's key
+          ansible.builtin.copy:
+            src: "{{ sends_made_up_deposits.key }}"
+            dest: "{{ scratch.path }}/key"
+            owner: root
+            group: root
+            mode: "0600"
+          no_log: true
+
+        - name: Deposit them, and read what the platform answers
+          ansible.builtin.script:
+            cmd: "deposit.py {{ request | to_json | quote }}"
+            executable: python3
+          vars:
+            request: >-
+              {{ door | combine({'deposits': deposits, 'wait': wait, 'scratch': scratch.path,
+                                 'key': scratch.path ~ '/key'}) }}
+          register: deposited
+          changed_when: true
+
+        - name: Hand over the answers
+          ansible.builtin.copy:
+            content: "{{ deposited.stdout | from_json | to_json }}"
+            dest: "{{ out }}"
+            mode: "0600"
+          delegate_to: localhost
+          become: false
+      always:
+        - name: Remove the place
+          ansible.builtin.file:
+            path: "{{ scratch.path }}"
+            state: absent

@@ -198,7 +198,7 @@ def test_is_declared_knows_externals_and_protocols() -> None:
 
 
 def test_probe_ports_are_the_declared_tcp_ports() -> None:
-    assert probe_ports(MATRIX, TOPOLOGY) == (22, 53, 443, 636, 2514, 3142, 5432, 8443, 30344)
+    assert probe_ports(MATRIX, TOPOLOGY) == (22, 53, 443, 636, 2222, 2514, 3142, 5432, 8443, 30344)
 
 
 def test_networks_and_ipv6_are_rendered_per_family() -> None:

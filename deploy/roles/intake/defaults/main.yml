@@ -1,0 +1,42 @@
+# The service of the intake zone (ADR 24), on the first host of that zone.
+# Each declared source deposits files at a door of its own; what it deposited
+# is taken out of its reach, checked, pseudonymised and loaded.
+
+# Set by the site's inventory, once its committee has validated a source:
+#   intake_sources   the catalogue of sources (`eds intake sources`)
+#   intake_keys_dir  directory of the sources' public keys, as `<source>.pub`
+# Until then the door lets nobody in.
+
+# How large a deposit may be. What it holds is copied once on the host.
+intake_largest_gib: 50
+# How often deposits are looked for, as systemd writes it.
+intake_calendar: "*:0/5"
+
+# Who may deposit and how they are let in: what this command answers.
+intake_asked: >-
+  {{ ['eds', 'intake', 'doors']
+     + (['--sources', intake_sources] if intake_sources is defined else [])
+     + (['--keys', intake_keys_dir] if intake_keys_dir is defined else []) }}
+intake_definition: >-
+  {{ lookup('ansible.builtin.pipe', intake_asked | map('quote') | join(' ')) | from_json }}
+
+# The account that checks, pseudonymises and loads: no source's, and no person's.
+intake_account: eds-intake
+# A folder per source, which its account is confined to, and what was taken from them.
+intake_deposits: /srv/eds-blueprint/deposits
+intake_transit: /var/lib/eds-blueprint-intake
+# What the service reads (`INTAKE` in src/eds/host.py).
+intake_settings: /etc/eds-blueprint/intake.json
+intake_catalogue: /etc/eds-blueprint/sources.yaml
+# The door: an SSH server apart from the administrators', for files alone.
+intake_door: /etc/eds-blueprint/deposits_sshd_config
+intake_door_keys: /etc/eds-blueprint/deposits-keys
+
+# The two keys of the table of correspondence, as the secrets store files
+# them, and where the host keeps them: in memory, never on a disk.
+intake_filed_as: correspondence
+intake_keys: /run/eds-blueprint-intake/keys.json
+
+# The host's certificate (role `pki`), and the server of each zone's database (role `database`).
+intake_certificate: /etc/eds-blueprint/tls
+intake_database_port: 5432

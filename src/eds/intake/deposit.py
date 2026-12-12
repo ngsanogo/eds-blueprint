@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Any, Literal, TextIO
+from typing import Annotated, Any, Literal, NamedTuple, TextIO
 
 from pydantic import AwareDatetime, Field, StringConstraints, ValidationError
 
@@ -62,6 +62,8 @@ class Rule(StrEnum):
     # The whole deposit.
     NOT_A_DEPOSIT = "not-a-deposit"
     MANIFEST = "manifest"
+    OTHER_SOURCE = "other-source"
+    OTHER_NAME = "other-name"
     UNDECLARED_SOURCE = "undeclared-source"
     EXPIRED_SOURCE = "expired-source"
     FUTURE_EXTRACTION = "future-extraction"
@@ -76,6 +78,12 @@ class Rule(StrEnum):
     REPEATED_FIELD = "repeated-field"
     ROW_COUNT = "row-count"
     TOO_MANY_FAULTS = "too-many-faults"
+    # The whole deposit, on a site: before it is read, or once it was accepted.
+    TOO_LARGE = "too-large"
+    NEVER_COMPLETED = "never-completed"
+    NOT_LOADED_IN_TIME = "not-loaded-in-time"
+    LATER_ONE_LOADED = "later-one-loaded"
+    NAME_ALREADY_LOADED = "name-already-loaded"
     # A row.
     ROW_SHAPE = "row-shape"
     MISSING_VALUE = "missing-value"
@@ -93,6 +101,8 @@ class Rule(StrEnum):
 RULE_TEXTS = {
     Rule.NOT_A_DEPOSIT: "ce n'est pas un dossier lisible, ou il contient des liens ou des dossiers",
     Rule.MANIFEST: "le manifeste est absent, ou n'est pas écrit comme le format le demande",
+    Rule.OTHER_SOURCE: "le manifeste annonce une autre source que celle dont le compte a déposé",
+    Rule.OTHER_NAME: "le manifeste annonce un autre nom de dépôt que celui du dossier",
     Rule.UNDECLARED_SOURCE: "la source n'est pas au catalogue des sources",
     Rule.EXPIRED_SOURCE: "la durée de conservation des données de cette recherche est passée",
     Rule.FUTURE_EXTRACTION: "la date d'extraction est dans l'avenir",
@@ -107,6 +117,12 @@ RULE_TEXTS = {
     Rule.REPEATED_FIELD: "colonnes répétées",
     Rule.ROW_COUNT: "le nombre de lignes n'est pas celui du manifeste",
     Rule.TOO_MANY_FAULTS: "plus de lignes fautives que la source n'en a le droit",
+    Rule.TOO_LARGE: "le dépôt est plus volumineux que la plateforme ne l'accepte",
+    Rule.NEVER_COMPLETED: "le manifeste, déposé en dernier, n'est pas arrivé dans la journée",
+    Rule.NOT_LOADED_IN_TIME: "la plateforme n'a pas pu le charger dans la journée et l'a "
+    "supprimé : il est à déposer de nouveau",
+    Rule.LATER_ONE_LOADED: "un dépôt plus récent de cette source est déjà chargé",
+    Rule.NAME_ALREADY_LOADED: "un autre dépôt de cette source, déjà chargé, porte ce nom",
     Rule.ROW_SHAPE: "la ligne n'a pas autant de valeurs que de colonnes",
     Rule.MISSING_VALUE: "valeur obligatoire absente",
     Rule.WRONG_VALUE: "valeur qui n'est pas écrite comme le dictionnaire le demande",
@@ -119,6 +135,13 @@ RULE_TEXTS = {
     Rule.UNKNOWN_REFERENCE: "renvoi à une ligne absente du dépôt, ou mise de côté",
     Rule.OTHER_OWNER: "séjour d'un autre patient",
 }
+
+
+class Sent(NamedTuple):
+    """What a site knows of a deposit before reading it: whose account sent it, under what name."""
+
+    source: str
+    deposit: str
 
 
 class DeclaredTable(Model):
@@ -172,6 +195,8 @@ class Report(Model):
     deposit: str | None = None
     extracted_at: datetime | None = None
     checked_at: datetime
+    # Once the warehouse holds it.
+    loaded_at: datetime | None = None
     refusals: tuple[Refusal, ...] = ()
     tables: tuple[TableCount, ...] = ()
     faults: tuple[Fault, ...] = ()
@@ -517,15 +542,21 @@ class _Check:
 
 
 def check_deposit(
-    folder: Path, dictionary: Dictionary, catalogue: Catalogue, checked_at: datetime
+    folder: Path,
+    dictionary: Dictionary,
+    catalogue: Catalogue,
+    checked_at: datetime,
+    sent: Sent | None = None,
 ) -> CheckedDeposit:
     """Checks a whole deposit; reads it only once nobody can change it any more.
 
     The folder must be out of its sender's reach: its rows are read again by
-    whoever uses them, and must be those that were checked.
+    whoever uses them, and must be those that were checked. `sent` is what the
+    site knows of it already: a source speaks for itself and for no other.
     """
 
     source: Source | None = None
+    before = {} if sent is None else sent._asdict()
 
     def refused(*refusals: Refusal, **known: Any) -> CheckedDeposit:
         report = Report(checked_at=checked_at, refusals=refusals, **known)
@@ -534,13 +565,17 @@ def check_deposit(
     try:
         plain = folder.is_dir() and not folder.is_symlink()
         if not plain or any(e.is_symlink() or not e.is_file() for e in folder.iterdir()):
-            return refused(Refusal(rule=Rule.NOT_A_DEPOSIT))
+            return refused(Refusal(rule=Rule.NOT_A_DEPOSIT), **before)
     except OSError:
-        return refused(Refusal(rule=Rule.NOT_A_DEPOSIT))
+        return refused(Refusal(rule=Rule.NOT_A_DEPOSIT), **before)
     try:
         manifest = read_manifest(folder)
     except ValueError:
-        return refused(Refusal(rule=Rule.MANIFEST))
+        return refused(Refusal(rule=Rule.MANIFEST), **before)
+    if sent is not None and manifest.source != sent.source:
+        return refused(Refusal(rule=Rule.OTHER_SOURCE), **before)
+    if sent is not None and manifest.deposit != sent.deposit:
+        return refused(Refusal(rule=Rule.OTHER_NAME), **before)
     source = catalogue.source(manifest.source)
     known = {"deposit": manifest.deposit, "extracted_at": manifest.extracted_at}
     if source is not None:
@@ -590,6 +625,8 @@ def _when(moment: datetime) -> str:
 def render_report(report: Report) -> str:
     """The report in French, for the team that writes the source's extraction."""
     title = "Dépôt accepté" if report.accepted else "Dépôt refusé"
+    if report.loaded_at is not None:
+        title = "Dépôt chargé dans l'entrepôt"
     lines = [f"# {title}", ""]
     if report.source is not None:
         lines.append(f"- Source : `{report.source}`")
@@ -598,6 +635,8 @@ def render_report(report: Report) -> str:
     if report.extracted_at is not None:
         lines.append(f"- Extraction : {_when(report.extracted_at)}")
     lines.append(f"- Contrôle : {_when(report.checked_at)}")
+    if report.loaded_at is not None:
+        lines.append(f"- Chargement : {_when(report.loaded_at)}")
     if report.refusals:
         lines += ["", "## Motifs du refus", ""]
         for refusal in report.refusals:

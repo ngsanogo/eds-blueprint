@@ -30,7 +30,7 @@ lint: ## Style, static analysis, workflow, shell and deployment checks
 	shellcheck lab/image/*.sh scripts/*.sh
 	python3 scripts/check-conflict-markers.py
 	python3 scripts/check-forbidden-paths.py
-	cd deploy && uv run ansible-lint . ../tests/deployment/observe.yml ../tests/deployment/directory.yml
+	cd deploy && uv run ansible-lint . ../tests/deployment/observe.yml ../tests/deployment/directory.yml ../tests/deployment/deposit.yml
 
 types: ## Static typing
 	uv run mypy
@@ -40,7 +40,10 @@ test-hosts: ## Tests of what the hosts run, with Debian's own Python and librari
 	project="eds-blueprint-tests-$$$$"; \
 	EDS_TEST_PASSWORD="$$(uv run python -c 'import secrets; print(secrets.token_urlsafe(24))')"; \
 	export EDS_TEST_PASSWORD; \
-	docker compose --project-name "$$project" --file tests/compose.yaml run --rm --build debian; \
+	docker compose --project-name "$$project" --file tests/compose.yaml run --rm --build debian \
+		&& docker compose --project-name "$$project" --file tests/compose.yaml run --rm --no-deps \
+			--user root --cap-add CHOWN --cap-add DAC_OVERRIDE debian \
+			python3 -m pytest -q -p no:cacheprovider tests/intake/test_rights.py; \
 	outcome=$$?; \
 	docker compose --project-name "$$project" --file tests/compose.yaml down --volumes --timeout 0; \
 	exit $$outcome
@@ -75,6 +78,11 @@ lab-up: ## Start the lab: five Debian 13 hosts and the hospital's side, its dire
 	mkdir -p -m 0700 .lab/people
 	test -f .lab/people/$(LAB_ADMINISTRATOR) || ssh-keygen -q -t ed25519 -N '' -C $(LAB_ADMINISTRATOR) -f .lab/people/$(LAB_ADMINISTRATOR)
 	mkdir -p -m 0755 .lab/backup-storage
+	mkdir -p -m 0700 .lab/sources/keys
+	test -f .lab/sources/dossier-patient || ssh-keygen -q -t ed25519 -N '' -C dossier-patient -f .lab/sources/dossier-patient
+	cp .lab/sources/dossier-patient.pub .lab/sources/keys/
+	test -f .lab/sources/sources.yaml || (uv run eds intake example --patients 1 --out .lab/sources/example >/dev/null \
+		&& mv .lab/sources/example/sources.yaml .lab/sources/sources.yaml && rm -r .lab/sources/example)
 	$(LAB) up --detach --build --wait
 	$(LAB) exec site cut -d ' ' -f 1,2 /etc/ssh/ssh_host_ed25519_key.pub > .lab/backup-storage-host-key
 	mkdir -p -m 0700 .lab/directory

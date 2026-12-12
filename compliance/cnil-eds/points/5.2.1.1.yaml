@@ -8,15 +8,14 @@ allows_na: true
 type: technical
 component: nominative
 phase: 2
-state: partial
+state: delivered
 response: >-
   Les données directement identifiantes sont séparées des autres avant le chargement : elles ne vont
   que dans la base nominative. Dans l'entrepôt, les champs que le modèle OMOP prévoit pour un nom,
   une adresse, une date de naissance complète ou un texte libre existent et restent vides : la base
-  refuse d'y écrire. Sur le site, les deux bases sont installées sur des serveurs distincts.
-planned: >-
-  Sur le site, le service d'alimentation fera cette séparation à chaque dépôt, et sera le seul à
-  écrire dans l'entrepôt.
+  refuse d'y écrire. Sur le site, les deux bases sont installées sur des serveurs distincts, et un
+  seul service écrit dans l'entrepôt, celui d'alimentation, qui pseudonymise chaque dépôt avant de
+  le charger.
 proofs:
 - id: warehouse-has-no-identifying-column
   scope: product
@@ -39,4 +38,4 @@ proofs:
   claim: >-
     Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
     l'entrepôt.
-  test: null
+  test: tests/deployment/test_intake.py::test_the_intake_service_alone_writes_in_the_warehouse

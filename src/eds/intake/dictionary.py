@@ -343,7 +343,23 @@ l'empreinte SHA-256 de son fichier.
 
 Une ligne ne renvoie qu'à des lignes du même dépôt : un séjour y est avec son patient.
 `eds intake example` écrit un dépôt fictif à prendre pour modèle ; `eds intake check` dit ce qu'il \
-faut corriger."""
+faut corriger.
+
+## Déposer
+
+Chaque source dépose en SFTP, avec la clé que l'établissement a déclarée pour elle, sur le serveur \
+de la zone d'alimentation. Elle y voit deux dossiers :
+
+- `incoming`, où elle écrit : un dossier par dépôt, qui porte le nom du dépôt (`20261212-1`), et \
+`manifest.json` en dernier. Une minute après son dernier changement, le dépôt est pris : il \
+disparaît de ce dossier ;
+- `reports`, où elle lit la réponse : `20261212-1.md`, pour l'équipe de la source, et \
+`20261212-1.json`, pour ses programmes. `loaded_at` y donne l'heure du chargement, et `refusals` \
+les motifs d'un refus. Aucune valeur du dépôt n'y est citée.
+
+Les dépôts d'une source sont chargés dans l'ordre de leurs noms ; un dépôt plus ancien que le \
+dernier chargé est refusé. Rien ne reste une journée dans ces dossiers : un dépôt resté sans \
+manifeste, ou que la plateforme n'a pas pu charger, est supprimé, et le compte rendu le dit."""
 
 
 def _written(field: DataField, values: dict[str, dict[str, str]]) -> str:
@@ -362,8 +378,7 @@ def render_dictionary(dictionary: Dictionary) -> str:
         "plus le fait refuser en entier. Aucun champ ne reçoit de texte libre, de document, de "
         "résultat génétique ni de position géographique.",
         "",
-        "Le chargement de l'entrepôt n'est pas encore livré : la colonne « Dans l'entrepôt » dit "
-        "ce qu'il est prévu d'y écrire.",
+        "La colonne « Dans l'entrepôt » dit ce qui y est écrit de chaque champ.",
         "",
         "Les tables, leurs champs et les analyses sont tirés du socle commun des entrepôts "
         f"hospitaliers, tel que le publient ces guides ({core.publisher}, licence {core.licence}, "

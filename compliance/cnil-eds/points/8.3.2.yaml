@@ -8,14 +8,13 @@ allows_na: true
 type: mixed
 component: intake
 phase: 2
-state: partial
+state: delivered
 response: >-
-  Une source issue d'une recherche est déclarée avec son protocole et la date de fin de
-  conservation de ses données ; passé cette date, le contrôle des dépôts rejette les siens. Le
-  chargeur de l'entrepôt n'accepte que des dépôts acceptés par ce contrôle, puis pseudonymisés.
-planned: >-
-  Sur le site, seul le service d'alimentation pourra écrire dans l'entrepôt, et ne chargera que des
-  dépôts acceptés par ce contrôle.
+  Une source issue d'une recherche est déclarée avec son protocole et la date de fin de conservation
+  de ses données ; passé cette date, le contrôle des dépôts rejette les siens. Le chargeur de
+  l'entrepôt n'accepte que des dépôts acceptés par ce contrôle, puis pseudonymisés. Sur le site, un
+  seul service écrit dans l'entrepôt, celui d'alimentation : il soumet chaque dépôt à ce contrôle,
+  puis le pseudonymise avant de le charger.
 establishment: >-
   Le délégué à la protection des données de l'établissement valide la durée de conservation de
   chaque recherche source.
@@ -34,7 +33,7 @@ proofs:
   claim: >-
     Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
     l'entrepôt.
-  test: null
+  test: tests/deployment/test_intake.py::test_the_intake_service_alone_writes_in_the_warehouse
 evidence:
 - kind: site-attestation
   description: >-

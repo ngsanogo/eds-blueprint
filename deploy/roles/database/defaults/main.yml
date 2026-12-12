@@ -13,7 +13,7 @@ database_listens: ["{{ eds_blueprint_address }}"]
 database_ways:
   - database: "{{ database_zone }}"
     account: "{{ database_zones[database_zone].account }}"
-    hosts: "{{ groups['intake'] }}"
+    hosts: ["{{ groups['intake'] | first }}"]
 # Settings of PostgreSQL the site adds to the role's, such as the memory of a
 # server made for it: {shared_buffers: 16GB, work_mem: 128MB}
 database_settings: {}

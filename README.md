@@ -2,9 +2,9 @@
 
 An open-source project that builds, piece by piece, a platform for a hospital health-data warehouse (_entrepôt de données de santé_, EDS). It aims at the technical points of the CNIL's référentiel on health-data warehouses, and keeps that aim honest with a registry: one file per point of the CNIL's check-list, which says what is delivered and proven by a test, and what is only planned.
 
-A blueprint is a plan precise enough to build from and to inspect against. This one is being built. What stands today is the base of the platform; the warehouse has its database there, and nothing loads it on a site yet.
+A blueprint is a plan precise enough to build from and to inspect against. This one is being built. What stands today is the base of the platform, and the way from a source's files to the warehouse.
 
-> **Status: early development.** Version 0.1.0 is a first development snapshot. There is no workspace and no export airlock yet, and no service loads the warehouse on a site: see [what is delivered and what is planned](#what-is-delivered-and-what-is-planned). Nothing here has been reviewed by a data-protection officer, a lawyer or a security auditor. Do not load real patient data. The software can prove what is technical; only the hospital, as data controller, can declare its conformity to the CNIL.
+> **Status: early development.** Version 0.1.0 is a first development snapshot. There is no workspace and no export airlock yet, and nothing removes from the warehouse what its retention or a patient's opposition asks to: see [what is delivered and what is planned](#what-is-delivered-and-what-is-planned). Nothing here has been reviewed by a data-protection officer, a lawyer or a security auditor. Do not load real patient data. The software can prove what is technical; only the hospital, as data controller, can declare its conformity to the CNIL.
 
 > **Independence.** EDS Blueprint is an independent project. It is neither issued, reviewed nor endorsed by the CNIL, by ANSSI or by any other public body. The référentiel and its check-list are the CNIL's: their official wording prevails over the registry's restatements of it ([`compliance/README.md`](compliance/README.md)). The names of third-party software belong to their owners.
 
@@ -14,7 +14,7 @@ Delivered, in this repository today:
 
 - **The registry and its gate**: the 116 points of the check-list under [`compliance/`](compliance/), each with its state, its proofs and what only the hospital can supply; `eds registry check` validates it and `eds gate` refuses a change whose proofs are not green.
 - **The dossier generator**: `eds audit` answers the check-list point by point from the recorded proofs and a site's declarations.
-- **Nine Ansible roles** under [`deploy/roles/`](deploy/roles/). The deployment proofs under [`tests/deployment/`](tests/deployment/) check, on an installation, what they install:
+- **Ten Ansible roles** under [`deploy/roles/`](deploy/roles/). The deployment proofs under [`tests/deployment/`](tests/deployment/) check, on an installation, what they install:
   - `filtering`: a default-deny firewall on every host, generated from a declared flow matrix;
   - `software`: what does not come from Debian, installed from a lock of versions and checksums;
   - `pki`: the site's internal authority, TLS between hosts, certificates that renew themselves;
@@ -22,26 +22,27 @@ Delivered, in this repository today:
   - `traces`: every host's journal collected in one store, kept for a bounded time, and reviewed every month by a program that selects what a person must read;
   - `identity`: sign-in with a password and a second factor, reading the establishment's directory;
   - `database`: the databases of the nominative zone and of the warehouse, each on its own server, which the intake zone's certificate alone opens, and the identity provider's;
+  - `intake`: the door where each source deposits its files, and the service that checks, pseudonymises and loads them;
   - `backup`: nightly backups encrypted on the host, and a restore rehearsed apart;
   - `administration`: a bastion, SSH certificates for named administrators, recorded root sessions.
-- **The deposit format** of the future warehouse: a closed data dictionary drawn from the [common core of French hospital warehouses](docs/adr/0020-deposit-format.md), and `eds intake check`, which refuses whatever it does not declare. It checks deposits and loads nothing by itself.
-- **Pseudonymisation**: an accepted deposit parted in two, identities sealed in a [table of correspondence](docs/adr/0021-pseudonyms.md) and rows that bear pseudonyms drawn at random. It is written and proven against a PostgreSQL server; the table is installed on a site, and no service there fills it yet.
-- **The warehouse's tables and their loading**: [OMOP CDM 5.4](docs/adr/0022-warehouse.md), where every field that could name someone is held empty by the database, worked out from the deposits it keeps beside. It is written and proven as above, and its tables are installed on a site in the same way. The product brings no OMOP vocabulary: a site obtains its own.
+- **The deposit format** of the warehouse: a closed data dictionary drawn from the [common core of French hospital warehouses](docs/adr/0020-deposit-format.md), and `eds intake check`, which refuses whatever it does not declare. The same check runs on a site, on every deposit.
+- **Pseudonymisation**: an accepted deposit parted in two, identities sealed in a [table of correspondence](docs/adr/0021-pseudonyms.md) and rows that bear pseudonyms drawn at random.
+- **The warehouse's tables and their loading**: [OMOP CDM 5.4](docs/adr/0022-warehouse.md), where every field that could name someone is held empty by the database, worked out from the deposits it keeps beside. The product brings no OMOP vocabulary: a site obtains its own.
 - **The lab**: the smallest installation on one machine, in containers, to deploy on and prove against.
 
-Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), the service of the intake zone, which will take deposits in and load them, retention, the researchers' workspaces, the export airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
+Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), retention, the register of oppositions, the researchers' workspaces, the export airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
 
 What the registry says of the 116 points today:
 
 <!-- registry-coverage:start -->
 | Type of point | Points | Delivered | Partly delivered | Planned | Site alone |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Technical | 42 | 8 | 20 | 14 | 0 |
-| Mixed | 33 | 3 | 8 | 22 | 0 |
+| Technical | 42 | 21 | 10 | 11 | 0 |
+| Mixed | 33 | 7 | 4 | 22 | 0 |
 | Organisational | 41 | 0 | 0 | 0 | 41 |
-| **Total** | **116** | **11** | **28** | **36** | **41** |
+| **Total** | **116** | **28** | **14** | **33** | **41** |
 
-The registry names 194 proofs: 106 name a test, 88 wait for theirs.
+The registry names 195 proofs: 127 name a test, 68 wait for theirs.
 <!-- registry-coverage:end -->
 
 - **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.
@@ -103,6 +104,8 @@ cd deploy && uv run ansible-playbook --inventory inventories/<site> rehearse.yml
 ```
 
 The nominative zone and the warehouse each keep a PostgreSQL database on the first host of their zone ([ADR 23](docs/adr/0023-zone-databases.md)), which the certificate of the intake zone's host opens and no password does. A site whose server has the memory for it says so to PostgreSQL in its inventory, for that host: `database_settings: {shared_buffers: 16GB, work_mem: 128MB}`.
+
+Each source of the warehouse deposits its files over SFTP, in a folder of its own on the intake zone's host, and reads there what became of them ([ADR 24](docs/adr/0024-intake-service.md)). A site declares its sources in a catalogue its committee validates (`eds intake sources` checks it, `intake_sources` names it), hands over each one's public key as `<source>.pub` (`intake_keys_dir`), and gives their addresses (`source-systems` in `eds_blueprint_externals`). `eds intake dictionary` prints what a source's team needs to write a deposit and send it. Until a source is declared, the door lets nobody in.
 
 On the first of every month (or every Monday, `traces_review_every: week`), the trace collector writes the report of the traces it received the month before: a program selects repeated failures, access outside the site's working hours (`traces_review_working_hours`), unusual volumes, gaps in the collection, and what administrators did; a holder of the `trace-reviewer` profile reads each report and signs it ([ADR 19](docs/adr/0019-trace-review.md)). Reports are kept, and purged, like the traces they quote. The report of other days, at the end of a project's entitlement for instance, is asked for on demand; every report the collector keeps is handed over to `review_handover_dir`:
 
@@ -178,7 +181,7 @@ uv run eds administration access --inventory deploy/inventories/lab   # who may 
 
 Phase 1 so far: network filtering, the internal authority, the secrets store, traces, identity with the establishment's directory, administrators' access through the bastion, and backups. Still to come in phase 1: operating-system hardening, volume encryption and system audit, which need a real virtual machine to prove, and sign-in through the provider for the services of the later phases.
 
-Phase 2 so far: the deposit format, its data dictionary, the check of a deposit, its pseudonymisation, its loading into OMOP, and the databases of the two zones on their servers. No service of a site runs them one after the other yet.
+Phase 2 so far: the deposit format, its data dictionary, the check of a deposit, its pseudonymisation, its loading into OMOP, the databases of the two zones on their servers, and the service that takes a source's files through all of it.
 
 Out of scope for the first version: free text, imaging, genetics and geolocation.
 

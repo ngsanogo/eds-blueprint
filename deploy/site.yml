@@ -10,13 +10,25 @@
   any_errors_fatal: true
   become: true
   pre_tasks:
-    - name: Check the site's topology against the flow matrix
+    # What a role reads of a command later stops the deployment without its
+    # reason: each is asked here first, before any host is touched.
+    - name: Check the site's topology, administrators and directory
       ansible.builtin.command:
-        argv: [eds, network, flows, --inventory, "{{ inventory_dir }}"]
+        argv: "{{ ['eds'] + item + ['--inventory', inventory_dir] }}"
+      loop:
+        - [network, flows]
+        - [administration, access]
+        - [identity, directory]
       delegate_to: localhost
       become: false
       run_once: true
       changed_when: false
+
+    - name: Check who may deposit
+      ansible.builtin.import_role:
+        name: intake
+        tasks_from: check
+      when: inventory_hostname == groups['intake'] | first
   roles:
     - filtering
 
@@ -77,6 +89,14 @@
   become: true
   roles:
     - database
+
+# Before the backups, which save the secrets store once it holds the keys drawn here.
+- name: Let the declared sources deposit, and load what they deposit
+  hosts: intake[0]
+  any_errors_fatal: true
+  become: true
+  roles:
+    - intake
 
 # Before the administrators' play: on a first deployment, that one closes the
 # servers to the account deploying.

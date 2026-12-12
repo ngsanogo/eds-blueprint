@@ -54,6 +54,9 @@ LONGEST_PERIOD = 366
 # The identifier the emergency authority writes in its certificates starts so
 # (`eds.pki.emergency`), and sshd writes that identifier in its journal.
 EMERGENCY_PREFIX = "emergency"
+# The accounts sources deposit with start so (`eds.intake.transit`). They show a
+# key; an administrator shows a certificate, whatever their name.
+SOURCE_PREFIX = "source-"
 # How many traces a selection quotes.
 QUOTED = 5
 # How long a value taken from a trace may be in the report.
@@ -63,14 +66,16 @@ LONGEST_VALUE = 120
 PROVIDER = "provider"
 CLIENT = "client"
 SSH = "ssh"
+DEPOSITS = "deposits"
 ROOT = "root"
 STORE = "store"
 AUTHORITY = "authority"
-# Who a person is, at the doors people use; and where they act.
+# Who a person is, at the doors people use; and where they act. Sources deposit
+# at night, by a program: no hour of theirs is out of the ordinary.
 PEOPLE_DOORS = (PROVIDER, SSH, ROOT)
 # The identity provider's doors: the only ones its identifiers name accounts at.
 PROVIDER_DOORS = (PROVIDER, CLIENT)
-COUNTED_DOORS = (PROVIDER, SSH, ROOT, STORE, AUTHORITY)
+COUNTED_DOORS = (PROVIDER, SSH, DEPOSITS, ROOT, STORE, AUTHORITY)
 
 # An account or a target a trace does not name.
 UNKNOWN = "?"
@@ -534,6 +539,11 @@ def _keycloak(line: Line, text: str) -> Event | None:
     return None
 
 
+def _ssh_door(account: str | None) -> str:
+    """Which of the two SSH servers an account is for: the sources' or the administrators'."""
+    return DEPOSITS if (account or "").startswith(SOURCE_PREFIX) else SSH
+
+
 def _ssh(line: Line) -> Event | None:
     message = line.message
     accepted = SSH_ACCEPTED.match(message)
@@ -545,7 +555,7 @@ def _ssh(line: Line) -> Event | None:
         return _event(
             line,
             ATTEMPT,
-            SSH,
+            _ssh_door(account) if certificate is None else SSH,
             True,
             account,
             source,
@@ -559,7 +569,7 @@ def _ssh(line: Line) -> Event | None:
         return _event(
             line,
             ATTEMPT,
-            SSH,
+            _ssh_door(account),
             False,
             _known(account),
             source,
@@ -1027,6 +1037,7 @@ DOOR_LABELS = {
     PROVIDER: "fournisseur d'identité",
     CLIENT: "client du fournisseur d'identité",
     SSH: "SSH",
+    DEPOSITS: "dépôt de fichiers",
     ROOT: "root",
     STORE: "coffre à secrets",
     AUTHORITY: "autorité de certification",
@@ -1198,8 +1209,8 @@ def _part_hours(report: Report) -> list[str]:
     lines = [
         "## 2. Hors des heures de travail",
         "",
-        "Règle : toute connexion au fournisseur d'identité, toute connexion SSH et toute action en "
-        f"root en dehors des heures de travail : {_working_hours(settings)}.",
+        "Règle : toute connexion au fournisseur d'identité, toute connexion SSH d'administration "
+        f"et toute action en root en dehors des heures de travail : {_working_hours(settings)}.",
         "",
     ]
     if not report.outside_hours:

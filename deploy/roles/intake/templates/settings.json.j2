@@ -1,0 +1,17 @@
+{{ {
+  'deposits': intake_deposits,
+  'transit': intake_transit,
+  'account': intake_account,
+  'largest_gib': intake_largest_gib,
+  'catalogue': intake_catalogue,
+  'databases': {
+    'nominative': {
+      'host': hostvars[groups['nominative'] | first].eds_blueprint_address,
+      'port': intake_database_port,
+    },
+    'warehouse': {
+      'host': hostvars[groups['warehouse'] | first].eds_blueprint_address,
+      'port': intake_database_port,
+    },
+  },
+} | to_nice_json(sort_keys=true) }}

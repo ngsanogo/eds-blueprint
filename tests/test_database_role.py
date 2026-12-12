@@ -90,7 +90,8 @@ def test_each_zones_database_is_the_one_the_product_makes() -> None:
         # The role names a zone's database after its zone.
         assert database.name == zone
     (way,) = defaults["database_ways"]
-    assert way["hosts"] == "{{ groups['intake'] }}"
+    # The host that loads deposits, and no other of its zone.
+    assert way["hosts"] == ["{{ groups['intake'] | first }}"]
 
 
 def test_the_flow_matrix_lets_the_intake_zone_alone_reach_a_database() -> None:

@@ -37,5 +37,5 @@ The check-list asks that identifying data be stored apart (5.2.1.1, 5.8), that d
 - A patient still in hospital gets the day of the extraction as the end of their stay, as OMOP asks, and no hour of end.
 - Two systems that both deposit the same result give it twice: nothing in the format says that they are one.
 - The tables of eras, and the one that describes the warehouse (`cdm_source`), are empty.
-- No role installs the warehouse yet, and nothing proves on a site that the intake alone writes there: the points above are answered in part. Note, 2026-12-12: its database is now installed on its server, and opens to the intake zone alone ([ADR 23](0023-zone-databases.md)); no service of that zone loads it yet.
+- No role installs the warehouse yet, and nothing proves on a site that the intake alone writes there: the points above are answered in part. Note, 2026-12-12: its database is now installed on its server, and opens to the intake zone alone ([ADR 23](0023-zone-databases.md)); the service of that zone loads it ([ADR 24](0024-intake-service.md)).
 - Loading the 1.4 million rows of 20,000 made-up patients took 26 seconds on a laptop, with the database in memory, and working all of `omop` out again 10 seconds. A deposit is never held whole in the loader's memory.

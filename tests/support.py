@@ -145,6 +145,7 @@ EXTERNALS: dict[str, Any] = {
     "dns": {"networks": ["192.0.2.53"]},
     "ntp": {"networks": ["192.0.2.123"]},
     "package-mirror": {"networks": ["192.0.2.80"], "port": 3142},
+    "source-systems": {"networks": ["192.0.2.60", "192.0.2.61"]},
     "workstations": {"networks": ["198.51.100.0/24"]},
 }
 # The smallest format: five hosts for seven zones.

@@ -1,0 +1,34 @@
+# Written by deployment (ADR 24). The door sources deposit at: it transfers
+# files and does nothing else. Administrators have another, which lets none of
+# these accounts in, and this one lets none of theirs in.
+Port {{ intake_doors.port }}
+ListenAddress {{ eds_blueprint_address }}
+PidFile none
+
+AllowGroups {{ intake_doors.group }}
+PermitRootLogin no
+AuthenticationMethods publickey
+PubkeyAuthentication yes
+AuthorizedKeysFile {{ intake_door_keys }}/%u
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+HostbasedAuthentication no
+GSSAPIAuthentication no
+UsePAM no
+LoginGraceTime 30
+
+# Each account sees its own folder, and may do there what moving files takes.
+# A link could lead elsewhere whoever reads the folder after it.
+ChrootDirectory {{ intake_deposits }}/%u
+Subsystem sftp internal-sftp
+ForceCommand internal-sftp -u 0077 -P symlink,hardlink
+DisableForwarding yes
+PermitTTY no
+PermitUserRC no
+PermitUserEnvironment no
+
+# The journal says which source came in, from where, with which key.
+LogLevel VERBOSE
+# A source that stopped answering is let go after five minutes.
+ClientAliveInterval 60
+ClientAliveCountMax 5

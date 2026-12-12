@@ -1,0 +1,38 @@
+# A source the site took out of its catalogue loses its keys, its way in and
+# whatever it had open. What it left in its folder goes within the day, like any
+# deposit; its reports stay. So does its account, which nothing opens: removed,
+# its number would go to the next source, and its folder with it.
+
+- name: List the sources this host lets in
+  ansible.builtin.getent:
+    database: group
+    key: "{{ intake_doors.group }}"
+
+- name: Find those the site no longer declares
+  ansible.builtin.set_fact:
+    intake_leaving: >-
+      {{ ansible_facts.getent_group[intake_doors.group][2].split(',') | select
+         | reject('in', intake_doors.sources | map(attribute='account')) | list }}
+
+- name: Take their keys away
+  ansible.builtin.file:
+    path: "{{ intake_door_keys }}/{{ item }}"
+    state: absent
+  loop: "{{ intake_leaving }}"
+
+- name: End what they have open
+  ansible.builtin.command:
+    argv: [pkill, --signal, KILL, --uid, "{{ item }}"]
+  loop: "{{ intake_leaving }}"
+  register: intake_ended
+  changed_when: intake_ended.rc == 0
+  # 1: nothing of theirs was running.
+  failed_when: intake_ended.rc not in [0, 1]
+
+# Last: until then, a deployment cut short finds them again.
+- name: Take them out of the group the door lets in
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: []
+    append: false
+  loop: "{{ intake_leaving }}"

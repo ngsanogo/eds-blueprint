@@ -9,15 +9,13 @@ allows_na: false
 type: technical
 component: pseudonymisation
 phase: 2
-state: partial
+state: delivered
 response: >-
   Le pseudonyme est tiré au hasard : l'identifiant de la source n'entre pas dans son calcul, et nul
   ne passe de l'un à l'autre sans la table de correspondance. Aucun identifiant de la source n'est
   écrit dans les tables de l'entrepôt, ni comme clé, ni dans les champs qui conservent la valeur
-  d'origine.
-planned: >-
-  Sur le site, le service d'alimentation pseudonymisera chaque dépôt, et sera le seul à écrire dans
-  l'entrepôt.
+  d'origine. Sur le site, un seul service écrit dans l'entrepôt, celui d'alimentation, qui
+  pseudonymise chaque dépôt avant de le charger.
 proofs:
 - id: source-identifier-not-stored
   scope: product
@@ -35,4 +33,4 @@ proofs:
   claim: >-
     Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
     l'entrepôt.
-  test: null
+  test: tests/deployment/test_intake.py::test_the_intake_service_alone_writes_in_the_warehouse

@@ -43,6 +43,7 @@ from eds.network.matrix import Channel, FlowMatrix, Zone
 from eds.network.topology import Topology, resolve
 from eds.pki.policy import GROUPS, OUTSIDE_TLS12, WEAK_GROUP
 from tests.deployment.access import Access
+from tests.deployment.depositing import DepositTrial
 from tests.deployment.directory import DirectoryTrial
 from tests.deployment.reviewing import Review
 
@@ -83,6 +84,8 @@ type Call = tuple[str, str, int, dict[str, str] | None]
 class Observation:
     """What one machine reported."""
 
+    # The address its own packets bear.
+    address: str
     connections: dict[Target, str]
     table: str | None
     ruleset_file: str | None
@@ -104,6 +107,8 @@ class Observation:
     administration: dict[str, Any] | None
     # What the host keeps of the zones' databases, and what each answers it; None off the platform.
     databases: dict[str, Any] | None
+    # On the host deposits come in at: where they pass, and who gets at them.
+    intake: dict[str, Any] | None
     # On a host that saves: one more backup, what reached the storage, and a
     # restore of it rehearsed apart.
     backups: dict[str, Any] | None
@@ -125,6 +130,8 @@ class Site:
     access: Access
     # What people of the establishment's directory met when they signed in, then.
     directory: DirectoryTrial
+    # What became of made-up patients deposited, where the inventory lets the proofs do it.
+    deposit: DepositTrial | None
     # The report of the traces of all that, asked for as an operator does.
     review: Review
 
@@ -282,6 +289,7 @@ def observe(
     for machine in targets:
         seen = json.loads((out / f"{machine}.json").read_text(encoding="utf-8"))
         observations[machine] = Observation(
+            address=seen["address"],
             connections={
                 (attempt["address"], attempt["port"]): attempt["outcome"]
                 for attempt in seen["connections"]
@@ -298,6 +306,7 @@ def observe(
             identity=seen["identity"],
             administration=seen["administration"],
             databases=seen["databases"],
+            intake=seen["intake"],
             backups=seen["backups"],
             rehearsal=seen["rehearsal"],
         )
