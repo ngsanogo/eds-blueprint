@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -46,6 +47,8 @@ ROW_KEYS = frozenset(
 )
 COUNTS = frozenset({"effectif", "effectifs", "n", "count", "counts"})
 # What a file may hold, and how many rows. Beyond that, it is refused whole.
+_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_NIR = re.compile(r"^\d{15}$")
 LARGEST_BYTES = 1_000_000
 LARGEST_ROWS = 100_000
 THRESHOLD = 10
@@ -108,7 +111,9 @@ def screen(
     header = [name.strip().casefold() for name in rows[0]]
     body = rows[1:]
     reasons: list[str] = []
-    if any(name in IDENTIFIERS for name in header):
+    if any(name in IDENTIFIERS for name in header) or any(
+        _EMAIL.match(cell.strip()) or _NIR.match(cell.strip()) for row in body for cell in row
+    ):
         reasons.append("ID")
     if any(name in ROW_KEYS for name in header):
         reasons.append("ROW")

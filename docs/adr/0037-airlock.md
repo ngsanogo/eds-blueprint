@@ -10,7 +10,7 @@ The smallest installation keeps the airlock on the workspaces' host. That host a
 
 ## Decision
 
-**A file is submitted for a project by one of its members, and is screened before anyone can accept it.** The screen refuses a column that names a person, a column that is one row of one person or one stay, a count below the site's threshold (10 by default), and, when the submission names the quasi-identifiers, a class smaller than k (10 by default). A file over its limit is refused whole. The report records the outcome, the reason codes and the number of rows. It never records a cell. It says the checks do not establish anonymity.
+**A file is submitted by the member's own session, and is screened before anyone can accept it.** The name is the database role of that session. A caller cannot name someone else. The screen refuses a column that names a person, a column that is one row of one person or one stay, a count below the site's threshold (10 by default), and, when the submission names the quasi-identifiers, a class smaller than k (10 by default). A file over its limit is refused whole. The report records the outcome, the reason codes and the number of rows. It never records a cell. It says the checks do not establish anonymity.
 
 **Nothing is released to the requester.** A file the checks passed is released only when another person accepts it. A file the checks refused stays in quarantine: the same acceptance does not release it, and a review by the requester does not either. Someone else reviews it, and that review is what lets it out. The file cannot be replaced after it was submitted.
 

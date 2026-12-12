@@ -47,6 +47,12 @@ def test_a_small_class_is_refused_when_quasi_identifiers_are_named() -> None:
     assert screen(payload, quasi=("annee", "sexe"), k=2, threshold=2).outcome == "fail"
 
 
+def test_an_address_or_a_long_number_in_a_cell_is_an_identifier() -> None:
+    assert "ID" in screen("note\nperson@example.org\n").reasons
+    assert "ID" in screen("valeur\n123456789012345\n").reasons
+    assert "example.org" not in screen("note\nperson@example.org\n").text()
+
+
 def test_a_file_over_the_limit_is_refused_whole() -> None:
     with pytest.raises(ScreenError, match="SIZE"):
         screen("a" * 1_000_001)

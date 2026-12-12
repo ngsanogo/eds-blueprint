@@ -50,39 +50,63 @@ create trigger guard
     before insert or update on airlock.candidate
     for each row execute function airlock.guard();
 
+-- The person is the role of the session. A name passed beside it would be
+-- whoever the caller typed.
+
 create function airlock.submit(
     project text,
-    requester text,
     payload text,
     digest text,
-    outcome text,
-    report text
-) returns bigint
+    verdict text,
+    written text
+) returns table (
+    out_id bigint,
+    out_requester text,
+    out_outcome text,
+    out_released boolean,
+    out_report text
+)
 language plpgsql security definer set search_path = pg_catalog, airlock, study as $$
 declare
     id bigint;
+    who text;
 begin
-    if not exists (
-        select 1 from study.member
-        where slug = project and member = requester and until >= current_date
-    ) then
+    select member into who from study.member
+    where slug = project
+      and replace(member, '-', '_') = substring(session_user from 7)
+      and session_user = 'eds_m_' || replace(member, '-', '_')
+      and until >= current_date;
+    if who is null then
         raise exception 'EX001' using errcode = '42501';
     end if;
     insert into airlock.candidate (project, requester, payload, digest, outcome, report)
-    values (project, requester, payload, digest, outcome, report)
-    returning candidate_id into id;
-    if outcome = 'fail' then
+    values (project, who, payload, digest, verdict, written)
+    returning airlock.candidate.candidate_id into id;
+    if verdict = 'fail' then
         insert into airlock.alert (candidate_id) values (id);
     end if;
-    return id;
+    return query
+    select held.candidate_id, held.requester, held.outcome, held.released, held.report
+    from airlock.candidate as held where held.candidate_id = id;
 end $$;
 
-create function airlock.approve(wanted bigint, who text) returns void
+create function airlock.approve(wanted bigint) returns table (
+    out_id bigint,
+    out_requester text,
+    out_outcome text,
+    out_released boolean,
+    out_report text
+)
 language plpgsql security definer set search_path = pg_catalog, airlock as $$
 declare
     held airlock.candidate;
+    who text;
 begin
-    select * into held from airlock.candidate where candidate_id = wanted;
+    who := substring(session_user from 7);
+    if session_user <> 'eds_a_' || who then
+        raise exception 'EX002' using errcode = '42501';
+    end if;
+    select * into held from airlock.candidate where airlock.candidate.candidate_id = wanted;
     if not found then
         raise exception 'EX004' using errcode = 'P0002';
     end if;
@@ -94,15 +118,29 @@ begin
     end if;
     update airlock.candidate
     set approver = who, released = true
-    where candidate_id = wanted;
+    where airlock.candidate.candidate_id = wanted;
+    return query
+    select row.candidate_id, row.requester, row.outcome, row.released, row.report
+    from airlock.candidate as row where row.candidate_id = wanted;
 end $$;
 
-create function airlock.review(wanted bigint, who text) returns void
+create function airlock.review(wanted bigint) returns table (
+    out_id bigint,
+    out_requester text,
+    out_outcome text,
+    out_released boolean,
+    out_report text
+)
 language plpgsql security definer set search_path = pg_catalog, airlock as $$
 declare
     held airlock.candidate;
+    who text;
 begin
-    select * into held from airlock.candidate where candidate_id = wanted;
+    who := substring(session_user from 7);
+    if session_user <> 'eds_a_' || who then
+        raise exception 'EX002' using errcode = '42501';
+    end if;
+    select * into held from airlock.candidate where airlock.candidate.candidate_id = wanted;
     if not found then
         raise exception 'EX004' using errcode = 'P0002';
     end if;
@@ -114,13 +152,68 @@ begin
     end if;
     update airlock.candidate
     set reviewer = who, approver = who, released = true
-    where candidate_id = wanted;
+    where airlock.candidate.candidate_id = wanted;
+    return query
+    select row.candidate_id, row.requester, row.outcome, row.released, row.report
+    from airlock.candidate as row where row.candidate_id = wanted;
 end $$;
 
-revoke all on function airlock.submit(text, text, text, text, text, text) from public;
-revoke all on function airlock.approve(bigint, text) from public;
-revoke all on function airlock.review(bigint, text) from public;
-grant execute on function airlock.submit(text, text, text, text, text, text) to eds_airlock;
-grant execute on function airlock.approve(bigint, text) to eds_airlock;
-grant execute on function airlock.review(bigint, text) to eds_airlock;
-grant select on airlock.candidate, airlock.alert to eds_airlock;
+-- Names who may accept or review. The role is the session; the name is not
+-- taken from the caller again.
+create function airlock.entitle(who text) returns void
+language plpgsql security definer set search_path = pg_catalog, airlock as $$
+declare
+    role_name text;
+begin
+    if who !~ '^[a-z][a-z0-9-]{0,40}$' then
+        raise exception 'EX002' using errcode = '22023';
+    end if;
+    role_name := 'eds_a_' || replace(who, '-', '_');
+    if not exists (select 1 from pg_roles where rolname = role_name) then
+        execute format('create role %I nologin', role_name);
+    end if;
+    execute format('grant usage on schema airlock to %I', role_name);
+    execute format('grant execute on function airlock.approve(bigint) to %I', role_name);
+    execute format('grant execute on function airlock.review(bigint) to %I', role_name);
+end $$;
+
+create or replace function study.admit(wanted text, who text, until date) returns void
+language plpgsql security definer set search_path = pg_catalog, study as $$
+declare
+    schema_name text;
+    role_name text;
+begin
+    if wanted !~ '^[a-z][a-z0-9-]{0,40}$' or who !~ '^[a-z][a-z0-9-]{0,40}$' then
+        raise exception 'PJ004' using errcode = '22023';
+    end if;
+    schema_name := 's_' || replace(wanted, '-', '_');
+    role_name := 'eds_m_' || replace(who, '-', '_');
+    if not exists (select 1 from pg_namespace where nspname = schema_name) then
+        raise exception 'PJ003' using errcode = 'P0002';
+    end if;
+    if not exists (select 1 from pg_roles where rolname = role_name) then
+        execute format('create role %I nologin', role_name);
+    end if;
+    execute format('grant usage on schema %I to %I', schema_name, role_name);
+    execute format('grant usage on schema airlock to %I', role_name);
+    execute format(
+        'grant execute on function airlock.submit(text, text, text, text, text) to %I',
+        role_name
+    );
+    insert into study.member (slug, member, until) values (wanted, who, until)
+    on conflict (slug, member) do update set until = excluded.until;
+end $$;
+
+create function study.close_membership(wanted text, who text) returns void
+language plpgsql security definer set search_path = pg_catalog, study as $$
+begin
+    update study.member set until = current_date - 1
+    where slug = wanted and member = who and until >= current_date;
+end $$;
+
+revoke all on function airlock.submit(text, text, text, text, text) from public;
+revoke all on function airlock.approve(bigint) from public;
+revoke all on function airlock.review(bigint) from public;
+revoke all on function airlock.entitle(text) from public;
+revoke all on function study.close_membership(text, text) from public;
+grant execute on function study.close_membership(text, text) to eds_extraction;
