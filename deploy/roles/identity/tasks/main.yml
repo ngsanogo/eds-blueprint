@@ -192,6 +192,13 @@
 - name: Give deployment its way in, and the provider its realm
   ansible.builtin.import_tasks: realm.yml
 
+- name: Keep what people sign in through as the product defines it
+  ansible.builtin.include_tasks: client.yml
+  loop: "{{ identity_realm.clients }}"
+  loop_control:
+    loop_var: identity_wanted
+    label: "{{ identity_wanted.clientId }}"
+
 - name: Have the realm read people from the establishment's directory
   ansible.builtin.import_tasks: directory.yml
 

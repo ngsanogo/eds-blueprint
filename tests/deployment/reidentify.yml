@@ -1,0 +1,76 @@
+# Run by the deployment proofs for the trial of the restricted team's door
+# (`reidentifying.py`): makes the trial's made-up people on the identity
+# provider's host, asks the nominative zone's database for what the door never
+# asks from the intake zone's, and removes the people. The register of
+# requests keeps the trial's, recorded by people whose names begin with
+# `proof-`: nothing is ever erased from it.
+#
+# Given in `--extra-vars`: `action` (make, ask, remove), `asked` (what the
+# action needs) and `out` (a file of the machine running the proofs).
+
+- name: Keep the made-up people of the restricted team's trial
+  hosts: services[0]
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Find where people sign in
+      ansible.builtin.import_role:
+        name: identity
+        tasks_from: describe
+
+    # Their passwords and codes are drawn there and come back in the answer:
+    # what a command is given ends in the host's journal.
+    - name: Make them, or remove them
+      ansible.builtin.script:
+        cmd: "observe.py {{ request | to_json | quote }}"
+        executable: python3
+      vars:
+        request:
+          people: "{{ asked | combine({'action': action, 'identity': identity_observed}, recursive=true) }}"
+      when: action in ['make', 'remove']
+      register: reidentify_people
+      changed_when: true
+      no_log: true
+
+    - name: Hand over who they are
+      ansible.builtin.copy:
+        content: "{{ reidentify_people.stdout | from_json | to_json }}"
+        dest: "{{ out }}"
+        mode: "0600"
+      when: action in ['make', 'remove']
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      no_log: true
+
+- name: Ask the nominative zone's database for what the door never asks
+  hosts: intake[0]
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Find the door of the restricted team
+      ansible.builtin.import_role:
+        name: reidentification
+        tasks_from: describe
+
+    - name: Ask as the door's account, with its certificate
+      ansible.builtin.script:
+        cmd: "reidentify.py {{ request | to_json | quote }}"
+        executable: python3
+      vars:
+        request: >-
+          {{ asked | combine({'runs_as': reidentification_observed.account,
+                              'settings': reidentification_observed.settings}) }}
+      when: action == 'ask'
+      register: reidentify_answers
+      changed_when: true
+
+    - name: Hand over what it answered
+      ansible.builtin.copy:
+        content: "{{ reidentify_answers.stdout | from_json | to_json }}"
+        dest: "{{ out }}"
+        mode: "0600"
+      when: action == 'ask'
+      delegate_to: localhost
+      become: false
+      changed_when: false

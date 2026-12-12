@@ -20,7 +20,7 @@ The référentiel asks that any access to personal data go through strong authen
 
 ## Consequences
 
-- Nothing asks the provider who someone is yet. Strong authentication is proven at the provider; it holds for access to personal data when each door opens sessions through it, which each door proves in its turn. Until then the référentiel's point stays unanswered.
+- Nothing asks the provider who someone is yet. Note, 2026-12-12: two doors do since, the authority that signs administrators' certificates ([ADR 15](0015-administrators-access.md)) and the restricted team's ([ADR 30](0030-reidentification-door.md)). Strong authentication is proven at the provider; it holds for access to personal data when each door opens sessions through it, which each door proves in its turn. Until then the référentiel's point stays unanswered.
 - The `services` host carries a Java machine and a database server more: about 600 MB of memory in use on the lab.
 - Two of the recommendation's rules are not applied yet: refusing passwords known to be commonly used, and renewing the passwords of administration accounts on a schedule. The provider has one password policy per realm; the second rule takes more than a setting. The registry names both, without a proof. Note, 2026-12-11: superseded on this point by [ADR 13](0013-people-accounts.md), which applies both rules to the platform's own accounts, each with a deployment proof.
 - Deployment brings back the realm's settings, not the steps of a sign-in flow that someone changed by hand. The proofs show such a change, since they sign in; mending it is by hand.

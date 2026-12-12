@@ -41,6 +41,9 @@ intake_door_keys: /etc/eds-blueprint/deposits-keys
 # them, and where the host keeps them: in memory, never on a disk.
 intake_filed_as: correspondence
 intake_keys: /run/eds-blueprint-intake/keys.json
+# Who `keys.yml` gives them to: this service's units, by root's hand, unless
+# the role of another says so.
+intake_keys_for: {path: "{{ intake_keys }}", group: root, mode: "0400", directory: "0700"}
 # What renews them, as the service runs: its account, and the host's
 # certificate handed over for that run alone. The keys come on standard input.
 intake_renewing:

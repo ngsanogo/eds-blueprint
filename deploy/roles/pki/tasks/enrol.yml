@@ -1,0 +1,67 @@
+# Has the authority sign a certificate for a name it has not certified yet, or
+# no longer: a single-use token, signed on the authority's host with the
+# deployment's key, is exchanged here for it.
+#
+# Asked with: `pki_enrolled` (who the certificate names), `pki_enrolled_names`
+# (the names and addresses it is reached by) and `pki_enrolled_files` (where it
+# and its key go: this path with `.crt` and `.key`).
+
+- name: Read the password of the key that signs enrolment tokens
+  ansible.builtin.include_role:
+    name: secrets
+    tasks_from: read
+  vars:
+    secrets_path: authority
+
+# The certificate tool reads a password from a file, more than once.
+- name: Draw a single-use enrolment token on the authority
+  vars:
+    pki_lent: "{{ pki_password | dirname }}/enrolment-{{ pki_enrolled }}"
+  block:
+    - name: Lend the authority's host that password, in memory
+      ansible.builtin.command:
+        argv: [install, --mode=0400, /dev/stdin, "{{ pki_lent }}"]
+        stdin: "{{ secrets_read.provisioner_password }}"
+        stdin_add_newline: false
+      delegate_to: "{{ pki_authority }}"
+      changed_when: true
+      no_log: true
+
+    - name: Sign the token
+      ansible.builtin.command:
+        argv: >-
+          {{ ['step', 'ca', 'token', pki_enrolled]
+             + (pki_enrolled_names | map('regex_replace', '^', '--san=') | list)
+             + ['--provisioner=' ~ pki_provisioner,
+                '--key=' ~ pki_secrets ~ '/provisioner.key.json',
+                '--password-file=' ~ pki_lent,
+                '--ca-url=' ~ pki_authority_url,
+                '--root=' ~ pki_etc ~ '/certs/root_ca.crt'] }}
+      delegate_to: "{{ pki_authority }}"
+      register: pki_token
+      changed_when: true
+      no_log: true
+  always:
+    - name: Take that password back
+      ansible.builtin.file:
+        path: "{{ pki_lent }}"
+        state: absent
+      delegate_to: "{{ pki_authority }}"
+
+- name: Exchange the token for the certificate
+  ansible.builtin.command:
+    argv:
+      - step
+      - ca
+      - certificate
+      - "{{ pki_enrolled }}"
+      - "{{ pki_enrolled_files }}.crt"
+      - "{{ pki_enrolled_files }}.key"
+      - --token={{ pki_token.stdout }}
+      - --kty=EC
+      - --curve=P-256
+      - --ca-url={{ pki_authority_url }}
+      - --root={{ pki_tls }}/root_ca.crt
+      - --force
+  changed_when: true
+  no_log: true

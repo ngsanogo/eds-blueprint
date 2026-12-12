@@ -16,6 +16,10 @@ from tests.databases import Server
 
 DEPLOY = Path(__file__).parents[1] / "deploy"
 ROLE = DEPLOY / "roles" / "database"
+# What the role of the restricted team's door says of itself.
+DOOR = yaml.safe_load(
+    (DEPLOY / "roles" / "reidentification" / "defaults" / "main.yml").read_text(encoding="utf-8")
+)
 # What each flow to a database ends in.
 FLOWS = {"identities": Zone.NOMINATIVE, "warehouse-loading": Zone.WAREHOUSE}
 
@@ -52,6 +56,7 @@ WAYS = {
     "database_ways": [
         {"database": "warehouse", "account": "eds_loading", "hosts": ["one", "two"]},
         {"database": "own", "account": "own", "hosts": ["one"], "address": "127.0.0.1"},
+        {"database": "own", "account": "asks", "hosts": ["one"], "certificate": "a-service"},
     ],
     "hostvars": {
         "one": {"eds_blueprint_address": "192.0.2.12"},
@@ -70,6 +75,7 @@ def test_who_comes_in_is_its_administrator_from_its_host_or_shows_a_certificate(
                 ("warehouse", "eds_loading", "192.0.2.12/32"),
                 ("warehouse", "eds_loading", "2001:db8::12/128"),
                 ("own", "own", "127.0.0.1/32"),
+                ("own", "asks", "192.0.2.12/32"),
             )
         ),
     ]
@@ -77,6 +83,8 @@ def test_who_comes_in_is_its_administrator_from_its_host_or_shows_a_certificate(
         ["eds_blueprint", "one", "eds_loading"],
         ["eds_blueprint", "two", "eds_loading"],
         ["eds_blueprint", "one", "own"],
+        # The host's own certificate does not open this one.
+        ["eds_blueprint", "a-service", "asks"],
     ]
 
 
@@ -85,13 +93,23 @@ def test_each_zones_database_is_the_one_the_product_makes() -> None:
     zones = defaults["database_zones"]
     assert set(zones) == set(DATABASES)
     for zone, database in DATABASES.items():
-        assert zones[zone]["account"] == database.signs_in
+        ways = zones[zone]["ways"]
+        assert tuple(way["account"] for way in ways) == database.signs_in
+        # The host that loads deposits, and no other of its zone.
+        assert all(way["hosts"] == ["{{ groups['intake'] | first }}"] for way in ways)
+        assert {way["database"] for way in ways} == {zone}
+        # It brings deposits in as its host, and asks for identities as a service of its own.
+        own = {way["account"]: way.get("certificate") for way in ways}
+        assert own.pop(database.fed_by) is None
+        assert own == (
+            {}
+            if database.asked_by is None
+            else {database.asked_by: DOOR["reidentification_account"]}
+        )
         assert zones[zone]["host"] == f"{{{{ groups['{zone}'] | first }}}}"
         # The role names a zone's database after its zone.
         assert database.name == zone
-    (way,) = defaults["database_ways"]
-    # The host that loads deposits, and no other of its zone.
-    assert way["hosts"] == ["{{ groups['intake'] | first }}"]
+    assert defaults["database_ways"] == "{{ database_zones[database_zone].ways }}"
 
 
 def test_the_flow_matrix_lets_the_intake_zone_alone_reach_a_database() -> None:

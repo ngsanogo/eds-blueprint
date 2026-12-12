@@ -99,12 +99,14 @@ def test_no_account_is_on_both_databases(site: Site) -> None:
 
 
 def test_only_the_intake_zone_signs_in_to_a_zones_database(site: Site) -> None:
-    """Each host knocks at both databases as every account: one zone is let in, as one account.
+    """Each host knocks at both databases as every account: a certificate opens one account.
 
-    The intake zone's host signs in as the account that files identities, and
-    as the one that loads the warehouse. The same host asking for any other
-    account is refused. So is any other host, with a certificate of the
-    site's authority, when its packets arrive at all.
+    The intake zone's host, with its own certificate, signs in as the account
+    that files identities and as the one that loads the warehouse. With that
+    of the restricted team's door, it signs in as the account that looks
+    identities up, and nowhere else. Asking for any other account is refused.
+    So is any other host, with a certificate of the site's authority, when
+    its packets arrive at all.
     """
     problems = []
     let_in = set()
@@ -115,15 +117,21 @@ def test_only_the_intake_zone_signs_in_to_a_zones_database(site: Site) -> None:
             continue
         for door in seen["doors"]:
             zone, account, outcome = door["zone"], door["account"], door["outcome"]
-            where = f"{host.name}: `{account}` at the database of `{zone}`"
-            expected = Zone.INTAKE in host.zones and account == DATABASES[zone].signs_in
+            where = f"{host.name}: `{account}` at the database of `{zone}`, by `{door['shown']}`"
+            opens = {"host": DATABASES[zone].fed_by, "team": DATABASES[zone].asked_by}
+            expected = Zone.INTAKE in host.zones and account == opens.get(door["shown"])
             if outcome == "kept":
-                let_in.add(zone)
+                let_in.add((zone, account))
                 if not expected:
                     problems.append(f"{where} is let in")
             elif expected:
                 problems.append(f"{where} is not let in: {door}")
             elif outcome not in {"filtered", "denied"} and door.get("kind") != NO_WAY_IN:
                 problems.append(f"{where}: nothing shows why it is refused: {door}")
-    problems += [f"nobody signs in to `{zone}`" for zone in sorted(set(DATABASES) - let_in)]
+    problems += [
+        f"`{account}` signs in to `{zone}` from nowhere"
+        for zone, database in DATABASES.items()
+        for account in database.signs_in
+        if (zone, account) not in let_in
+    ]
     _none(problems)

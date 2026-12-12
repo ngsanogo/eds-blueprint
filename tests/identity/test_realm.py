@@ -23,9 +23,12 @@ from eds.identity.realm import (
     administrators_client,
     client_drift,
     realm,
+    reidentification_client,
 )
+from eds.reidentification.address import CLIENT as REIDENTIFICATION_CLIENT
 
-GIVEN = realm(platform_profiles())
+DOOR = "https://reidentification.example.org"
+GIVEN = realm(platform_profiles(), DOOR)
 CREATED: dict[str, Any] = GIVEN["create"]
 FLOWS = {flow["alias"]: flow["authenticationExecutions"] for flow in CREATED["authenticationFlows"]}
 # The deliberation's bounds, whatever the policy picks inside them.
@@ -94,15 +97,38 @@ def test_deployment_keeps_every_setting_it_created() -> None:
 def test_identity_realm_prints_what_deployment_hands_over(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    assert main(["identity", "realm"]) == OK
+    assert main(["identity", "realm", "--reidentification", DOOR]) == OK
     assert json.loads(capsys.readouterr().out) == GIVEN
 
 
+@pytest.mark.parametrize("url", ["http://a.example.org", f"{DOOR}/", f"{DOOR}/*", "*", "https://*"])
+def test_a_browser_is_sent_back_to_one_address_over_tls(
+    url: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["identity", "realm", "--reidentification", url]) == CANNOT_RUN
+    assert capsys.readouterr().out == ""
+
+
 CLIENT = administrators_client()
+TEAM = reidentification_client(DOOR)
+
+
+def test_people_sign_in_through_these_clients_and_no_other() -> None:
+    assert GIVEN["clients"] == [CLIENT, TEAM]
+
+
+def test_the_restricted_team_signs_in_as_administrators_do_and_back_at_its_door_alone() -> None:
+    assert TEAM["clientId"] == REIDENTIFICATION_CLIENT
+    assert TEAM["redirectUris"] == [f"{DOOR}/retour"]
+    assert TEAM["attributes"]["post.logout.redirect.uris"] == f"{DOOR}/"
+    own = {"clientId", "name", "redirectUris", "attributes"}
+    assert {key: value for key, value in TEAM.items() if key not in own} == {
+        key: value for key, value in CLIENT.items() if key not in own
+    }
+    assert CLIENT["attributes"].items() <= TEAM["attributes"].items()
 
 
 def test_administrators_sign_in_through_a_client_that_holds_no_secret() -> None:
-    assert GIVEN["administrators_client"] == CLIENT
     assert CLIENT["clientId"] == ADMINISTRATORS_CLIENT
     assert CLIENT["publicClient"] is True
     # The person's own command proves it asked, with PKCE: nobody else can use the code.
@@ -174,11 +200,11 @@ def test_a_client_changed_by_hand_is_found() -> None:
 def test_the_command_compares_what_the_provider_holds(
     capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(CLIENT | {"id": "a1b2"})))
-    assert main(["identity", "client-drift"]) == OK
-    assert json.loads(capsys.readouterr().out) == []
-    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(CLIENT | {"publicClient": False})))
-    assert main(["identity", "client-drift"]) == OK
-    assert json.loads(capsys.readouterr().out) == ["publicClient"]
-    monkeypatch.setattr("sys.stdin", io.StringIO("not json"))
-    assert main(["identity", "client-drift"]) == CANNOT_RUN
+    for changed, drift in (({"id": "a1b2"}, []), ({"publicClient": False}, ["publicClient"])):
+        asked = json.dumps({"wanted": TEAM, "held": TEAM | changed})
+        monkeypatch.setattr("sys.stdin", io.StringIO(asked))
+        assert main(["identity", "client-drift"]) == OK
+        assert json.loads(capsys.readouterr().out) == drift
+    for asked in ("not json", "[]", json.dumps(TEAM), json.dumps({"wanted": TEAM, "held": None})):
+        monkeypatch.setattr("sys.stdin", io.StringIO(asked))
+        assert main(["identity", "client-drift"]) == CANNOT_RUN

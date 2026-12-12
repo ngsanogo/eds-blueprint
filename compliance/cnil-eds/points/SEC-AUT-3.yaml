@@ -16,7 +16,9 @@ response: >-
   prouvant son identité par le certificat qu'il détient. Les comptes de service sont verrouillés :
   aucun ne s'ouvre par un mot de passe. Le fournisseur d'identité entre dans sa base de données par
   le certificat de son serveur, et le déploiement l'administre par une requête que signe une clé restée
-  sur ce serveur.
+  sur ce serveur. Ne sont pas des flux automatiques, et ne présentent pas de certificat client, ceux
+  qu'une personne déclenche : sa connexion au fournisseur d'identité, et l'échange qui l'achève
+  entre ce fournisseur et la page qu'elle ouvre.
 proofs:
 - id: client-certificate-required
   scope: deployment

@@ -49,6 +49,12 @@
         tasks_from: describe
       when: inventory_hostname in platform
 
+    - name: Find the door of the restricted team
+      ansible.builtin.import_role:
+        name: reidentification
+        tasks_from: describe
+      when: inventory_hostname in platform
+
     - name: Find which vocabulary the warehouse was given
       ansible.builtin.import_role:
         name: vocabulary
@@ -108,11 +114,14 @@
           tls: "{{ tls }}"
           pki: "{{ pki_observed | combine(calls) if on_the_platform else none }}"
           secrets: "{{ secrets_observed if on_the_platform else none }}"
-          traces: "{{ traces_observed | combine(kept) if on_the_platform else none }}"
+          traces: "{{ traces_observed | combine(kept, team) if on_the_platform else none }}"
           identity: "{{ identity_observed | combine(identity) if on_the_platform else none }}"
           administration: >-
             {{ administration_observed | combine({'access': access}) if on_the_platform else none }}
-          databases: "{{ database_observed | combine({'doors': doors}) if on_the_platform else none }}"
+          databases: >-
+            {{ database_observed | combine({'doors': doors, 'team': reidentification_observed})
+               if on_the_platform else none }}
+          team: "{{ reidentification_observed if on_the_platform else none }}"
           intake: "{{ intake_observed if on_the_platform else none }}"
           vocabulary: "{{ vocabulary_observed if on_the_platform else none }}"
           completeness: "{{ completeness_observed if on_the_platform else none }}"

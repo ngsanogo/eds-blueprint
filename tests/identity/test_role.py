@@ -171,7 +171,14 @@ def test_common_passwords_and_renewal_are_installed() -> None:
 
 def test_what_carries_a_token_or_a_key_stays_out_of_the_journal() -> None:
     """A task's arguments are written in the host's journal, hence in the trace store."""
-    for file in ("realm.yml", "token.yml", "directory.yml", "vault.yml", "administrators.yml"):
+    for file in (
+        "realm.yml",
+        "token.yml",
+        "directory.yml",
+        "vault.yml",
+        "client.yml",
+        "administrators.yml",
+    ):
         for task in tasks_of(file):
             carried = str({key: value for key, value in task.items() if key != "name"})
             if re.search(

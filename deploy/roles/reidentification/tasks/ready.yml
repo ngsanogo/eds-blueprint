@@ -1,0 +1,16 @@
+# Asks the service whether it reaches the nominative zone's database and opens
+# the table there: its own account of it, under its own name and certificate.
+
+- name: Ask whether the team can work
+  ansible.builtin.uri:
+    url: "https://{{ ('[' ~ eds_blueprint_address ~ ']') if ':' in eds_blueprint_address else eds_blueprint_address }}:{{ reidentification_port }}/etat/pret"
+    ca_path: "{{ reidentification_root }}"
+    headers:
+      Host: "{{ reidentification_name }}"
+    status_code: 200
+    timeout: 30
+  register: reidentification_ready
+  retries: 6
+  delay: 5
+  until: reidentification_ready is succeeded
+  changed_when: false

@@ -7,13 +7,19 @@ RUN apt-get update \
     && apt-get install --yes --no-install-recommends \
         python3 \
         python3-cryptography \
+        python3-httpx \
+        python3-jinja2 \
+        python3-jwt \
         python3-psycopg \
         python3-pydantic \
         python3-pytest \
+        python3-starlette \
+        python3-uvicorn \
         python3-yaml
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/product/src:/product
 WORKDIR /product
 USER nobody
 CMD ["python3", "-m", "pytest", "-q", "-p", "no:cacheprovider", \
-     "tests/intake", "tests/nominative", "tests/warehouse", "tests/test_database.py", "tests/test_zones.py"]
+     "tests/intake", "tests/nominative", "tests/reidentification", "tests/warehouse", \
+     "tests/test_database.py", "tests/test_zones.py"]

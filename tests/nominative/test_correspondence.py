@@ -250,6 +250,8 @@ def test_each_account_can_do_its_part_and_no_more(nominative: Open, keys: Keys) 
         (team, "select correspondence.close_requests()"),
         (team, "insert into correspondence.sealed_with (mark, sealed) values ('', '')"),
         (team, "update correspondence.person set verified_on = now()"),
+        (team, "insert into correspondence.person default values"),
+        (team, "insert into correspondence.stay default values"),
         # Neither makes anything of its own there.
         (intake, "create table correspondence.copy (held text)"),
         (team, "create table correspondence.copy (held text)"),

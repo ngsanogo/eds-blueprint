@@ -58,13 +58,15 @@ services:
       - 127.0.0.1:2443:443
       - 127.0.0.1:2843:8443
 
-  # intake and nominative zones
+  # intake and nominative zones: where the restricted team looks identities up.
   nom:
     <<: *host
     hostname: nom
     networks:
       platform:
         ipv4_address: 10.213.7.12
+    ports:
+      - 127.0.0.1:2444:443
 
   # warehouse zone
   eds:

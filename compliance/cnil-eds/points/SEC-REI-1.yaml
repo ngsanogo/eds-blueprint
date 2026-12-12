@@ -12,10 +12,10 @@ phase: 5
 state: partial
 response: >-
   La base nominative retrouve le pseudonyme d'une personne à partir du numéro que l'établissement lui
-  donne, pour une demande enregistrée puis acceptée par une seconde personne.
+  donne, pour une demande enregistrée puis acceptée par une seconde personne. L'équipe restreinte
+  mène cette recherche depuis la porte qui lui est réservée (SEC-REI-4, SEC-REI-5).
 planned: >-
-  L'équipe restreinte mènera cette procédure depuis le site ; les données de la personne seront
-  extraites ou supprimées dans l'entrepôt avec ce seul pseudonyme.
+  Les données de la personne seront extraites ou supprimées dans l'entrepôt avec ce seul pseudonyme.
 proofs:
 - id: identity-to-pseudonym
   scope: product

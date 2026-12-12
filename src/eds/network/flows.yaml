@@ -123,6 +123,24 @@ flows:
     port: 5432
     channel: tls
     purpose: Chargement dans l'entrepôt des données pseudonymisées
+  - id: reidentification
+    source: workstations
+    destination: intake
+    protocol: tcp
+    port: 443
+    channel: tls
+    purpose: >-
+      Demandes de l'équipe restreinte de ré-identification, et consultation des identités qu'elles
+      désignent
+  - id: reidentification-sign-in
+    source: intake
+    destination: services
+    protocol: tcp
+    port: 443
+    channel: tls
+    purpose: >-
+      Vérification auprès du fournisseur d'identité de la connexion des membres de l'équipe
+      restreinte de ré-identification
   - id: backups
     source: services
     destination: backup-storage

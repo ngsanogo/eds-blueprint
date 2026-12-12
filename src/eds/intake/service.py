@@ -65,7 +65,7 @@ def connector(servers: Servers, credentials: Path) -> Connect:
             host=at[zone].host,
             port=at[zone].port,
             dbname=database.name,
-            user=database.signs_in,
+            user=database.fed_by,
             sslmode="verify-full",
             sslrootcert=str(credentials / "root_ca.crt"),
             sslcert=str(credentials / "host.crt"),

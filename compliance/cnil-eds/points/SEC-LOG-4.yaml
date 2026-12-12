@@ -15,7 +15,9 @@ response: >-
   AES-256-GCM, et retrouvés par une empreinte HMAC-SHA-256, avec deux clés que la base ne reçoit
   jamais. Selon la lecture du projet, le guide de l'ANSSI qui reprend les règles de l'annexe B1 du
   RGS (ANSSI-PG-083) donne ces deux mécanismes pour conformes. Sur le site, ces deux clés sont
-  gardées par le coffre à secrets et remises, en mémoire, au seul service d'alimentation.
+  gardées par le coffre à secrets et remises, en mémoire, à deux services du serveur de la zone
+  d'alimentation : celui qui dépose les identités, et la porte de l'équipe de ré-identification, dont
+  le compte lit sa copie sans pouvoir la modifier.
 planned: >-
   La zone nominative aura son volume chiffré et ses clés, distinctes de toutes celles de l'entrepôt.
 proofs:
@@ -27,8 +29,9 @@ proofs:
 - id: correspondence-keys-in-memory
   scope: deployment
   claim: >-
-    Les clés de la table de correspondance ne sont sur aucun disque du serveur qui s'en sert, et seul
-    son administrateur peut les y lire.
+    Les clés de la table de correspondance ne sont sur aucun disque du serveur qui s'en sert : elles
+    y sont en mémoire, en deux copies, que lisent son administrateur et, pour la sienne, le compte de
+    la porte de ré-identification.
   test: tests/deployment/test_intake.py::test_the_keys_of_identities_are_in_memory_alone
 - id: correspondence-encrypted
   scope: product

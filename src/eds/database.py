@@ -37,8 +37,16 @@ class Database(NamedTuple):
     owner: str
     # Who the migrations give rights to.
     accounts: tuple[str, ...]
-    # The one of them that another host signs in as, with its certificate.
-    signs_in: str
+    # The one that brings deposits in, with the certificate of the intake zone's host.
+    fed_by: str
+    # The one the door of the restricted team signs in as, with a certificate of
+    # its own: what opens the first must not open this one (ADR 30).
+    asked_by: str | None = None
+
+    @property
+    def signs_in(self) -> tuple[str, ...]:
+        """Who comes in from another host. Nobody signs in as any other account."""
+        return (self.fed_by,) if self.asked_by is None else (self.fed_by, self.asked_by)
 
 
 DATABASES = {
@@ -47,14 +55,15 @@ DATABASES = {
         package="eds.nominative",
         owner="eds_nominative_owner",
         accounts=("eds_pseudonymisation", "eds_reidentification", "eds_renewal"),
-        signs_in="eds_pseudonymisation",
+        fed_by="eds_pseudonymisation",
+        asked_by="eds_reidentification",
     ),
     "warehouse": Database(
         name="warehouse",
         package="eds.warehouse",
         owner="eds_warehouse_owner",
         accounts=("eds_loading", "eds_reading"),
-        signs_in="eds_loading",
+        fed_by="eds_loading",
     ),
 }
 
@@ -111,7 +120,7 @@ def _statement(text: LiteralString, **names: str) -> sql.Composed:
 
 
 def _accounts(connection: Connection, wanted: Database) -> list[str]:
-    """Makes the accounts that are missing; one alone signs in, and none has a password."""
+    """Makes the accounts that are missing; few sign in, and none has a password."""
     rows = connection.execute(
         "select rolname, rolcanlogin, rolconfig from pg_roles where rolname = any(%s)",
         [[wanted.owner, *wanted.accounts]],
@@ -120,7 +129,7 @@ def _accounts(connection: Connection, wanted: Database) -> list[str]:
     set_for = {str(name): settings or [] for name, _, settings in rows}
     changed = []
     for name in (wanted.owner, *wanted.accounts):
-        signs_in = name == wanted.signs_in
+        signs_in = name in wanted.signs_in
         if name not in held:
             connection.execute(_statement("create role {name}", name=name))
             changed.append(f"account {name}")
@@ -130,12 +139,13 @@ def _accounts(connection: Connection, wanted: Database) -> list[str]:
             )
             connection.execute(_statement(change, name=name))
             changed.append(f"{name} {'signs in' if signs_in else 'no longer signs in'}")
-    if set_for.get(wanted.signs_in) != [QUIET]:
-        connection.execute(_statement("alter role {name} reset all", name=wanted.signs_in))
-        connection.execute(
-            _statement("alter role {name} set log_min_messages = log", name=wanted.signs_in)
-        )
-        changed.append(f"{wanted.signs_in}'s errors are its own")
+    for name in wanted.signs_in:
+        if set_for.get(name) != [QUIET]:
+            connection.execute(_statement("alter role {name} reset all", name=name))
+            connection.execute(
+                _statement("alter role {name} set log_min_messages = log", name=name)
+            )
+            changed.append(f"{name}'s errors are its own")
     return changed
 
 
@@ -185,7 +195,7 @@ def prepare(connect: Callable[[str], Connection], wanted: Database) -> tuple[str
             _statement(
                 "grant temporary on database {name} to {account}",
                 name=wanted.name,
-                account=wanted.signs_in,
+                account=wanted.fed_by,
             )
         )
     with connect(wanted.name) as owner, owner.transaction():

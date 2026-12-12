@@ -146,4 +146,4 @@ def test_the_dossier_lists_every_profile(shipped: Profiles) -> None:
         assert f"{profile.label} (`{profile.id}`)" in table
     assert "| Administration | aucune | non | Responsable hiérarchique |" in table
     assert "| Espaces de travail | agrégées, pseudonymisées | oui |" in table
-    assert "| Nominative | directement identifiantes |" in table
+    assert "| Alimentation | directement identifiantes |" in table

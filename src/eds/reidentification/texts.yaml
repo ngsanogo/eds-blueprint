@@ -1,0 +1,88 @@
+# What the door's pages say, in French, besides what is written in `pages/`.
+# Apostrophes and the spaces before double punctuation are set when it is read.
+
+purposes:
+  exercise-of-rights:
+    label: Exercice des droits
+    about: Une personne demande l'accès à ses données, leur rectification ou leur effacement.
+  study-recontact:
+    label: Recontact pour une recherche
+    about: Proposer à des patients de participer à une étude, ou les informer d'une recherche.
+  genetic-finding:
+    label: Découverte génétique
+    about: Une caractéristique génétique appelle une prévention ou des soins.
+  incidental-finding:
+    label: Découverte annexe
+    about: Un facteur de risque ou un syndrome peut changer la prise en charge.
+  health-risk:
+    label: Risque sanitaire
+    about: Avertir des personnes d'un risque auquel elles sont exposées.
+  medical-emergency:
+    label: Urgence médicale
+    about: Retrouver sans délai des patients à partir de leur pseudonyme.
+
+# Why the database refused, by the reason's name.
+refusals:
+  UNKNOWN: Cette demande n'existe pas.
+  ALREADY_DECIDED: Une autre personne a déjà décidé de cette demande.
+  CLOSED: Cette demande est close. Enregistrez-en une nouvelle si elle reste nécessaire.
+  SAME_PERSON: >-
+    Vous avez enregistré cette demande : une autre personne doit en décider.
+  NOT_ACCEPTED: Cette demande n'a pas été acceptée.
+  NOT_THEIRS: Seule la personne qui a enregistré cette demande peut l'ouvrir.
+  OTHER_KEYS: >-
+    La table de correspondance est vide, ou ses clés viennent d'être renouvelées. Réessayez dans
+    une minute.
+
+# What is wrong with a form, by field.
+problems:
+  reference: >-
+    Donnez la référence sous laquelle l'établissement classe cette demande : 64 caractères au plus,
+    lettres sans accent, chiffres, points, tirets et barres.
+  numbering: Choisissez l'établissement qui a donné ces numéros.
+  nobody: Désignez au moins une personne.
+  too-many: "Une demande désigne {count} personnes au plus."
+  not-numbers: "Lignes qui ne sont pas des numéros de patient : {count}."
+  not-pseudonyms: >-
+    Lignes qui ne sont pas des pseudonymes, de 32 chiffres ou lettres de a à f : {count}.
+
+# The pages that tell one thing.
+told:
+  impossible:
+    title: Ce n'est pas possible
+    action: Continuer
+    text: "{why}"
+  lost:
+    title: Page introuvable
+    text: Cette adresse ne mène nulle part.
+  fault:
+    title: Une erreur est survenue
+    text: >-
+      L'opération n'a pas abouti. Vérifiez à l'accueil où en est la demande avant de recommencer ;
+      si l'erreur se répète, prévenez l'équipe technique.
+  ended:
+    title: Votre session est terminée
+    action: Se connecter
+    text: Rien n'a été enregistré. Connectez-vous de nouveau pour reprendre.
+  form-cut:
+    title: Formulaire refusé
+    text: Il est trop long, ou n'est pas arrivé en entier.
+  form-strange:
+    title: Formulaire refusé
+    text: Il ne vient pas de cette session. Reprenez depuis l'accueil.
+  unreachable:
+    title: La base nominative ne répond pas
+    action: Réessayer
+    text: >-
+      Ce qui était enregistré le reste. Réessayez dans une minute ; si cela dure, prévenez l'équipe
+      technique.
+  turned-away:
+    title: Accès réservé
+    action: Se connecter avec un autre compte
+    text: >-
+      Votre compte n'est pas habilité à la ré-identification. Cette habilitation est donnée par la
+      gouvernance de l'entrepôt.
+  not-signed-in:
+    title: La connexion n'a pas abouti
+    action: Se connecter
+    text: Elle a été interrompue ou a trop attendu. Recommencez.

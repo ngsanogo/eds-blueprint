@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Demande n° {{ request.number }}{% endblock %}
+{% block content %}
+<h1>Demande n° {{ request.number }}</h1>
+{% if request.accepted is none and is_open %}
+<p class="etat">En attente d’une décision</p>
+{% elif request.accepted is none %}
+<p class="etat non">Close&nbsp;: personne n’en a décidé à temps</p>
+{% elif not request.accepted %}
+<p class="etat non">Refusée</p>
+{% elif is_open %}
+<p class="etat oui">Acceptée, ouverte jusqu’au {{ request.open_until | moment }}</p>
+{% else %}
+<p class="etat">Close</p>
+{% endif %}
+<dl class="fiche">
+<dt>Motif</dt><dd>{{ purposes[request.purpose].label }}</dd>
+<dt>Référence</dt><dd>{{ request.reference }}</dd>
+<dt>Enregistrée</dt><dd>par {{ request.recorded_by }}, le {{ request.recorded_at | moment }}</dd>
+{% if request.decided_by %}
+<dt>Décidée</dt><dd>par {{ request.decided_by }}, le {{ request.decided_at | moment }}</dd>
+{% endif %}
+</dl>
+<h2>{{ request.people | people }}</h2>
+{% if named %}
+<ul class="personnes">
+{% for one in named %}
+<li><code>{{ one.identifier if by_number else one }}</code>{% if by_number %} ({{ one.numbering }}){% endif %}</li>
+{% endfor %}
+</ul>
+{% else %}
+<p class="rien">La demande est close&nbsp;: elle ne dit plus de qui il s’agissait.</p>
+{% endif %}
+{% if can_decide %}
+<form class="decision" method="post" action="/demandes/{{ request.number }}/decision">
+<input type="hidden" name="jeton" value="{{ session.token }}">
+<h2>Votre décision</h2>
+<p>Comparez avec la demande que l’établissement a reçue sous cette référence. Votre décision est définitive et reste au registre.</p>
+<p class="actions"><button class="principal" name="decision" value="accepter">Accepter</button><button name="decision" value="refuser">Refuser</button></p>
+</form>
+{% elif can_open %}
+<form class="decision" method="post" action="/demandes/{{ request.number }}/ouverture">
+<input type="hidden" name="jeton" value="{{ session.token }}">
+<h2>Consulter les identités</h2>
+<p>Chaque consultation est écrite au registre, avec votre nom.</p>
+<p class="actions"><button class="principal">Consulter</button></p>
+</form>
+{% elif mine and is_open and request.accepted is none %}
+<p class="chapeau">Une autre personne de l’équipe doit maintenant l’accepter. Elle la trouvera à l’accueil.</p>
+{% endif %}
+<p class="actions"><a class="bouton" href="/">Toutes les demandes</a></p>
+{% endblock %}

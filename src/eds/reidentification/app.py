@@ -1,0 +1,554 @@
+"""The pages the restricted team works in.
+
+Nothing answers before someone signed in with the team's profile, but the way
+in, the page's style, and whether this service runs and reaches its database,
+for who operates it. What a form says is checked here for the person's
+sake, and again by the database, which holds the rules.
+
+What cannot be done is told in a sentence, with what to do next. The journal
+is told who came in, who was turned away and what failed; it never holds an
+identity, a number or a pseudonym.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+import secrets
+import sys
+import time
+import traceback
+import urllib.parse
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from functools import cache
+from importlib import resources
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import psycopg
+from jinja2 import DictLoader, Environment, StrictUndefined
+from psycopg import Connection
+from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect, Request
+from starlette.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
+from starlette.routing import Route
+
+from eds.intake.dictionary import DataField, platform_dictionary
+from eds.intake.values import SHAPES, Kind
+from eds.nominative import requests as register
+from eds.nominative.correspondence import Pseudonym, check_keys
+from eds.nominative.keys import Keys, KeysError
+from eds.nominative.requests import Named, Purpose, Reason, RequestError
+from eds.reidentification.address import BACK
+from eds.reidentification.signin import Session, Sessions, SignInError, TurnedAwayError
+from eds.reidentification.texts import texts
+
+# `__Host-`: the browser takes it from this host over TLS alone, and gives it to no other.
+SESSION_COOKIE = "__Host-eds-session"
+ENTRY_COOKIE = "__Host-eds-entry"
+# A list of ten thousand pseudonyms, and room to spare.
+LONGEST_FORM = 1024 * 1024
+MOST_PEOPLE = 10_000
+# How long a caller may take to come in, to say each request whole, and to take what is answered.
+REQUEST_SECONDS = 10
+# Sooner, so that whoever sent a form too slowly is told so.
+FORM_SECONDS = REQUEST_SECONDS - 2
+PARIS = ZoneInfo("Europe/Paris")
+
+REFERENCE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,63}")
+PSEUDONYM = re.compile(r"[0-9a-f]{32}")
+# A patient's number, as a deposit writes it.
+NUMBER = SHAPES[Kind.IDENTIFIER]
+
+
+# How long an answer about this service's health is good for: whoever asks
+# more often costs the database nothing.
+HEALTH_SECONDS = 10
+# The largest number the register gives.
+LARGEST = 2**63 - 1
+
+type Connect = Callable[[], Connection]
+
+
+def say(line: str) -> None:
+    """One line of the journal."""
+    sys.stdout.write(f"{line}\n")
+    sys.stdout.flush()
+
+
+@cache
+def _pages() -> Environment:
+    folder = resources.files("eds.reidentification").joinpath("pages")
+    held = {
+        item.name: item.read_text(encoding="utf-8")
+        for item in folder.iterdir()
+        if item.name.endswith(".html")
+    }
+    pages = Environment(
+        loader=DictLoader(held),
+        autoescape=True,
+        undefined=StrictUndefined,
+        trim_blocks=True,
+        lstrip_blocks=True,
+    )
+    pages.filters["moment"] = lambda at: f"{at.astimezone(PARIS):%d/%m/%Y à %H:%M}"
+    pages.filters["people"] = lambda count: f"{count} personne{'s' if count > 1 else ''}"
+    return pages
+
+
+@cache
+def _style() -> bytes:
+    return resources.files("eds.reidentification").joinpath("pages/style.css").read_bytes()
+
+
+class FormError(Exception):
+    """What was typed cannot be taken; `problems` says why, by field."""
+
+    def __init__(self, problems: Mapping[str, str]) -> None:
+        super().__init__(", ".join(problems))
+        self.problems = problems
+
+
+@dataclass(frozen=True)
+class Asked:
+    """One request of a browser, whose session is open."""
+
+    session: Session
+    number: int
+    query: Mapping[str, str]
+    form: Mapping[str, str]
+
+
+@dataclass
+class Door:
+    """The pages, and what they are made from."""
+
+    sessions: Sessions
+    connect: Connect
+    keys: Callable[[], Keys]
+    numberings: tuple[str, ...]
+    clock: Callable[[], datetime]
+    # What the browser may be sent to besides this site: the provider.
+    provider: str
+    host: str
+    routes: list[Route] = field(init=False)
+    # Whether the database answered, until when that holds, and who may ask it.
+    _answers: bool = field(init=False, default=False)
+    _asked_until: float = field(init=False, default=0.0)
+    _asking: asyncio.Lock = field(init=False, default_factory=asyncio.Lock)
+
+    def __post_init__(self) -> None:
+        self.routes = [
+            Route("/", self._inside(self.home)),
+            Route("/demandes/nouvelle", self._inside(self.new)),
+            Route("/demandes", self._inside(self.record), methods=["POST"]),
+            Route("/demandes/{number:int}", self._inside(self.show)),
+            Route("/demandes/{number:int}/decision", self._inside(self.decide), methods=["POST"]),
+            Route("/demandes/{number:int}/ouverture", self._inside(self.open), methods=["POST"]),
+            Route("/entree", self.enter),
+            Route(BACK, self.come_back),
+            Route("/sortie", self.leave, methods=["POST"]),
+            Route("/style.css", self.style),
+            Route("/etat/vivant", self.alive),
+            Route("/etat/pret", self.ready),
+        ]
+
+    # What every answer goes through.
+
+    def app(self) -> Starlette:
+        return Starlette(
+            routes=self.routes,
+            exception_handlers={404: self._lost, 405: self._lost, Exception: self._fault},
+        )
+
+    def _page(self, name: str, *, status: int = 200, **held: Any) -> HTMLResponse:
+        session = held.pop("session", None)
+        page = _pages().get_template(name)
+        text = page.render(session=session, purposes=texts().purposes, **held)
+        return HTMLResponse(text, status_code=status)
+
+    def _told(
+        self,
+        what: str,
+        *,
+        status: int,
+        session: Session | None = None,
+        again: str = "/",
+        why: str = "",
+    ) -> HTMLResponse:
+        told = texts().told[what]
+        return self._page(
+            "told.html",
+            status=status,
+            session=session,
+            title=told.title,
+            text=told.text.format(why=why),
+            action=told.action,
+            again=again,
+        )
+
+    async def _lost(self, request: Request, _: Exception) -> Response:
+        return self._told("lost", status=404)
+
+    async def _fault(self, request: Request, _: Exception) -> Response:
+        return self._told("fault", status=500)
+
+    def _inside(self, act: Callable[[Asked], Response]) -> Callable[[Request], Awaitable[Response]]:
+        """Has a page answer whoever signed in, and nobody else."""
+
+        async def answer(request: Request) -> Response:
+            session = self.sessions.find(request.cookies.get(SESSION_COOKIE, ""))
+            if session is None:
+                if request.method == "POST":
+                    return self._told("ended", status=401, again="/entree")
+                return RedirectResponse("/entree", status_code=303)
+            form: Mapping[str, str] = {}
+            if request.method == "POST":
+                try:
+                    form = await _form(request)
+                except FormError:
+                    return self._told("form-cut", status=400, session=session)
+                if not _ours(form, session):
+                    say(f"a form that is not ours was refused, for `{session.member}`")
+                    return self._told("form-strange", status=403, session=session)
+            number = request.path_params.get("number", 0)
+            if number > LARGEST:
+                return self._told("lost", status=404, session=session)
+            asked = Asked(session, number, dict(request.query_params), form)
+            return await run_in_threadpool(self._act, act, asked)
+
+        return answer
+
+    def _act(self, act: Callable[[Asked], Response], asked: Asked) -> Response:
+        try:
+            return act(asked)
+        except RequestError as refused:
+            unknown = refused.reason is Reason.UNKNOWN
+            return self._told(
+                "impossible",
+                status=404 if unknown else 409,
+                session=asked.session,
+                again="/" if unknown or not asked.number else f"/demandes/{asked.number}",
+                why=texts().refusals[refused.reason.name],
+            )
+        except psycopg.Error as error:
+            say(f"the nominative database failed: {_failed(error)}")
+        except KeysError as error:
+            say(f"the table of correspondence does not open: {error}")
+        again = f"/demandes/{asked.number}" if asked.number else "/"
+        return self._told("unreachable", status=503, session=asked.session, again=again)
+
+    # What an operator asks: is the service there, and can the team work.
+
+    async def alive(self, request: Request) -> Response:
+        return PlainTextResponse("vivant\n")
+
+    async def ready(self, request: Request) -> Response:
+        async with self._asking:
+            if time.monotonic() >= self._asked_until:
+                self._answers = await run_in_threadpool(self._can_work)
+                self._asked_until = time.monotonic() + HEALTH_SECONDS
+        return PlainTextResponse(
+            "pret\n" if self._answers else "indisponible\n",
+            status_code=200 if self._answers else 503,
+        )
+
+    def _can_work(self) -> bool:
+        try:
+            with self.connect() as nominative:
+                check_keys(nominative, self.keys())
+        except psycopg.Error as error:
+            say(f"not ready, the nominative database failed: {_failed(error)}")
+        except KeysError as error:
+            say(f"not ready, the table of correspondence does not open: {error}")
+        else:
+            return True
+        return False
+
+    # The way in and out.
+
+    async def enter(self, request: Request) -> Response:
+        kept, where = self.sessions.begin()
+        answer = RedirectResponse(where, status_code=303)
+        _keep(answer, ENTRY_COOKIE, kept)
+        return answer
+
+    async def come_back(self, request: Request) -> Response:
+        kept = request.cookies.get(ENTRY_COOKIE, "")
+        state, code = (request.query_params.get(name, "") for name in ("state", "code"))
+        try:
+            name, session = await run_in_threadpool(self.sessions.finish, kept, state, code)
+        except TurnedAwayError as turned:
+            say(f"turned away: {turned}")
+            answer: Response = self._told(
+                "turned-away", status=403, again=self.sessions.provider.leave(turned.proof)
+            )
+        except SignInError as error:
+            say(f"nobody signed in: {error}")
+            answer = self._told("not-signed-in", status=400, again="/entree")
+        else:
+            say(f"signed in: `{session.member}`")
+            answer = RedirectResponse("/", status_code=303)
+            _keep(answer, SESSION_COOKIE, name)
+        _drop(answer, ENTRY_COOKIE)
+        return answer
+
+    async def leave(self, request: Request) -> Response:
+        name = request.cookies.get(SESSION_COOKIE, "")
+        session = self.sessions.find(name)
+        if session is None:
+            return RedirectResponse("/entree", status_code=303)
+        try:
+            form = await _form(request)
+        except FormError:
+            form = {}
+        if not _ours(form, session):
+            return RedirectResponse("/", status_code=303)
+        self.sessions.close(name)
+        say(f"signed out: `{session.member}`")
+        answer = RedirectResponse(self.sessions.provider.leave(session.proof), status_code=303)
+        _drop(answer, SESSION_COOKIE)
+        return answer
+
+    async def style(self, request: Request) -> Response:
+        return Response(_style(), media_type="text/css")
+
+    # What the team does.
+
+    def home(self, asked: Asked) -> Response:
+        with self.connect() as nominative:
+            every = register.requests(nominative)
+        now, me = self.clock(), asked.session.member.lower()
+        waiting = [one for one in every if one.accepted is None and one.open_until > now]
+        mine = [one for one in waiting if one.recorded_by.lower() == me]
+        opened = [one for one in every if one.accepted and one.open_until > now]
+        return self._page(
+            "home.html",
+            session=asked.session,
+            to_decide=[one for one in waiting if one not in mine],
+            to_open=[one for one in opened if one.recorded_by.lower() == me],
+            waiting=mine,
+            others=[
+                one
+                for one in every
+                if one not in waiting and not (one in opened and one.recorded_by.lower() == me)
+            ],
+            now=now,
+        )
+
+    def new(self, asked: Asked) -> Response:
+        try:
+            purpose = Purpose(asked.query.get("motif", ""))
+        except ValueError:
+            return self._page("purpose.html", session=asked.session)
+        return self._ask_again(asked, purpose, {})
+
+    def _ask_again(self, asked: Asked, purpose: Purpose, problems: Mapping[str, str]) -> Response:
+        return self._page(
+            "new.html",
+            status=422 if problems else 200,
+            session=asked.session,
+            purpose=purpose,
+            by_number=purpose is Purpose.EXERCISE_OF_RIGHTS,
+            numberings=self.numberings,
+            typed=asked.form,
+            problems=problems,
+        )
+
+    def record(self, asked: Asked) -> Response:
+        try:
+            purpose = Purpose(asked.form.get("motif", ""))
+        except ValueError:
+            return RedirectResponse("/demandes/nouvelle", status_code=303)
+        try:
+            reference, pseudonyms, people = self._typed(asked.form, purpose)
+        except FormError as error:
+            return self._ask_again(asked, purpose, error.problems)
+        with self.connect() as nominative:
+            number = register.ask(
+                nominative,
+                self.keys(),
+                asked.session.member,
+                purpose,
+                reference,
+                pseudonyms=pseudonyms,
+                people=people,
+            )
+        return RedirectResponse(f"/demandes/{number}", status_code=303)
+
+    def _typed(
+        self, form: Mapping[str, str], purpose: Purpose
+    ) -> tuple[str, list[Pseudonym], list[Named]]:
+        said, problems = texts().problems, {}
+        reference = form.get("reference", "").strip()
+        if not REFERENCE.fullmatch(reference):
+            problems["reference"] = said["reference"]
+        lines = list(dict.fromkeys(form.get("personnes", "").split()))
+        pseudonyms: list[Pseudonym] = []
+        people: list[Named] = []
+        if purpose is Purpose.EXERCISE_OF_RIGHTS:
+            numbering = form.get("numerotation", "")
+            if numbering not in self.numberings:
+                problems["numerotation"] = said["numbering"]
+            people = [Named(numbering, line) for line in lines]
+            wrong, mistake = [one for one in lines if not NUMBER.fullmatch(one)], "not-numbers"
+        else:
+            lines = list(dict.fromkeys(line.lower() for line in lines))
+            pseudonyms = [Pseudonym(line) for line in lines]
+            wrong, mistake = (
+                [one for one in lines if not PSEUDONYM.fullmatch(one)],
+                "not-pseudonyms",
+            )
+        if not lines:
+            problems["personnes"] = said["nobody"]
+        elif len(lines) > MOST_PEOPLE:
+            problems["personnes"] = said["too-many"].format(count=MOST_PEOPLE)
+        elif wrong:
+            problems["personnes"] = said[mistake].format(count=len(wrong))
+        if problems:
+            raise FormError(problems)
+        return reference, pseudonyms, people
+
+    def show(self, asked: Asked) -> Response:
+        with self.connect() as nominative:
+            one = register.request(nominative, asked.number)
+            named = register.named(nominative, self.keys(), asked.number)
+        mine = one.recorded_by.lower() == asked.session.member.lower()
+        is_open = one.open_until > self.clock()
+        return self._page(
+            "request.html",
+            session=asked.session,
+            request=one,
+            named=named,
+            by_number=one.purpose is Purpose.EXERCISE_OF_RIGHTS,
+            is_open=is_open,
+            mine=mine,
+            can_decide=is_open and one.accepted is None and not mine,
+            can_open=is_open and bool(one.accepted) and mine,
+        )
+
+    def decide(self, asked: Asked) -> Response:
+        said = asked.form.get("decision", "")
+        if said in ("accepter", "refuser"):
+            with self.connect() as nominative:
+                register.decide(
+                    nominative, asked.session.member, asked.number, accepted=said == "accepter"
+                )
+        return RedirectResponse(f"/demandes/{asked.number}", status_code=303)
+
+    def open(self, asked: Asked) -> Response:
+        with self.connect() as nominative:
+            one = register.request(nominative, asked.number)
+            found = register.consult(nominative, self.keys(), asked.session.member, asked.number)
+        fields = platform_dictionary().identity
+        rows = [
+            (person, [_shown(item, person.identity.get(item.id)) for item in fields])
+            for person in found
+        ]
+        return self._page(
+            "opened.html",
+            session=asked.session,
+            request=one,
+            rows=rows,
+            labels=[item.label for item in fields],
+            missing=one.people - len(found),
+        )
+
+
+def _ours(form: Mapping[str, str], session: Session) -> bool:
+    """Whether a form is one this session was given, and not another site's."""
+    return secrets.compare_digest(form.get("jeton", "").encode(), session.token.encode())
+
+
+def _failed(error: psycopg.Error) -> str:
+    # The message may quote a row: the code alone is told.
+    return error.sqlstate or type(error).__name__
+
+
+def _shown(item: DataField, value: str | None) -> str:
+    """A value of an identity as a person reads it, and not as a deposit writes it."""
+    if value is None:
+        return ""
+    if item.kind is Kind.DATE:
+        return f"{date.fromisoformat(value):%d/%m/%Y}"
+    return platform_dictionary().values.get(item.list or "", {}).get(value, value)
+
+
+def _keep(answer: Response, name: str, value: str) -> None:
+    # `lax`: the browser gives it when the provider sends it back here, and with no
+    # form of another site.
+    answer.set_cookie(name, value, path="/", secure=True, httponly=True, samesite="lax")
+
+
+def _drop(answer: Response, name: str) -> None:
+    answer.delete_cookie(name, path="/", secure=True, httponly=True, samesite="lax")
+
+
+async def _form(request: Request) -> dict[str, str]:
+    """What a form says, each field once; it is read whole, within bounds."""
+    body = bytearray()
+    try:
+        async with asyncio.timeout(FORM_SECONDS):
+            async for part in request.stream():
+                body += part
+                if len(body) > LONGEST_FORM:
+                    raise FormError({"": "too long"})
+        read = urllib.parse.parse_qsl(
+            body.decode("ascii"), keep_blank_values=True, errors="strict", max_num_fields=20
+        )
+    except (TimeoutError, ClientDisconnect, ValueError):
+        raise FormError({"": "not a form"}) from None
+    return dict(read)
+
+
+type Messages = Callable[[], Awaitable[Any]]
+type Sends = Callable[[Any], Awaitable[None]]
+
+
+class Walls:
+    """What every answer carries, and the one name this site answers to."""
+
+    def __init__(self, app: Any, host: str, provider: str) -> None:
+        self.app = app
+        # As browsers write it, whatever the case the site gave it in.
+        self.host = host.lower().encode()
+        self.added: tuple[tuple[bytes, bytes], ...] = (
+            (
+                b"content-security-policy",
+                # A form may lead to the provider: signing out does.
+                f"default-src 'none'; style-src 'self'; form-action 'self' {provider}; "
+                "base-uri 'none'; frame-ancestors 'none'".encode(),
+            ),
+            (b"strict-transport-security", b"max-age=31536000"),
+            (b"x-content-type-options", b"nosniff"),
+            (b"referrer-policy", b"same-origin"),
+            (b"cross-origin-opener-policy", b"same-origin"),
+            # Nothing stays on the workstation, a page with identities least of all.
+            (b"cache-control", b"no-store"),
+        )
+
+    async def __call__(self, scope: Any, receive: Messages, send: Sends) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with(message: Any) -> None:
+            if message["type"] == "http.response.start":
+                message["headers"] = [*message.get("headers", []), *self.added]
+            await send(message)
+
+        named = [value.lower() for name, value in scope["headers"] if name == b"host"]
+        if named != [self.host]:
+            answer = Response("Ce service ne porte pas ce nom.", 421, media_type="text/plain")
+            await answer(scope, receive, send_with)
+            return
+        try:
+            await self.app(scope, receive, send_with)
+        except Exception as error:
+            # The browser was told. Its message may quote what was typed, and goes to the
+            # journal: only where it came from does.
+            places = "".join(traceback.format_tb(error.__traceback__))
+            say(f"stopped by a fault of the program: {type(error).__name__}\n{places}")

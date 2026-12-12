@@ -199,7 +199,7 @@ def test_the_intake_service_alone_writes_in_the_warehouse(site: Site) -> None:
         and held.databases["kept"]
         and warehouse.name in held.databases["kept"]["writing"]
     ]
-    if writing != [sorted([warehouse.signs_in, warehouse.owner])]:
+    if writing != [sorted([warehouse.fed_by, warehouse.owner])]:
         problems.append(f"the accounts that write in the warehouse are {writing}")
     let_in = [
         (host.name, door["account"])
@@ -208,7 +208,7 @@ def test_the_intake_service_alone_writes_in_the_warehouse(site: Site) -> None:
         if door["zone"] == Zone.WAREHOUSE and door["outcome"] == "kept"
     ]
     (serving,) = [name for name, held in site.observations.items() if held.intake is not None]
-    if let_in != [(serving, warehouse.signs_in)]:
+    if let_in != [(serving, warehouse.fed_by)]:
         problems.append(f"the warehouse lets in {let_in}")
     intake = _intake(site)
     if intake["certificate"] != {"owner": "root", "open_to_others": False}:
@@ -258,15 +258,36 @@ def test_the_warehouses_host_has_no_way_to_a_deposit(site: Site) -> None:
 
 
 def test_the_keys_of_identities_are_in_memory_alone(site: Site) -> None:
-    """The keys of the table of correspondence are on no disk, and root alone reads them."""
-    keys = _intake(site)["keys"]
+    """The keys of the table of correspondence are on no disk, in either of their two copies.
+
+    Root alone reads the one of the service that loads deposits. The door of
+    the restricted team reads its own, by its account's group, which holds
+    nobody else, and cannot change it.
+    """
     problems = []
-    if keys["filesystem"] != "tmpfs":
-        problems.append(f"the keys are on `{keys['filesystem']}`")
-    if keys["on_disk"] != []:
-        problems.append(f"the keys are on a disk, or could not be looked for: {keys['on_disk']}")
-    if keys.get("owner") != "root" or keys.get("open_to_others"):
-        problems.append(f"the keys are open to others: {keys}")
+    teams = [seen for host in site.topology.hosts if (seen := site.observations[host.name].team)]
+    copies = {"the intake's": _intake(site)["keys"]} | {
+        f"the door's ({team['account']})": team["keys"] or {} for team in teams
+    }
+    if len(copies) != 1 + len(teams) or not teams:
+        problems.append(f"the keys have {len(copies)} copies to look at, for {len(teams)} doors")
+    for whose, keys in copies.items():
+        if keys.get("filesystem") != "tmpfs":
+            problems.append(f"{whose} keys are on `{keys.get('filesystem')}`")
+        if keys.get("on_disk") != []:
+            problems.append(
+                f"{whose} keys are on a disk, or were not looked for: {keys.get('on_disk')}"
+            )
+        if keys.get("owner") != "root":
+            problems.append(f"{whose} keys are not root's: {keys}")
+    if _intake(site)["keys"].get("open_to_others"):
+        problems.append("the intake's keys are open to others")
+    for team in teams:
+        held = team["keys_held"] or {}
+        if (held.get("group"), held.get("mode"), team["holds"]) != (team["account"], "0o440", []):
+            problems.append(f"more than the door's account reads its copy: {held}")
+        if team["beside"]:
+            problems.append(f"the group of the door's account holds {', '.join(team['beside'])}")
     _none(problems)
 
 

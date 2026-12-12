@@ -21,6 +21,7 @@ from eds.pki.policy import (
 )
 from tests.deployment.test_encryption import (
     ASKED_ON_RENEWAL,
+    FOR_PEOPLE,
     MUTUALLY_AUTHENTICATED,
     STARTED_BY_PEOPLE,
     TO_THE_ESTABLISHMENT,
@@ -119,7 +120,8 @@ def test_the_authority_is_deployed_within_the_policy_and_the_matrix() -> None:
 
 def test_every_tls_flow_says_who_authenticates_its_caller() -> None:
     over_tls = {flow.id for flow in platform_matrix().flows if flow.channel is Channel.TLS}
-    assert over_tls == MUTUALLY_AUTHENTICATED | STARTED_BY_PEOPLE | TO_THE_ESTABLISHMENT
-    assert not MUTUALLY_AUTHENTICATED & STARTED_BY_PEOPLE
-    assert not (MUTUALLY_AUTHENTICATED | STARTED_BY_PEOPLE) & TO_THE_ESTABLISHMENT
+    sets = (MUTUALLY_AUTHENTICATED, STARTED_BY_PEOPLE, TO_THE_ESTABLISHMENT, FOR_PEOPLE)
+    assert over_tls == frozenset().union(*sets)
+    # Each flow is in one of them, and one alone.
+    assert len(over_tls) == sum(map(len, sets))
     assert ASKED_ON_RENEWAL <= MUTUALLY_AUTHENTICATED

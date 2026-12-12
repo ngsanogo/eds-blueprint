@@ -48,7 +48,7 @@ profiles:
     scope: >-
       Exécute les procédures de ré-identification (exercice des droits, recontact, urgence
       médicale), chacune à partir d'une demande enregistrée.
-    zones: [nominative]
+    zones: [intake]
     data: [identifying]
     validated_by: governance
 

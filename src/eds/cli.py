@@ -40,7 +40,7 @@ from eds.entitlements.profiles import platform_profiles, render_profiles
 from eds.host import bundle
 from eds.identity.accounts import hand_over, temporary_password
 from eds.identity.directory import DirectoryError, drift, render_directory
-from eds.identity.realm import REALM, administrators_client, client_drift, render_realm
+from eds.identity.realm import REALM, client_drift, render_realm
 from eds.intake.deposit import check_deposit, render_report
 from eds.intake.dictionary import platform_dictionary, render_dictionary
 from eds.intake.doors import DoorsError, render_doors
@@ -57,6 +57,7 @@ from eds.pki.emergency import (
     create_emergency_key,
     emergency_certificate,
 )
+from eds.reidentification.address import URL
 
 OK, FOUND_PROBLEMS, CANNOT_RUN = 0, 1, 2
 
@@ -185,13 +186,19 @@ def _parser() -> argparse.ArgumentParser:
 
     identity = commands.add_parser("identity", help="see how people sign in")
     identity_commands = identity.add_subparsers(dest="action", required=True, metavar="ACTION")
-    identity_commands.add_parser(
+    realm = identity_commands.add_parser(
         "realm", help="print what deployment hands the identity provider, as JSON"
+    )
+    realm.add_argument(
+        "--reidentification",
+        required=True,
+        metavar="URL",
+        help="the address the restricted team looks identities up at: https://, then a name",
     )
     identity_commands.add_parser(
         "client-drift",
-        help="read the administrators' client as the provider holds it (JSON, standard input); "
-        "print what differs from its definition",
+        help="read a client as it should be and as the provider holds it (`wanted` and `held`, "
+        "JSON, standard input); print what differs",
     )
     directory = identity_commands.add_parser(
         "directory",
@@ -477,21 +484,25 @@ def _entitlements_profiles(_arguments: argparse.Namespace) -> int:
     return OK
 
 
-def _identity_realm(_arguments: argparse.Namespace) -> int:
+def _identity_realm(arguments: argparse.Namespace) -> int:
+    if not URL.fullmatch(arguments.reidentification):
+        print("--reidentification: expected https:// and a name, no more", file=sys.stderr)
+        return CANNOT_RUN
     # The realm holds the password policy, rules about passwords, and never a password.
-    print(render_realm(platform_profiles()), end="")
+    print(render_realm(platform_profiles(), arguments.reidentification), end="")
     return OK
 
 
 def _identity_client_drift(_arguments: argparse.Namespace) -> int:
     try:
-        held = json.load(sys.stdin)
-    except ValueError:
-        print(
-            "standard input is not the provider's JSON representation of a client", file=sys.stderr
-        )
+        asked = json.load(sys.stdin)
+        wanted, held = asked["wanted"], asked["held"]
+        if not (isinstance(wanted, dict) and isinstance(held, dict)):
+            raise TypeError
+    except (ValueError, KeyError, TypeError):
+        print("standard input is not a client as `wanted` and as `held`, in JSON", file=sys.stderr)
         return CANNOT_RUN
-    print(json.dumps(client_drift(administrators_client(), held if isinstance(held, dict) else {})))
+    print(json.dumps(client_drift(wanted, held)))
     return OK
 
 

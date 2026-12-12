@@ -1,0 +1,12 @@
+# Hands the service the keys of the table of correspondence, in memory.
+
+- name: Give the service these keys
+  ansible.builtin.import_role:
+    name: intake
+    tasks_from: keys
+  vars:
+    intake_keys_for:
+      path: "{{ reidentification_keys }}"
+      group: "{{ reidentification_account }}"
+      mode: "0440"
+      directory: "0750"

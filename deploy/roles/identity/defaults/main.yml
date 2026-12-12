@@ -58,6 +58,10 @@ identity_public_key: "{{ identity_etc }}/deployment.pub.json"
 identity_issuer: "{{ identity_url }}/realms/master"
 identity_admin: "{{ identity_url }}/admin/realms"
 
+# Where the restricted team looks identities up (role `reidentification`): the
+# provider sends their browsers back there, and nowhere else.
+identity_reidentification_url: "https://{{ reidentification_name | default(groups['intake'] | first) }}"
+
 # Commonly used passwords the provider refuses: the product's list, named as
 # the realm's password policy refers to it under the provider's data directory.
 identity_passwords_file: eds-blueprint.txt

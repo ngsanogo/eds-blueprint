@@ -1,0 +1,41 @@
+[Unit]
+Description=Answer the restricted team that looks identities up
+After=network-online.target
+Wants=network-online.target
+# After a start of the host, the keys are gone until the secrets store is
+# opened: `unlock.yml` gives them back and starts this service.
+ConditionPathExists={{ reidentification_keys }}
+
+[Service]
+Type=exec
+User={{ reidentification_account }}
+Group={{ reidentification_account }}
+ExecStart=/usr/bin/python3 -I {{ software_product }} open-reidentification
+Restart=on-failure
+RestartSec=5
+MemoryMax=1G
+TasksMax=128
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+ProtectSystem=strict
+# What the sources deposit passes on this host: the team has no business with it.
+InaccessiblePaths=-/srv/eds-blueprint -/var/lib/eds-blueprint-intake
+ProtectHome=true
+PrivateTmp=true
+ProtectControlGroups=true
+UMask=0077
+{% if eds_blueprint_confine_system_calls | default(true) %}
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+{% endif %}
+
+[Install]
+WantedBy=multi-user.target

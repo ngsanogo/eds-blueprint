@@ -1,0 +1,16 @@
+# Changes nothing. Tells the deployment proofs where the team goes, and what
+# the service runs with.
+
+- name: Describe the door of the restricted team
+  ansible.builtin.set_fact:
+    reidentification_observed:
+      host: "{{ inventory_hostname == groups['intake'] | first }}"
+      url: "{{ reidentification_url }}"
+      service: eds-blueprint-reidentification.service
+      account: "{{ reidentification_account }}"
+      settings: "{{ reidentification_settings }}"
+      keys: "{{ reidentification_keys }}"
+      certificate: "{{ reidentification_etc }}/service.crt"
+      key: "{{ reidentification_etc }}/service.key"
+      timer: "eds-blueprint-certificate-{{ reidentification_account }}.timer"
+      renewal: "eds-blueprint-certificate-{{ reidentification_account }}.service"

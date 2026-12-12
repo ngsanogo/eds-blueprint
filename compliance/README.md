@@ -87,7 +87,7 @@ A proof is one claim and the test that establishes it. Its `scope` says what the
 
 The same proof `id` in several points is the same proof.
 
-`na_by_design` marks a point that the product's scope makes not applicable (this version is meant to take no genetic data, for instance). It must name at least one proof of that exclusion, and it holds only while every one of those proofs is green: until then the point is "À établir", like any other. Today none of these proofs is written, so no point is "N/A" by design.
+`na_by_design` marks a point that the product's scope makes not applicable (this version is meant to take no genetic data, for instance). It must name at least one proof of that exclusion, and it holds only while every one of those proofs is green: until then the point is "À établir", like any other.
 
 ## Evidence: the code, the lab, a site
 

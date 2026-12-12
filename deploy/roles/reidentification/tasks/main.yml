@@ -1,0 +1,92 @@
+# The door of the restricted team (ADR 30): pages in which one person records
+# a request, another accepts it, and the first looks the identities up.
+
+- name: Read whose patient numbers the table of correspondence knows
+  ansible.builtin.set_fact:
+    reidentification_doors: "{{ intake_definition }}"
+
+- name: Install the service's code
+  ansible.builtin.import_role:
+    name: software
+    tasks_from: product
+  vars:
+    software_libraries:
+      - python3-cryptography
+      - python3-jinja2
+      - python3-jwt
+      - python3-psycopg
+      - python3-pydantic
+      - python3-starlette
+      - python3-uvicorn
+      - python3-yaml
+
+- name: Create the service's account
+  ansible.builtin.user:
+    name: "{{ reidentification_account }}"
+    comment: Answers the team that looks identities up
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ reidentification_etc }}"
+    create_home: false
+
+- name: Give it a certificate of its own
+  ansible.builtin.import_role:
+    name: pki
+    tasks_from: service
+  vars:
+    pki_service: "{{ reidentification_account }}"
+    pki_service_names: "{{ [reidentification_name, eds_blueprint_address] }}"
+    pki_service_tls: "{{ reidentification_etc }}"
+
+- name: Give it the keys of the table of correspondence
+  ansible.builtin.import_tasks: hand.yml
+
+- name: Tell it where things are
+  ansible.builtin.template:
+    src: settings.json.j2
+    dest: "{{ reidentification_settings }}"
+    owner: root
+    group: "{{ reidentification_account }}"
+    mode: "0640"
+  register: reidentification_set
+
+- name: Install the service
+  ansible.builtin.template:
+    src: eds-blueprint-reidentification.service.j2
+    dest: /etc/systemd/system/eds-blueprint-reidentification.service
+    owner: root
+    group: root
+    mode: "0644"  # NOSONAR - systemd shows a unit to anyone, and warns when its file is hidden
+  register: reidentification_unit
+
+- name: Look at the code the service runs
+  ansible.builtin.stat:
+    path: "{{ software_product }}"
+    checksum_algorithm: sha256
+  register: reidentification_code
+
+# It reads its code when it starts: what it started with is written beside its certificate.
+- name: Write down which code it starts with
+  ansible.builtin.copy:
+    content: "{{ reidentification_code.stat.checksum }}\n"
+    dest: "{{ reidentification_etc }}/started-with"
+    owner: root
+    group: root
+    mode: "0600"
+  register: reidentification_started
+
+- name: Open the door, now and after a boot once the keys are given back
+  ansible.builtin.systemd_service:
+    name: eds-blueprint-reidentification.service
+    enabled: true
+    daemon_reload: "{{ reidentification_unit is changed }}"
+    state: >-
+      {{ 'restarted' if reidentification_set is changed or reidentification_unit is changed
+         or reidentification_started is changed or pki_service_enrolled else 'started' }}
+
+- name: Wait until the team can work
+  ansible.builtin.include_tasks: ready.yml
+
+- name: Say where the team goes
+  ansible.builtin.debug:
+    msg: "The restricted team looks identities up at {{ reidentification_url }}"

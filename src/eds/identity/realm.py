@@ -8,9 +8,10 @@ group of the realm.
 
 The representation is Keycloak's. Deployment creates the realm from `create`,
 keeps `settings` as they are here at every run, and adds the missing `groups`.
-It also keeps the realm's one client for people, through which administrators
-get their SSH certificates, as it is defined here: a client that differs is
-made again.
+It also keeps the realm's clients for people as they are defined here: the one
+through which administrators get their SSH certificates, and the one the
+restricted team signs in through to look identities up. A client that differs
+is made again.
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ from eds.administration.administrators import CLIENT as ADMINISTRATORS_CLIENT
 from eds.entitlements.profiles import Profiles
 from eds.identity import policy
 from eds.identity.accounts import IDENTITY_MANAGER, MANAGER_ROLES, privileged_groups
+from eds.reidentification.address import BACK
+from eds.reidentification.address import CLIENT as REIDENTIFICATION_CLIENT
 
 REALM = "eds-blueprint"
 BROWSER_FLOW = "eds-blueprint browser"
@@ -143,8 +146,8 @@ def settings() -> dict[str, Any]:
     }
 
 
-# How long the token the authority is shown lives: it is used the moment it is given.
-ADMINISTRATORS_TOKEN_SECONDS = 60
+# How long a token lives: it is used the moment it is given.
+TOKEN_SECONDS = 60
 # Where the administrator's own command waits for the browser: any port of the loopback.
 LOOPBACK = "http://127.0.0.1/*"
 # Claims that never reach the authority's journal: the token carries only who
@@ -168,17 +171,15 @@ def _claim(name: str, mapper: str, **config: str) -> dict[str, Any]:
     }
 
 
-def administrators_client() -> dict[str, Any]:
-    """The client administrators sign in through, to have the authority sign their SSH key.
+def _client(id_: str, name: str, back: str, **attributes: str) -> dict[str, Any]:
+    """A client people sign in through, in their browser and no other way.
 
-    A public client: the administrator's own command opens the browser and
-    waits on the loopback, and proves with PKCE that it asked. No password is
-    exchanged for a token, no device signs in on a person's behalf, and the
-    only token it gets is shown to the authority at once.
+    It holds no secret, and proves with PKCE that it asked. No password is
+    exchanged for a token, and no device signs in on a person's behalf.
     """
     return {
-        "clientId": ADMINISTRATORS_CLIENT,
-        "name": "SSH certificates of the administrators",
+        "clientId": id_,
+        "name": name,
         "enabled": True,
         "protocol": "openid-connect",
         "publicClient": True,
@@ -189,14 +190,15 @@ def administrators_client() -> dict[str, Any]:
         "consentRequired": False,
         "fullScopeAllowed": False,
         "frontchannelLogout": False,
-        "redirectUris": [LOOPBACK],
+        "redirectUris": [back],
         "webOrigins": [],
         "attributes": {
             "pkce.code.challenge.method": "S256",
             "oauth2.device.authorization.grant.enabled": "false",
             "oidc.ciba.grant.enabled": "false",
             "use.refresh.tokens": "false",
-            "access.token.lifespan": str(ADMINISTRATORS_TOKEN_SECONDS),
+            "access.token.lifespan": str(TOKEN_SECONDS),
+            **attributes,
         },
         "defaultClientScopes": CLIENT_SCOPES,
         "optionalClientScopes": [],
@@ -209,6 +211,29 @@ def administrators_client() -> dict[str, Any]:
             _claim("groups", "oidc-group-membership-mapper", **{"full.path": "false"}),
         ],
     }
+
+
+def administrators_client() -> dict[str, Any]:
+    """The client administrators sign in through, to have the authority sign their SSH key.
+
+    The administrator's own command opens the browser and waits on the
+    loopback. The only token it gets is shown to the authority at once.
+    """
+    return _client(ADMINISTRATORS_CLIENT, "SSH certificates of the administrators", LOOPBACK)
+
+
+def reidentification_client(url: str) -> dict[str, Any]:
+    """The client the restricted team signs in through, at its door's own address (ADR 30).
+
+    The provider sends a browser back there and nowhere else, with the answer
+    to a question that door alone can use.
+    """
+    return _client(
+        REIDENTIFICATION_CLIENT,
+        "Identities looked up by the restricted team",
+        f"{url}{BACK}",
+        **{"post.logout.redirect.uris": f"{url}/"},
+    )
 
 
 def client_drift(wanted: dict[str, Any], held: dict[str, Any]) -> list[str]:
@@ -250,8 +275,11 @@ def groups(profiles: Profiles) -> list[str]:
     return [profile.id for profile in profiles.profiles]
 
 
-def realm(profiles: Profiles) -> dict[str, Any]:
-    """What deployment hands the identity provider."""
+def realm(profiles: Profiles, reidentification: str) -> dict[str, Any]:
+    """What deployment hands the identity provider.
+
+    `reidentification` is the address of the restricted team's door.
+    """
     names = groups(profiles)
     create = {
         "realm": REALM,
@@ -269,9 +297,12 @@ def realm(profiles: Profiles) -> dict[str, Any]:
         "privileged_groups": sorted(privileged_groups(profiles)),
         "administrator_password_days": policy.ADMINISTRATOR_PASSWORD_DAYS,
         "common_passwords_file": policy.DENYLIST_FILE,
-        "administrators_client": administrators_client(),
+        "clients": [administrators_client(), reidentification_client(reidentification)],
     }
 
 
-def render_realm(profiles: Profiles) -> str:
-    return json.dumps(realm(profiles), ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+def render_realm(profiles: Profiles, reidentification: str) -> str:
+    return (
+        json.dumps(realm(profiles, reidentification), ensure_ascii=False, indent=2, sort_keys=True)
+        + "\n"
+    )

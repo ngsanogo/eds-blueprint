@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Nouvelle demande{% endblock %}
+{% block content %}
+<h1>Pour quel motif&nbsp;?</h1>
+<p class="chapeau">Le référentiel de la CNIL n’en admet pas d’autre.</p>
+<nav class="motifs">
+{% for purpose, text in purposes.items() %}
+<a href="/demandes/nouvelle?motif={{ purpose.value }}"><strong>{{ text.label }}</strong><span>{{ text.about }}</span></a>
+{% endfor %}
+</nav>
+{% endblock %}

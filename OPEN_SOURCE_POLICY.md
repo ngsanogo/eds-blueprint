@@ -57,7 +57,7 @@ of the lock and of Debian 13, and are not repeated here.
 | Identity | Keycloak | the lock | Apache-2.0 |
 | Identity's runtime | OpenJDK 21 (`openjdk-21-jre-headless`) | Debian | GPL-2.0-only WITH Classpath-exception-2.0 |
 | Databases: identity's, the nominative zone's, the warehouse's | PostgreSQL | Debian | PostgreSQL |
-| What runs the product's code on a host | Python 3.13, psycopg (`python3-psycopg`) | Debian | as recorded by Debian for the packages |
+| What runs the product's code on a host | Python 3.13 and the packages of the libraries below | Debian | as recorded by Debian for the packages |
 | Backups | Kopia | the lock | Apache-2.0 |
 | Backups' transport | OpenSSH client | Debian | as recorded by Debian for the package |
 
@@ -74,9 +74,12 @@ No container engine is in this list: the roles run no container on a host.
 | Jinja2 | BSD-3-Clause |
 | psycopg | LGPL-3.0-only |
 | pydantic | MIT |
+| PyJWT | MIT |
 | PyYAML | MIT |
+| Starlette | BSD-3-Clause |
+| uvicorn | BSD-3-Clause |
 
-`uv.lock` holds the complete list, with what those five require in turn.
+`uv.lock` holds the complete list, with what those eight require in turn.
 psycopg is used as it is published, as a library the package imports: its
 LGPL asks nothing of the package's own code, and this repository holds no copy
 of it.

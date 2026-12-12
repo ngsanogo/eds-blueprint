@@ -9,19 +9,31 @@ allows_na: true
 type: technical
 component: nominative
 phase: 2
-state: partial
+state: delivered
 response: >-
   Les comptes qui entrent dans la base nominative et ceux qui entrent dans l'entrepôt sont
-  différents, et aucun n'agit au nom d'un autre.
-planned: >-
-  Sur le site, seuls les comptes du profil restreint de ré-identification pourront se connecter à la
-  base nominative, en plus du service d'alimentation.
+  différents, et aucun n'agit au nom d'un autre. Deux services seulement entrent dans la base
+  nominative depuis un autre serveur, chacun avec son certificat : celui qui y dépose les identités,
+  sans pouvoir les relire hors du renouvellement des clés (SEC-LOG-2), et la porte de l'équipe de
+  ré-identification, qui n'ouvre qu'aux titulaires de ce profil et ne consulte une identité que pour
+  un motif du référentiel : ceux du point 5.5, l'exercice des droits (SEC-REI-1) et l'urgence
+  médicale (SEC-REI-3). Sur le serveur lui-même, seul son administrateur y entre, dont la sauvegarde
+  emprunte le compte (SEC-LOG-5).
 proofs:
 - id: nominative-login-restricted
   scope: deployment
   claim: >-
-    Un compte hors du profil de ré-identification ne peut pas se connecter à la base nominative.
-  test: null
+    Sur le site déployé, la base nominative ne laisse entrer depuis un autre serveur que le service
+    d'alimentation et la porte de l'équipe de ré-identification, qui refuse toute personne hors de ce
+    profil.
+  test: tests/deployment/test_reidentification.py::test_identities_open_to_the_restricted_team_alone
+- id: nominative-identities-write-only
+  scope: product
+  claim: >-
+    Le compte qui dépose les identités dans la zone nominative ne peut ni les relire, ni les
+    supprimer, ni consulter le registre des consultations ; celui qui ré-identifie n'a aucun accès
+    direct aux identités.
+  test: tests/nominative/test_correspondence.py::test_each_account_can_do_its_part_and_no_more
 - id: no-role-spans-both-zones
   scope: product
   claim: >-

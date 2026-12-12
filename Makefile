@@ -30,7 +30,7 @@ lint: ## Style, static analysis, workflow, shell and deployment checks
 	shellcheck lab/image/*.sh scripts/*.sh
 	python3 scripts/check-conflict-markers.py
 	python3 scripts/check-forbidden-paths.py
-	cd deploy && uv run ansible-lint . ../tests/deployment/observe.yml ../tests/deployment/directory.yml ../tests/deployment/deposit.yml
+	cd deploy && uv run ansible-lint . ../tests/deployment/observe.yml ../tests/deployment/directory.yml ../tests/deployment/deposit.yml ../tests/deployment/reidentify.yml
 
 types: ## Static typing
 	uv run mypy
@@ -107,7 +107,8 @@ lab-prove: lab-sign-in ## Run the deployment proofs against the lab; records the
 		--out $(LAB_KEY)-emergency-cert.pub
 	uv run pytest tests/deployment --inventory deploy/$(LAB_INVENTORY) \
 		--root .lab/pki/root_ca.crt --via svc:443=127.0.0.1:2443 --via svc:8443=127.0.0.1:2843 \
-		--internet-target deb.debian.org:80 --emergency-certificate $(LAB_KEY)-emergency-cert.pub \
+		--via nom:443=127.0.0.1:2444 --internet-target deb.debian.org:80 \
+		--emergency-certificate $(LAB_KEY)-emergency-cert.pub \
 		--evidence-out=$(EVIDENCE)/lab.json --evidence-target=lab
 	uv run eds gate --evidence $(EVIDENCE)/lab.json
 

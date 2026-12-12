@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% macro problem(name) %}{% if name in problems %}<p class="probleme" id="{{ name }}-probleme">{{ problems[name] }}</p>{% endif %}{% endmacro %}
+{% macro wrong(name) %}{% if name in problems %} aria-invalid="true" aria-describedby="{{ name }}-probleme"{% endif %}{% endmacro %}
+{% block title %}{{ purposes[purpose].label }}{% endblock %}
+{% block content %}
+<h1>{{ purposes[purpose].label }}</h1>
+<p class="chapeau">{{ purposes[purpose].about }} <a href="/demandes/nouvelle">Changer de motif</a></p>
+<form class="saisie" method="post" action="/demandes">
+<input type="hidden" name="jeton" value="{{ session.token }}">
+<input type="hidden" name="motif" value="{{ purpose.value }}">
+<div>
+<label for="reference">Référence de la demande</label>
+<p class="aide">Celle du courrier ou du protocole que l’établissement conserve. Pas de nom.</p>
+<input id="reference" name="reference" required maxlength="64" autocomplete="off" value="{{ typed.get('reference', '') }}"{{ wrong("reference") }}>
+{{ problem("reference") }}
+</div>
+{% if by_number %}
+<div>
+<label for="numerotation">Établissement qui a donné le numéro</label>
+<select id="numerotation" name="numerotation" required{{ wrong("numerotation") }}>
+{% if numberings | length > 1 %}
+<option value="">Choisir</option>
+{% endif %}
+{% for one in numberings %}
+<option{% if typed.get("numerotation") == one %} selected{% endif %}>{{ one }}</option>
+{% endfor %}
+</select>
+{{ problem("numerotation") }}
+</div>
+{% endif %}
+<div>
+<label for="personnes">{{ "Numéro du patient (IPP)" if by_number else "Pseudonymes" }}</label>
+<p class="aide">Un par ligne. La demande ne portera sur personne d’autre.</p>
+<textarea id="personnes" name="personnes" required spellcheck="false" autocomplete="off"{{ wrong("personnes") }}>{{ typed.get("personnes", "") }}</textarea>
+{{ problem("personnes") }}
+</div>
+<p class="actions"><button class="principal">Enregistrer la demande</button><a class="bouton" href="/">Annuler</a></p>
+</form>
+{% endblock %}
