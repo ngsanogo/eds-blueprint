@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 import yaml
-from jinja2 import Environment, StrictUndefined
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
 from eds.database import DATABASES
 from eds.network.matrix import Channel, Zone, platform_matrix
@@ -26,9 +26,13 @@ def read(path: Path) -> Any:
 
 def written(name: str, **variables: Any) -> list[str]:
     """What a template of the role writes, comments and empty lines left out."""
-    environment = Environment(undefined=StrictUndefined, trim_blocks=True, autoescape=False)  # noqa: S701
-    text = (ROLE / "templates" / name).read_text(encoding="utf-8")
-    lines = environment.from_string(text).render(variables).splitlines()
+    environment = Environment(
+        loader=FileSystemLoader(ROLE / "templates"),
+        undefined=StrictUndefined,
+        trim_blocks=True,
+        autoescape=select_autoescape(),
+    )
+    lines = environment.get_template(name).render(variables).splitlines()
     return [line for line in lines if line.strip() and not line.startswith("#")]
 
 
