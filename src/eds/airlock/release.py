@@ -6,12 +6,9 @@ nobody reviewed. This module carries that decision and never logs a cell.
 
 from __future__ import annotations
 
-import hashlib
 from dataclasses import dataclass
 
 from psycopg import Connection, Error
-
-from eds.airlock.screen import ScreenError, screen
 
 
 class AirlockError(Exception):
@@ -47,16 +44,11 @@ def submit(
     k: int = 10,
     quasi: tuple[str, ...] = (),
 ) -> Candidate:
-    """Screens a file and keeps it. The requester is the session, not an argument."""
-    try:
-        checked = screen(payload, threshold=threshold, k=k, quasi=quasi)
-    except ScreenError as error:
-        raise AirlockError(error.code) from error
-    digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    """Screens a file in the database and keeps it. The requester is the session."""
     try:
         row = connection.execute(
             "select * from airlock.submit(%s, %s, %s, %s, %s)",
-            [project, payload, digest, checked.outcome, checked.text()],
+            [project, payload, list(quasi), threshold, k],
         ).fetchone()
     except Error as error:
         _raise(error)

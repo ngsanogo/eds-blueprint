@@ -53,12 +53,141 @@ create trigger guard
 -- The person is the role of the session. A name passed beside it would be
 -- whoever the caller typed.
 
+-- The database screens the file. A caller cannot hand in a verdict.
+create function airlock.classify(
+    payload text,
+    quasi text[],
+    threshold integer,
+    k integer
+) returns table (reasons text[], nrows integer, classes boolean)
+language plpgsql immutable as $$
+declare
+    first text;
+    sep text;
+    line text;
+    header text[];
+    parts text[];
+    cell text;
+    reasons text[] := '{}';
+    nrows integer := 0;
+    classes boolean := false;
+    count_at integer[] := '{}';
+    keys text[] := '{}';
+    weights integer[] := '{}';
+    key text;
+    weight integer;
+    place integer;
+    identifiers text[] := array[
+        'nir', 'nom', 'prenom', 'nom_naissance', 'email', 'mail', 'telephone',
+        'address', 'adresse', 'patient', 'name', 'given_name', 'family_name',
+        'date_naissance', 'birth_date'
+    ];
+    row_keys text[] := array[
+        'person_id', 'patient_id', 'ipp', 'iep', 'stay_id',
+        'visit_occurrence_id', 'pseudonym', 'pseudo'
+    ];
+    counts text[] := array['effectif', 'effectifs', 'n', 'count', 'counts'];
+begin
+    if payload is null or payload = '' then
+        return query select reasons, 0, false;
+        return;
+    end if;
+    if octet_length(payload) > 1000000 then
+        return query select array['SIZE']::text[], 0, false;
+        return;
+    end if;
+    first := split_part(replace(payload, E'\r', ''), E'\n', 1);
+    if length(first) - length(replace(first, ';', ''))
+        > length(first) - length(replace(first, ',', '')) then
+        sep := ';';
+    else
+        sep := ',';
+    end if;
+    header := string_to_array(lower(first), sep);
+    for place in 1 .. coalesce(array_length(header, 1), 0) loop
+        header[place] := btrim(header[place]);
+        if header[place] = any (counts) then
+            count_at := count_at || place;
+        end if;
+    end loop;
+    if header && identifiers or exists (
+        select 1 from unnest(string_to_array(replace(payload, E'\r', ''), E'\n')) as raw_line,
+        unnest(string_to_array(raw_line, sep)) as seen
+        where btrim(seen) ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
+           or btrim(seen) ~ '^[0-9]{15}$'
+    ) then
+        reasons := reasons || array['ID'];
+    end if;
+    if header && row_keys then
+        reasons := reasons || array['ROW'];
+    end if;
+    for line in select raw_line from unnest(string_to_array(rtrim(replace(payload, E'\r', ''), E'\n'), E'\n'))
+        with ordinality as lines(raw_line, n) where n > 1 and raw_line <> ''
+    loop
+        nrows := nrows + 1;
+        parts := string_to_array(line, sep);
+        if coalesce(array_length(count_at, 1), 0) > 0 then
+            foreach place in array count_at loop
+                cell := btrim(coalesce(parts[place], ''));
+                if cell ~ '^[0-9]+$' and cell::integer > 0 and cell::integer < threshold then
+                    if not reasons @> array['SMALL'] then
+                        reasons := reasons || array['SMALL'];
+                    end if;
+                end if;
+            end loop;
+        end if;
+        if quasi is not null and cardinality(quasi) > 0 then
+            classes := true;
+            key := '';
+            foreach cell in array quasi loop
+                place := array_position(header, lower(btrim(cell)));
+                if place is null then
+                    if not reasons @> array['CLASS'] then
+                        reasons := reasons || array['CLASS'];
+                    end if;
+                    key := null;
+                    exit;
+                end if;
+                key := key || '|' || btrim(coalesce(parts[place], ''));
+            end loop;
+            if key is not null then
+                weight := 0;
+                if coalesce(array_length(count_at, 1), 0) = 0 then
+                    weight := 1;
+                else
+                    foreach place in array count_at loop
+                        cell := btrim(coalesce(parts[place], ''));
+                        if cell ~ '^[0-9]+$' then
+                            weight := weight + cell::integer;
+                        end if;
+                    end loop;
+                end if;
+                place := array_position(keys, key);
+                if place is null then
+                    keys := keys || key;
+                    weights := weights || weight;
+                else
+                    weights[place] := weights[place] + weight;
+                end if;
+            end if;
+        end if;
+    end loop;
+    if classes then
+        foreach weight in array weights loop
+            if weight > 0 and weight < k and not reasons @> array['CLASS'] then
+                reasons := reasons || array['CLASS'];
+            end if;
+        end loop;
+    end if;
+    return query select reasons, nrows, classes;
+end $$;
+
 create function airlock.submit(
     project text,
     payload text,
-    digest text,
-    verdict text,
-    written text
+    quasi text[],
+    threshold integer,
+    k integer
 ) returns table (
     out_id bigint,
     out_requester text,
@@ -66,10 +195,16 @@ create function airlock.submit(
     out_released boolean,
     out_report text
 )
-language plpgsql security definer set search_path = pg_catalog, airlock, study as $$
+language plpgsql security definer set search_path = pg_catalog, airlock, study, public as $$
 declare
     id bigint;
     who text;
+    found text[];
+    nrows integer;
+    classes boolean;
+    verdict text;
+    written text;
+    digest text;
 begin
     select member into who from study.member
     where slug = project
@@ -79,6 +214,21 @@ begin
     if who is null then
         raise exception 'EX001' using errcode = '42501';
     end if;
+    if threshold < 2 or k < 2 or octet_length(payload) > 1000000 then
+        raise exception 'SIZE' using errcode = '22023';
+    end if;
+    select screened.reasons, screened.nrows, screened.classes
+    into found, nrows, classes
+    from airlock.classify(payload, quasi, threshold, k) as screened;
+    verdict := case when found is null or cardinality(found) = 0 then 'pass' else 'fail' end;
+    written := format(
+        E'lignes: %s\nrésultat: %s\nrefus: %s\nclasses: %s\nCes contrôles ne suffisent pas à établir que le fichier est anonyme.\n',
+        nrows,
+        verdict,
+        case when found is null or cardinality(found) = 0 then 'aucun' else array_to_string(found, ', ') end,
+        case when classes then 'oui' else 'non' end
+    );
+    digest := encode(sha256(convert_to(payload, 'UTF8')), 'hex');
     insert into airlock.candidate (project, requester, payload, digest, outcome, report)
     values (project, who, payload, digest, verdict, written)
     returning airlock.candidate.candidate_id into id;
@@ -197,7 +347,7 @@ begin
     execute format('grant usage on schema %I to %I', schema_name, role_name);
     execute format('grant usage on schema airlock to %I', role_name);
     execute format(
-        'grant execute on function airlock.submit(text, text, text, text, text) to %I',
+        'grant execute on function airlock.submit(text, text, text[], integer, integer) to %I',
         role_name
     );
     insert into study.member (slug, member, until) values (wanted, who, until)
@@ -211,7 +361,8 @@ begin
     where slug = wanted and member = who and until >= current_date;
 end $$;
 
-revoke all on function airlock.submit(text, text, text, text, text) from public;
+revoke all on function airlock.classify(text, text[], integer, integer) from public;
+revoke all on function airlock.submit(text, text, text[], integer, integer) from public;
 revoke all on function airlock.approve(bigint) from public;
 revoke all on function airlock.review(bigint) from public;
 revoke all on function airlock.entitle(text) from public;

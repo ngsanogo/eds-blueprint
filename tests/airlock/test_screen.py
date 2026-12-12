@@ -41,6 +41,19 @@ def test_a_small_count_is_refused() -> None:
     assert report.reasons == ("SMALL",)
 
 
+def test_a_semicolon_table_is_read_as_columns() -> None:
+    report = screen("nom;effectif\nada;12\n")
+    assert "ID" in report.reasons
+    assert "ada" not in report.text()
+
+
+def test_a_class_is_weighed_by_its_count() -> None:
+    wide = "annee,sexe,effectif\n1980,f,12\n"
+    assert screen(wide, quasi=("annee", "sexe"), k=10).outcome == "pass"
+    narrow = "annee,sexe,effectif\n1980,f,12\n1981,m,1\n"
+    assert "CLASS" in screen(narrow, quasi=("annee", "sexe"), k=2).reasons
+
+
 def test_a_small_class_is_refused_when_quasi_identifiers_are_named() -> None:
     payload = "annee,sexe,effectif\n1980,f,12\n1981,m,1\n"
     assert "CLASS" in screen(payload, quasi=("annee", "sexe"), k=2).reasons

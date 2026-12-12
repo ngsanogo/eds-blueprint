@@ -90,6 +90,24 @@ def _cell(row: Sequence[str], index: int) -> str:
     return row[index].strip()
 
 
+def _table(payload: str) -> list[list[str]]:
+    """Rows of a simple table. A semicolon-separated sheet is not one column."""
+    first = payload.splitlines()[0] if payload else ""
+    delimiter = ";" if first.count(";") > first.count(",") else ","
+    return list(csv.reader(io.StringIO(payload), delimiter=delimiter))
+
+
+def _weight(row: Sequence[str], counted: Sequence[int]) -> int:
+    if not counted:
+        return 1
+    total = 0
+    for index in counted:
+        text = _cell(row, index)
+        if text.isdigit():
+            total += int(text)
+    return total
+
+
 def screen(
     payload: str,
     *,
@@ -103,7 +121,7 @@ def screen(
     raw = payload.encode("utf-8")
     if len(raw) > LARGEST_BYTES:
         raise ScreenError("SIZE")
-    rows = list(csv.reader(io.StringIO(payload)))
+    rows = _table(payload)
     if len(rows) > LARGEST_ROWS + 1:
         raise ScreenError("SIZE")
     if not rows:
@@ -111,20 +129,19 @@ def screen(
     header = [name.strip().casefold() for name in rows[0]]
     body = rows[1:]
     reasons: list[str] = []
+    cells = [cell.strip() for row in rows for cell in row]
     if any(name in IDENTIFIERS for name in header) or any(
-        _EMAIL.match(cell.strip()) or _NIR.match(cell.strip()) for row in body for cell in row
+        _EMAIL.match(cell) or _NIR.match(cell) for cell in cells
     ):
         reasons.append("ID")
     if any(name in ROW_KEYS for name in header):
         reasons.append("ROW")
     counted = [index for index, name in enumerate(header) if name in COUNTS]
-    small = False
-    for row in body:
-        for index in counted:
-            text = _cell(row, index)
-            if text.isdigit() and 0 < int(text) < threshold:
-                small = True
-    if small:
+    if any(
+        _cell(row, index).isdigit() and 0 < int(_cell(row, index)) < threshold
+        for row in body
+        for index in counted
+    ):
         reasons.append("SMALL")
     classes_checked = False
     if quasi:
@@ -134,9 +151,9 @@ def screen(
             reasons.append("CLASS")
         else:
             indexes = [header.index(name.casefold()) for name in quasi]
-            classes: Counter[tuple[str, ...]] = Counter(
-                tuple(_cell(row, index) for index in indexes) for row in body
-            )
+            classes: Counter[tuple[str, ...]] = Counter()
+            for row in body:
+                classes[tuple(_cell(row, index) for index in indexes)] += _weight(row, counted)
             if any(0 < size < k for size in classes.values()):
                 reasons.append("CLASS")
     outcome = "fail" if reasons else "pass"

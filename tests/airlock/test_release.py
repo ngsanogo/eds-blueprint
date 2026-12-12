@@ -74,11 +74,23 @@ def test_someone_who_is_not_a_member_cannot_submit(server: Server) -> None:
         connection.execute("create role eds_m_bea nologin")
         connection.execute("grant usage on schema airlock to eds_m_bea")
         connection.execute(
-            "grant execute on function airlock.submit(text, text, text, text, text) to eds_m_bea"
+            "grant execute on function "
+            "airlock.submit(text, text, text[], integer, integer) to eds_m_bea"
         )
         connection.execute("set session authorization eds_m_bea")
         with pytest.raises(AirlockError, match="EX001"):
             submit(connection, "cardio", "effectif\n12\n")
+
+
+def test_a_person_key_and_a_semicolon_table_are_refused_by_the_database(server: Server) -> None:
+    name = server.make("workspaces")
+    with server.connect(name) as connection:
+        _ready(connection)
+        connection.execute("set session authorization eds_m_ada")
+        held = submit(connection, "cardio", "person_id;effectif\n1;20\n")
+        assert held.outcome == "fail"
+        assert "ROW" in held.report
+        assert "1" not in held.report.split("refus:")[-1]
 
 
 def test_checks_run_before_anyone_can_accept(server: Server) -> None:

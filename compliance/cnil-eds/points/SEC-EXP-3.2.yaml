@@ -11,12 +11,13 @@ component: airlock
 phase: 4
 state: delivered
 response: >-
-  Un export que les contrôles refusent reste en quarantaine. L'acceptation ordinaire ne le libère
-  pas, ni le demandeur. Une autre personne le libère en le revoyant, et cette revue est enregistrée.
+  Un export que les contrôles refusent reste en quarantaine et est signalé. L'acceptation ordinaire
+  ne le libère pas. Seul un rôle habilité à revoir, distinct du demandeur, le libère, et cette
+  revue est enregistrée.
 proofs:
 - id: failed-export-quarantined
   scope: product
   claim: >-
     Un export que les contrôles automatiques refusent reste en quarantaine, est signalé, et ne peut
-    être libéré que par une personne distincte du demandeur, qui le revoit.
+    être libéré que par un rôle habilité à le revoir, distinct du demandeur.
   test: tests/airlock/test_release.py::test_a_failed_file_stays_until_someone_else_reviews_it

@@ -14,8 +14,8 @@ state: partial
 response: >-
   Le sas refuse un fichier qui porte un identifiant, une ligne individuelle ou un effectif sous le
   seuil, et joint à chaque fichier le rapport de ces contrôles. Ce rapport dit que les contrôles ne
-  suffisent pas à établir que le fichier est anonyme. Le seul flux qui sort de la zone des espaces
-  de travail est la sauvegarde.
+  suffisent pas à établir que le fichier est anonyme. Le seul flux déclaré avec cette zone pour
+  source est la sauvegarde. L'hôte envoie aussi les flux que tout hôte de la plateforme envoie.
 planned: >-
   La preuve sur une installation montrera que le pare-feu chargé ne laisse aucun autre chemin.
 establishment: >-
