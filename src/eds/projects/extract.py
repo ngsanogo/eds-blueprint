@@ -201,7 +201,7 @@ def _query(
     return statement, values
 
 
-def copy_project(warehouse: Connection, workspace: Connection, slug: str) -> None:
+def copy_project(warehouse: Connection, workspace: Connection, slug: str) -> bool:
     """Settles the project's pseudonyms and replaces its rows from the OMOP tables.
 
     Someone who left those tables leaves the workspace on this copy. A project
@@ -218,10 +218,11 @@ def copy_project(warehouse: Connection, workspace: Connection, slug: str) -> Non
     if not open_project[0]:
         with workspace.transaction():
             _withdraw(warehouse, workspace, slug, _schema(slug))
-        return
+        return False
     with warehouse.transaction():
         warehouse.execute("lock table omop.person in access share mode")
         _copy_project(warehouse, workspace, slug)
+    return True
 
 
 def _copy_project(warehouse: Connection, workspace: Connection, slug: str) -> None:
