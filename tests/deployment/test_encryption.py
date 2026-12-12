@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from ipaddress import ip_address
 from typing import Any
 
@@ -35,6 +35,8 @@ TO_THE_ESTABLISHMENT = frozenset({"directory"})
 ASKED_ON_RENEWAL = frozenset({"certificate-authority"})
 # A certificate is renewed long before this share of its life has passed.
 OLDEST_SHARE = 0.5
+# How far a host's clock may be from that of the machine that asks.
+CLOCKS = timedelta(seconds=10)
 SOUND_RENEWALS = {"success", "exec-condition"}  # renewed, or not due yet
 # What `passwd --status` says of an account no password opens.
 LOCKED = "L"
@@ -315,10 +317,10 @@ def test_every_host_renews_its_certificate(site: Site) -> None:
 
     Young: in the first half of its life, where a certificate renewed on time
     always is. On a site older than a certificate's life, that shows renewals
-    happened; `make lab-soak` waits that long on the lab.
+    happened; `make lab-soak` waits that long on the lab. Its age is that of
+    the moment it was read, by the host's own clock, which must be right.
     """
-    now = datetime.now(UTC)
-    verifier = PolicyBuilder().store(Store([site.root])).time(now)
+    began, ended = site.during
     problems = []
     for host in site.topology.hosts:
         state = site.observations[host.name].pki or {}
@@ -327,6 +329,10 @@ def test_every_host_renews_its_certificate(site: Site) -> None:
             continue
         if x509.load_pem_x509_certificate(state["root"].encode("ascii")) != site.root:
             problems.append(f"{host.name}: trusts another root than the site's")
+        read_at = datetime.fromisoformat(state["read_at"])
+        if not began - CLOCKS <= read_at <= ended + CLOCKS:
+            problems.append(f"{host.name}: its clock says {read_at}, between {began} and {ended}")
+        verifier = PolicyBuilder().store(Store([site.root])).time(read_at)
         leaf, *issuers = x509.load_pem_x509_certificates(state["certificate"].encode("ascii"))
         for subject in (x509.DNSName(host.name), x509.IPAddress(ip_address(str(host.address)))):
             try:
@@ -336,7 +342,7 @@ def test_every_host_renews_its_certificate(site: Site) -> None:
                     f"{host.name}: its certificate does not hold for {subject.value}: {error}"
                 )
         life = leaf.not_valid_after_utc - leaf.not_valid_before_utc
-        share = (now - leaf.not_valid_before_utc) / life
+        share = (read_at - leaf.not_valid_before_utc) / life
         if share > OLDEST_SHARE:
             problems.append(
                 f"{host.name}: its certificate has lived {share:.0%} of its life without renewal"

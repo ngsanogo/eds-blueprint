@@ -130,6 +130,8 @@ class Site:
     # The root certificate the site's administrators hold.
     root: x509.Certificate
     observations: dict[str, Observation]
+    # When that began and ended, by the clock of the machine that asks.
+    during: tuple[datetime, datetime]
     # What the administrator tried from their workstation before the site was observed.
     access: Access
     # What people of the establishment's directory met when they signed in, then.
@@ -226,8 +228,8 @@ def observe(
     matrix: FlowMatrix,
     out: Path,
     access: dict[str, Any],
-) -> tuple[dict[str, Observation], x509.Certificate]:
-    """What every machine reports, and the root certificate the administrators hold."""
+) -> tuple[dict[str, Observation], x509.Certificate, tuple[datetime, datetime]]:
+    """What every machine reports, the root certificate the administrators hold, and when."""
     variables = out / "request.json"
     variables.write_text(
         json.dumps(
@@ -270,6 +272,7 @@ def observe(
         ),
         encoding="utf-8",
     )
+    began = datetime.now(UTC)
     done = subprocess.run(  # noqa: S603 - a fixed tool, arguments passed as a list
         [
             str(Path(sys.executable).with_name("ansible-playbook")),
@@ -288,6 +291,7 @@ def observe(
     )
     if done.returncode != 0:
         pytest.fail(f"the site could not be observed:\n{done.stdout}\n{done.stderr}")
+    ended = datetime.now(UTC)
 
     observations = {}
     for machine in targets:
@@ -317,4 +321,4 @@ def observe(
             rehearsal=seen["rehearsal"],
         )
     root = x509.load_pem_x509_certificate((out / "root_ca.crt").read_bytes())
-    return observations, root
+    return observations, root, (began, ended)
