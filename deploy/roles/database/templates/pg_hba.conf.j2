@@ -3,6 +3,9 @@
 
 # Its administrator, from this host, as the system account `postgres`.
 local    all                        postgres                                        peer
+{% for peer in database_local_peers | default([]) %}
+local    {{ '%-26s' | format(peer.database) }} {{ '%-26s' | format(peer.account) }} peer
+{% endfor %}
 # Who shows the certificate `pg_ident.conf` names, over TLS.
 {% for way in database_ways %}
 {% for host in way.hosts %}

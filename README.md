@@ -4,7 +4,7 @@ An open-source project that builds, piece by piece, a platform for a hospital he
 
 A blueprint is a plan precise enough to build from and to inspect against. This one is being built. What stands today is the base of the platform, and the way from a source's files to the warehouse.
 
-> **Status: early development.** Version 0.1.0 is a first development snapshot. There is no workspace and no export airlock yet: see [what is delivered and what is planned](#what-is-delivered-and-what-is-planned). Nothing here has been reviewed by a data-protection officer, a lawyer or a security auditor. Do not load real patient data. The software can prove what is technical; only the hospital, as data controller, can declare its conformity to the CNIL.
+> **Status: early development.** Version 0.1.0 is a first development snapshot. There is no export airlock yet: see [what is delivered and what is planned](#what-is-delivered-and-what-is-planned). Nothing here has been reviewed by a data-protection officer, a lawyer or a security auditor. Do not load real patient data. The software can prove what is technical; only the hospital, as data controller, can declare its conformity to the CNIL.
 
 > **Independence.** EDS Blueprint is an independent project. It is neither issued, reviewed nor endorsed by the CNIL, by ANSSI or by any other public body. The référentiel and its check-list are the CNIL's: their official wording prevails over the registry's restatements of it ([`compliance/README.md`](compliance/README.md)). The names of third-party software belong to their owners.
 
@@ -14,19 +14,20 @@ Delivered, in this repository today:
 
 - **The registry and its gate**: the 116 points of the check-list under [`compliance/`](compliance/), each with its state, its proofs and what only the hospital can supply; `eds registry check` validates it and `eds gate` refuses a change whose proofs are not green.
 - **The dossier generator**: `eds audit` answers the check-list point by point from the recorded proofs and a site's declarations.
-- **Fourteen Ansible roles** under [`deploy/roles/`](deploy/roles/). The deployment proofs under [`tests/deployment/`](tests/deployment/) check, on an installation, what they install:
+- **Fifteen Ansible roles** under [`deploy/roles/`](deploy/roles/). The deployment proofs under [`tests/deployment/`](tests/deployment/) check, on an installation, what they install:
   - `filtering`: a default-deny firewall on every host, generated from a declared flow matrix;
   - `software`: what does not come from Debian, installed from a lock of versions and checksums;
   - `pki`: the site's internal authority, TLS between hosts, certificates that renew themselves;
   - `secrets`: a secrets store that only its administrators' key shares open;
   - `traces`: every host's journal collected in one store, kept for a bounded time, and reviewed every month by a program that selects what a person must read;
   - `identity`: sign-in with a password and a second factor, reading the establishment's directory;
-  - `database`: the databases of the nominative zone and of the warehouse, each on its own server, which only the services of the intake zone's host open, each with its own certificate, and the identity provider's;
+  - `database`: the databases of the nominative zone, of the warehouse and of the workspaces, each on its own server, and the identity provider's;
   - `vocabulary`: what the codes of the warehouse mean, from the two files a site gives;
   - `completeness`: every week, what each source's extraction is missing;
   - `intake`: the door where each source deposits its files, and the service that checks, pseudonymises and loads them;
   - `reidentification`: the pages where the restricted team records a request, has a colleague accept it and looks identities up, behind the identity provider; and what does in the warehouse what its requests ask for;
   - `officer`: what writes to the hospital's data-protection officer when a medical emergency is accepted;
+  - `workspaces`: R and Python from Debian, and the copy of each open project, which the warehouse pushes and the workspace cannot fetch;
   - `backup`: nightly backups encrypted on the host, and a restore rehearsed apart;
   - `administration`: a bastion, SSH certificates for named administrators, recorded root sessions.
 - **The deposit format** of the warehouse: a closed data dictionary drawn from the [common core of French hospital warehouses](docs/adr/0020-deposit-format.md), and `eds intake check`, which refuses whatever it does not declare. The same check runs on a site, on every deposit.
@@ -37,21 +38,22 @@ Delivered, in this repository today:
 - **Emergencies**: an accepted medical emergency opens an identity at once, and [the hospital's data-protection officer is written to](docs/adr/0033-emergency-alert.md), through its own mail relay, within the minute.
 - **Retention**: every night, what was collected longer ago than the site keeps it, twenty years at most, is [destroyed in both zones](docs/adr/0027-retention.md), with the identity of whoever has nothing left.
 - **The warehouse's tables and their loading**: [OMOP CDM 5.4](docs/adr/0022-warehouse.md), where every field that could name someone is held empty by the database, worked out from the deposits it keeps beside. The product brings no OMOP vocabulary: a site obtains its own, and deploying applies it, with what the site maps itself.
+- **A project's workspace**: [its own schema and its own pseudonyms](docs/adr/0034-workspaces.md), copied from the tables the recorded opinion allows, and only while that opinion is favourable. The correspondence stays in the warehouse.
 - **The lab**: the smallest installation on one machine, in containers, to deploy on and prove against.
 
-Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), the researchers' workspaces, the export airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
+Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), the pages a project member opens, the export airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
 
 What the registry says of the 116 points today:
 
 <!-- registry-coverage:start -->
 | Type of point | Points | Delivered | Partly delivered | Planned | Site alone |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Technical | 42 | 27 | 8 | 7 | 0 |
-| Mixed | 33 | 16 | 3 | 14 | 0 |
+| Technical | 42 | 29 | 10 | 3 | 0 |
+| Mixed | 33 | 16 | 4 | 13 | 0 |
 | Organisational | 41 | 0 | 0 | 0 | 41 |
-| **Total** | **116** | **43** | **11** | **21** | **41** |
+| **Total** | **116** | **45** | **14** | **16** | **41** |
 
-The registry names 243 proofs: 198 name a test, 45 wait for theirs.
+The registry names 248 proofs: 210 name a test, 38 wait for theirs.
 <!-- registry-coverage:end -->
 
 - **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.

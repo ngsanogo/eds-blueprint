@@ -9,19 +9,34 @@ allows_na: false
 type: technical
 component: workspaces
 phase: 3
-state: planned
-planned: >-
-  Chaque espace de travail recevra ses propres pseudonymes, tirés comme ceux de l'entrepôt ; ils ne
-  seront réutilisés que pour un suivi de cohorte déclaré.
+state: delivered
+response: >-
+  Chaque personne reçoit, dans chaque projet, un pseudonyme de 128 bits tiré au hasard par la base,
+  distinct de celui de l'entrepôt et de celui des autres projets.   Un projet qui n'est pas un suivi
+  de cohorte ne gagne personne après la première extraction, et ne reprend pas qui l'a quitté. Un
+  suivi garde les pseudonymes déjà tirés : qui n'est plus dans l'entrepôt quitte l'espace, et y
+  revient sous le même pseudonyme si l'entrepôt le montre de nouveau.
 proofs:
 - id: workspace-pseudonym-distinct
   scope: product
   claim: >-
     Le pseudonyme d'un patient dans un espace de travail diffère de son pseudonyme d'entrepôt et de
     celui des autres espaces.
-  test: null
+  test: tests/projects/test_extract.py::test_an_extraction_keeps_the_project_and_drops_the_warehouse
 - id: cohort-pseudonym-stable
   scope: product
   claim: >-
     Pour un suivi de cohorte déclaré, le même pseudonyme est réutilisé d'une extraction à l'autre.
-  test: null
+    Qui a quitté l'entrepôt quitte l'espace, et y revient sous ce pseudonyme si l'entrepôt le montre
+    de nouveau.
+  test: tests/projects/test_extract.py::test_a_cohort_drops_whoever_left_and_keeps_their_pseudonym
+- id: project-without-cohort-does-not-grow
+  scope: product
+  claim: >-
+    Un projet qui n'est pas un suivi de cohorte ne gagne personne après la première extraction.
+  test: tests/projects/test_extract.py::test_a_project_that_is_not_a_cohort_does_not_gain_people
+- id: project-without-cohort-does-not-take-back
+  scope: product
+  claim: >-
+    Un projet qui n'est pas un suivi de cohorte ne reprend pas une personne qui a quitté l'entrepôt.
+  test: tests/projects/test_extract.py::test_a_project_that_is_not_a_cohort_does_not_take_someone_back

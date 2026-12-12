@@ -109,35 +109,52 @@ def test_few_accounts_of_a_zone_sign_in_and_none_administers(server: Server, zon
     with server.connect(name) as owner:
         held = ask(
             owner,
-            "select rolname from pg_authid where rolname = any(%s) and (rolsuper or rolcreaterole "
+            "select rolname from pg_authid where rolname = any(%s) and (rolsuper "
             "or rolcreatedb or rolreplication or rolbypassrls or rolpassword is not null)",
             accounts,
         )
         assert held == []
+        # The workspaces' owner creates one role per member. It administers nothing else.
+        creators = ask(
+            owner,
+            "select rolname from pg_authid where rolname = any(%s) and rolcreaterole",
+            accounts,
+        )
+        assert creators == ([(wanted.owner,)] if wanted.package == "eds.workspaces" else [])
         sign_in = "select rolname from pg_roles where rolname = any(%s) and rolcanlogin order by 1"
-        assert ask(owner, sign_in, accounts) == sorted((name,) for name in wanted.signs_in)
+        assert ask(owner, sign_in, accounts) == sorted((name,) for name in wanted.logs_in)
         # What runs with its owner's rights runs with no administrator's.
         assert ask(
             owner,
             "select distinct relowner::regrole::text from pg_class "
-            "where relnamespace::regnamespace::text in ('correspondence', 'core', 'omop')",
+            "where relkind = 'r' and relnamespace::regnamespace::text not in "
+            "('pg_catalog', 'information_schema', 'public')",
         ) == [(wanted.owner,)]
-        assert ask(owner, "select 1 from pg_proc where prosecdef and proowner = 10") == []
+        # trace_members runs as the administrator solely to set pgaudit.log,
+        # which a lesser role is not allowed to name until the library is loaded.
+        superuser_functions = ask(
+            owner,
+            "select proname::text from pg_proc where prosecdef and proowner = 10 order by 1",
+        )
+        expected = [("trace_members",)] if wanted.package == "eds.workspaces" else []
+        assert superuser_functions == expected
 
 
 def test_only_a_zones_accounts_connect_to_its_database(server: Server) -> None:
-    nominative, warehouse = DATABASES["nominative"], DATABASES["warehouse"]
     names = {zone: server.make(zone) for zone in DATABASES}
     with server.connect("postgres") as owner:
-        for zone, own, others in (
-            ("nominative", nominative, warehouse),
-            ("warehouse", warehouse, nominative),
-        ):
+        for zone, own in DATABASES.items():
             asked = (
                 "select account from unnest(%s::text[]) as account "
                 "where has_database_privilege(account, %s, 'connect') order by 1"
             )
-            everyone = [*own.accounts, *others.accounts, others.owner]
+            others = [
+                account
+                for other, database in DATABASES.items()
+                if other != zone
+                for account in (*database.accounts, database.owner)
+            ]
+            everyone = [*own.accounts, *others]
             assert ask(owner, asked, everyone, names[zone]) == [
                 (account,) for account in sorted(own.accounts)
             ]
@@ -151,7 +168,7 @@ def test_the_errors_of_who_brings_rows_in_are_not_written_by_the_server(server: 
     with server.connect("postgres") as owner:
         # What another account is refused stays in the journal.
         expected = [
-            (name, ["log_min_messages=log"] if name in wanted.signs_in else None)
+            (name, ["log_min_messages=log"] if name in wanted.logs_in else None)
             for name in sorted(accounts)
         ]
         assert ask(owner, settings, accounts) == expected

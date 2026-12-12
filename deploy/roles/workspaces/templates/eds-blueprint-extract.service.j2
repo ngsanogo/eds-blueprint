@@ -1,0 +1,31 @@
+[Unit]
+Description=Copy each open project into its workspace
+
+[Service]
+Type=oneshot
+User={{ workspaces_account }}
+Group={{ workspaces_account }}
+ExecStart=/usr/bin/python3 -I {{ software_product }} extract-projects
+LoadCredential=host.crt:{{ workspaces_certificate }}/host.crt
+LoadCredential=host.key:{{ workspaces_certificate }}/host.key
+LoadCredential=root_ca.crt:{{ workspaces_certificate }}/root_ca.crt
+TimeoutStartSec=6h
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectControlGroups=true
+UMask=0077
+{% if eds_blueprint_confine_system_calls | default(true) %}
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+{% endif %}

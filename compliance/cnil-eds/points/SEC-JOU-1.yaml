@@ -9,10 +9,14 @@ allows_na: false
 type: technical
 component: logging
 phase: 3
-state: planned
+state: partial
+response: >-
+  Le serveur des espaces de travail charge pgAudit. Le rôle de chaque membre porte le réglage
+  qui demande l'écriture de chaque lecture et de chaque écriture. Une session ouverte sous ce rôle,
+  et la trace qu'elle laisse, restent à montrer.
 planned: >-
-  Les connexions, requêtes et opérations des utilisateurs des espaces de travail seront tracées et
-  centralisées dans une zone qu'ils ne pourront pas modifier.
+  Une preuve de déploiement montrera une requête d'un membre dans le collecteur, et que ce membre
+  ne peut ni modifier ni supprimer ces traces.
 proofs:
 - id: workspace-logins-traced
   scope: deployment
@@ -21,8 +25,14 @@ proofs:
   test: null
 - id: workspace-queries-traced
   scope: deployment
-  claim: Chaque requête sur les données d'un espace de travail est tracée.
-  test: null
+  claim: Le serveur des espaces de travail charge pgAudit.
+  test: tests/deployment/test_workspaces.py::test_the_workspace_host_runs_r_and_python_and_audits_queries
+- id: member-queries-are-marked
+  scope: product
+  claim: >-
+    Le rôle d'un membre porte le réglage qui demande l'écriture de chaque lecture et de chaque
+    écriture.
+  test: tests/projects/test_extract.py::test_a_member_role_asks_for_its_queries_to_be_traced
 - id: traces-out-of-reach
   scope: deployment
   claim: >-

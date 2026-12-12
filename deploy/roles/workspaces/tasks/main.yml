@@ -1,0 +1,10 @@
+# R and Python, from Debian, on the host a project works on. The database and
+# the audit of its queries are the database role's, which runs first.
+
+- name: Install what a project runs
+  ansible.builtin.apt:
+    name: [r-base-core, python3]
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600

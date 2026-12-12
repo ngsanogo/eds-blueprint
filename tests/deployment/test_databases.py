@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from itertools import combinations
 from typing import Any
 
 import pytest
@@ -11,7 +12,11 @@ from eds.network.matrix import Zone
 from tests.deployment.observing import Site
 
 # What the tables of each zone's database are under.
-SCHEMAS = {"nominative": {"correspondence"}, "warehouse": {"core", "omop"}}
+SCHEMAS = {
+    "nominative": {"correspondence"},
+    "warehouse": {"core", "omop", "project"},
+    "workspaces": {"study"},
+}
 # The server's own account, which comes in from its own host and no other.
 ADMINISTRATOR = "postgres"
 # How a database refuses: that account does not come in from there, or not with that certificate.
@@ -59,7 +64,7 @@ def test_identities_and_the_warehouse_are_on_two_servers(site: Site) -> None:
             elif set(databases[name]) != schemas:
                 problems.append(f"{host}: {databases[name]} is not what `{zone}` holds")
     if len(set(keepers)) != len(keepers):
-        problems.append("identities and the warehouse are on one server")
+        problems.append(f"two zones share a server: {keepers}")
     _none(problems)
 
 
@@ -94,7 +99,8 @@ def test_no_account_is_on_both_databases(site: Site) -> None:
     if len(known) != len(SCHEMAS) or not all(known):
         problems.append(f"not every database was read, or knows its zone's accounts: {known}")
     else:
-        problems += [f"`{name}` is on both databases" for name in sorted(known[0] & known[1])]
+        shared = [name for left, right in combinations(known, 2) for name in sorted(left & right)]
+        problems += [f"`{name}` is on two databases" for name in shared]
     _none(problems)
 
 
@@ -118,8 +124,17 @@ def test_only_the_intake_zone_signs_in_to_a_zones_database(site: Site) -> None:
         for door in seen["doors"]:
             zone, account, outcome = door["zone"], door["account"], door["outcome"]
             where = f"{host.name}: `{account}` at the database of `{zone}`, by `{door['shown']}`"
-            opens = {"host": DATABASES[zone].fed_by, "team": DATABASES[zone].asked_by}
-            expected = Zone.INTAKE in host.zones and account == opens.get(door["shown"])
+            database = DATABASES[zone]
+            if door["shown"] == "host":
+                expected = Zone(database.fed_from) in host.zones and account == database.fed_by
+            elif door["shown"] == "team":
+                expected = (
+                    database.asked_by is not None
+                    and Zone.INTAKE in host.zones
+                    and account == database.asked_by
+                )
+            else:
+                expected = False
             if outcome == "kept":
                 let_in.add((zone, account))
                 if not expected:

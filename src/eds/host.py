@@ -17,6 +17,7 @@ The deployment hands each host that needs it the product's code in one file
     python3 -I eds.pyz lend-renewal | end-renewal
     python3 -I eds.pyz renew-keys [--check]
     python3 -I eds.pyz open-reidentification
+    python3 -I eds.pyz extract-projects
 
 A command says on its standard output what it did, one thing per line, and
 nothing when it did nothing. What keeps it from its work is said on its
@@ -59,6 +60,8 @@ CREDENTIALS = "CREDENTIALS_DIRECTORY"
 REIDENTIFICATION = Path("/etc/eds-blueprint/reidentification.json")
 # And how the hospital's data-protection officer is written to (role `officer`).
 OFFICER = Path("/etc/eds-blueprint/officer.json")
+# Where the warehouse's host is told which workspace to copy a project to.
+EXTRACT = Path("/etc/eds-blueprint/extract.json")
 # Where the deployment puts what the site gives of OMOP's vocabulary, and finds
 # the codes that have no meaning in it (role `vocabulary`).
 VOCABULARY = Path("/var/lib/eds-blueprint-vocabulary")
@@ -404,6 +407,72 @@ def _open_reidentification(settings: Path) -> int:
     return 0
 
 
+def _extract_projects(settings: Path, credentials: Path) -> int:
+    """Copies each open project. A person is never named, and silence means there was none."""
+    import json
+
+    import psycopg
+
+    from eds.database import DATABASES
+    from eds.projects.extract import ProjectError, copy_project, projects_to_copy
+
+    try:
+        held = json.loads(settings.read_text(encoding="utf-8"))
+        host, port = held["host"], held["port"]
+        if not isinstance(host, str) or not isinstance(port, int):
+            raise CannotError("the extraction settings are not usable")
+        # The process is the system account of the same name: peer authentication,
+        # and no way to open the server as its administrator.
+        local = psycopg.connect(
+            host=SOCKET,
+            dbname="warehouse",
+            user="eds_projects",
+            connect_timeout=CONNECT_SECONDS,
+            autocommit=True,
+        )
+        remote = psycopg.connect(
+            host=host,
+            port=port,
+            dbname=DATABASES["workspaces"].name,
+            user=DATABASES["workspaces"].fed_by,
+            sslmode="verify-full",
+            sslrootcert=str(credentials / "root_ca.crt"),
+            sslcert=str(credentials / "host.crt"),
+            sslkey=str(credentials / "host.key"),
+            connect_timeout=CONNECT_SECONDS,
+            keepalives_idle=30,
+            keepalives_interval=10,
+            keepalives_count=3,
+            autocommit=True,
+        )
+        refused: list[str] = []
+        try:
+            for slug in projects_to_copy(local):
+                try:
+                    copied = copy_project(local, remote, slug)
+                except ProjectError as error:
+                    refused.append(f"{slug} {error.code}")
+                    continue
+                except psycopg.Error as error:
+                    refused.append(f"{slug} {error.sqlstate or 'error'}")
+                    continue
+                if copied:
+                    sys.stdout.write(f"{slug}\n")
+        finally:
+            remote.close()
+            local.close()
+        if refused:
+            raise CannotError("a project was not copied: " + ", ".join(refused))
+    except psycopg.Error as error:
+        # The primary message may quote a row. The state does not.
+        state = error.sqlstate or type(error).__name__
+        raise CannotError(f"a project was not copied: the database answered {state}") from error
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as error:
+        why = _about(error) if isinstance(error, OSError) else type(error).__name__
+        raise CannotError(f"a project was not copied: {why}") from error
+    return 0
+
+
 def _credentials() -> Path:
     return Path(os.environ.get(CREDENTIALS, "/nonexistent"))
 
@@ -415,7 +484,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "prepare-database",
         help="make a zone's database on this host, or bring it up to date, as its server's account",
     )
-    database.add_argument("zone", choices=("nominative", "warehouse"))
+    database.add_argument("zone", choices=("nominative", "warehouse", "workspaces"))
     commands.add_parser(
         "load-vocabulary",
         help="apply the vocabulary and the map the site gives, when either changed",
@@ -462,6 +531,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser(
         "open-reidentification", help="serve the pages the restricted team looks identities up in"
     )
+    commands.add_parser(
+        "extract-projects",
+        help="copy each open project into its workspace, under pseudonyms of its own",
+    )
     arguments = parser.parse_args(argv)
     try:
         match arguments.command:
@@ -491,6 +564,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _renew_keys(INTAKE, _credentials(), check=arguments.check)
             case "open-reidentification":
                 return _open_reidentification(REIDENTIFICATION)
+            case "extract-projects":
+                return _extract_projects(EXTRACT, _credentials())
             case _:
                 return _load_deposits(INTAKE, _credentials())
     except CannotError as error:

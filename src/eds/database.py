@@ -42,11 +42,22 @@ class Database(NamedTuple):
     # The one the door of the restricted team signs in as, with a certificate of
     # its own: what opens the first must not open this one (ADR 30).
     asked_by: str | None = None
+    # The zone whose host certificate opens `fed_by`. The intake zone feeds the
+    # nominative zone and the warehouse; the warehouse feeds a workspace.
+    fed_from: str = "intake"
+    # Signs in on this server alone, by the name of its system account. No
+    # certificate from another host opens it.
+    local: tuple[str, ...] = ()
 
     @property
     def signs_in(self) -> tuple[str, ...]:
         """Who comes in from another host. Nobody signs in as any other account."""
         return (self.fed_by,) if self.asked_by is None else (self.fed_by, self.asked_by)
+
+    @property
+    def logs_in(self) -> tuple[str, ...]:
+        """Who may open a session, from another host or from this server alone."""
+        return self.signs_in + self.local
 
 
 DATABASES = {
@@ -62,8 +73,17 @@ DATABASES = {
         name="warehouse",
         package="eds.warehouse",
         owner="eds_warehouse_owner",
-        accounts=("eds_loading", "eds_reading"),
+        accounts=("eds_loading", "eds_reading", "eds_projects"),
         fed_by="eds_loading",
+        local=("eds_projects",),
+    ),
+    "workspaces": Database(
+        name="workspaces",
+        package="eds.workspaces",
+        owner="eds_workspaces_owner",
+        accounts=("eds_extraction",),
+        fed_by="eds_extraction",
+        fed_from="warehouse",
     ),
 }
 
@@ -129,7 +149,7 @@ def _accounts(connection: Connection, wanted: Database) -> list[str]:
     set_for = {str(name): settings or [] for name, _, settings in rows}
     changed = []
     for name in (wanted.owner, *wanted.accounts):
-        signs_in = name in wanted.signs_in
+        signs_in = name in wanted.logs_in
         if name not in held:
             connection.execute(_statement("create role {name}", name=name))
             changed.append(f"account {name}")
@@ -139,7 +159,7 @@ def _accounts(connection: Connection, wanted: Database) -> list[str]:
             )
             connection.execute(_statement(change, name=name))
             changed.append(f"{name} {'signs in' if signs_in else 'no longer signs in'}")
-    for name in wanted.signs_in:
+    for name in wanted.logs_in:
         if set_for.get(name) != [QUIET]:
             connection.execute(_statement("alter role {name} reset all", name=name))
             connection.execute(
@@ -199,6 +219,34 @@ def prepare(connect: Callable[[str], Connection], wanted: Database) -> tuple[str
             )
         )
     with connect(wanted.name) as owner, owner.transaction():
+        # A project's member is a role of this server. Only an administrator
+        # can hand that out, and the function that does it runs as the owner.
+        if wanted.package == "eds.workspaces":
+            owner.execute(_statement("alter role {owner} createrole", owner=wanted.owner))
         owner.execute(_statement("set local role {owner}", owner=wanted.owner))
         changed += migrate(owner, wanted.package)
+    # Setting pgaudit.log is reserved to an administrator until the library is
+    # loaded. The function does only that, for the members' roles, and runs as
+    # the administrator who created it.
+    if wanted.package == "eds.workspaces":
+        with connect(wanted.name) as owner:
+            owner.execute(
+                """
+                create or replace function study.trace_members() returns void
+                language plpgsql security definer set search_path = pg_catalog as $fn$
+                declare who text;
+                begin
+                    for who in select rolname from pg_roles where starts_with(rolname, 'eds_m_')
+                    loop
+                        execute format(
+                            'alter role %I set pgaudit.log = %L', who, 'read, write'
+                        );
+                    end loop;
+                end
+                $fn$
+                """
+            )
+            owner.execute("alter function study.trace_members() owner to postgres")
+            owner.execute("revoke all on function study.trace_members() from public")
+            owner.execute("grant execute on function study.trace_members() to eds_extraction")
     return tuple(changed)
