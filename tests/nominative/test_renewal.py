@@ -16,7 +16,7 @@ from eds.nominative.renewal import Renewed, lend, renew, sealed_with, take_back
 from eds.nominative.requests import Named, Purpose, Reason, RequestError, consult, named
 from eds.nominative.requests import ask as ask_for
 from tests.databases import ask, waits
-from tests.nominative.asking import ASKS, look_up
+from tests.nominative.asking import ASKS, claim, look_up
 from tests.nominative.conftest import Open
 
 WRITES, READS = "eds_pseudonymisation", "eds_reidentification"
@@ -71,7 +71,7 @@ def test_new_keys_open_the_table_and_everyone_keeps_their_pseudonym(
     owner, intake, team = nominative(None), nominative(WRITES), nominative(READS)
     given, _ = file(intake, keys)
     asked = [Named(HOSPITAL, "IPP3"), Named(HOSPITAL, "IPP-UNKNOWN")]
-    request = ask_for(team, keys, ASKS, Purpose.EXERCISE_OF_RIGHTS, "D-1", people=asked)
+    request = claim(team, keys, asked)
     ask_for(team, keys, ASKS, Purpose.HEALTH_RISK, "D-2", pseudonyms=given[0].values())
     before = {table: held(owner, table) for table in SEALED}
     new = Keys.draw()
@@ -107,9 +107,9 @@ def test_nobody_is_named_by_a_mark_the_table_no_longer_uses(nominative: Open, ke
     with intake.transaction():
         renew(intake, keys, Keys.draw())
         with pytest.raises(errors.LockNotAvailable):
-            ask_for(team, keys, ASKS, Purpose.EXERCISE_OF_RIGHTS, "D-1", people=asked)
+            claim(team, keys, asked)
     with pytest.raises(RequestError) as refused:
-        ask_for(team, keys, ASKS, Purpose.EXERCISE_OF_RIGHTS, "D-1", people=asked)
+        claim(team, keys, asked)
     assert refused.value.reason is Reason.OTHER_KEYS
 
 
@@ -123,7 +123,7 @@ def test_a_request_recorded_as_a_renewal_begins_is_renewed_too(
     asked = [Named(HOSPITAL, "IPP3")]
     with ThreadPoolExecutor(max_workers=1) as beside:
         with team.transaction():
-            request = ask_for(team, keys, ASKS, Purpose.EXERCISE_OF_RIGHTS, "D-1", people=asked)
+            request = claim(team, keys, asked)
             renewal_beside = beside.submit(renew, intake, keys, new)
             waits(owner)
         assert renewal_beside.result().asked == 1

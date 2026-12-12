@@ -29,15 +29,14 @@ from eds.nominative.correspondence import (
 )
 from eds.nominative.keys import Keys
 from eds.nominative.renewal import lend
-from eds.nominative.requests import Named, Purpose, decide, named
-from eds.nominative.requests import ask as ask_for
+from eds.nominative.requests import Named, decide, named
 from eds.warehouse.retention import Purged, Withdrawn, gone, purge
 from tests.databases import Server, ask
 from tests.intake.deposits import CHECKED, Deposit
 from tests.intake.test_service import Host
 from tests.intake.test_transit import SOURCE
 from tests.intake.zones import Zones
-from tests.nominative.asking import ASKS, DECIDES
+from tests.nominative.asking import DECIDES, claim
 
 COLLECTED = {table.id: table.collected for table in platform_dictionary().reaching}
 TODAY = CHECKED.date()
@@ -547,9 +546,7 @@ def test_the_night_forgets_whom_closed_requests_named(host: Host) -> None:
     with host.server.connect(host.names["nominative"], "eds_reidentification") as team:
         people = [Named("hopital-exemple", f"IPP-{n}") for n in range(3)]
         for accepted in (False, True):
-            request = ask_for(
-                team, host.keys, ASKS, Purpose.EXERCISE_OF_RIGHTS, "D-1", people=people
-            )
+            request = claim(team, host.keys, people)
             decide(team, DECIDES, request, accepted=accepted)
         closed, _ = night(host)
         assert closed == Said("requests that are closed named 3 people: forgotten")

@@ -245,8 +245,12 @@ def unseen(play: dict[str, Any]) -> set[str]:
         reached.role(role, static=True)
     reached.tasks("", [*play.get("pre_tasks", []), *play.get("tasks", [])], static=True)
     missing = set()
-    for role, path in reached.read:
-        pending, seen = set(VARIABLE.findall(path.read_text(encoding="utf-8"))), set()
+    read = [
+        (role, str(path.relative_to(ROLES)), path.read_text(encoding="utf-8"))
+        for role, path in reached.read
+    ]
+    for role, where, text in [*read, ("", "the play itself", yaml.safe_dump(play))]:
+        pending, seen = set(VARIABLE.findall(text)), set()
         while pending:
             name = pending.pop()
             if name in seen or name not in held:
@@ -255,11 +259,15 @@ def unseen(play: dict[str, Any]) -> set[str]:
             owner, value = held[name]
             pending |= set(VARIABLE.findall(value))
             if owner != role and owner not in reached.known:
-                missing.add(f"{path.relative_to(ROLES)}: `{name}`, of `{owner}`")
+                missing.add(f"{where}: `{name}`, of `{owner}`")
     return missing
 
 
-@pytest.mark.parametrize("playbook", sorted(DEPLOY.glob("*.yml")), ids=lambda path: path.name)
+# What deploys a site, and what the proofs run on it.
+PLAYBOOKS = sorted([*DEPLOY.glob("*.yml"), *Path(__file__).parent.glob("deployment/*.yml")])
+
+
+@pytest.mark.parametrize("playbook", PLAYBOOKS, ids=lambda path: path.name)
 def test_a_play_sees_every_default_it_reads(playbook: Path) -> None:
     """`include_role` keeps a role's defaults to itself; `import_role` shows them to the play."""
     plays = yaml.safe_load(playbook.read_text(encoding="utf-8"))

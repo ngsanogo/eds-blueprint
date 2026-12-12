@@ -6,6 +6,7 @@ import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -13,6 +14,7 @@ from httpx import Response
 from psycopg import Connection, OperationalError
 from starlette.testclient import TestClient
 
+from eds.intake.answers import Answers
 from eds.nominative.correspondence import Correspondence, Newcomer
 from eds.nominative.keys import Keys
 from eds.reidentification import app
@@ -91,6 +93,7 @@ class House:
     connect: Callable[[str | None], Connection]
     keys: Keys
     said: list[str]
+    answers: Answers
     people: dict[str, str] = field(default_factory=dict)
     now: datetime = field(default_factory=lambda: datetime.now(UTC))
     down: bool = False
@@ -106,7 +109,9 @@ class House:
             sessions=Sessions(self.provider, lambda: self.now),
             connect=team,
             keys=lambda: self.keys,
+            answers=self.answers,
             numberings=(HOSPITAL, "recherche-passee"),
+            copy_within=timedelta(days=8),
             clock=lambda: self.now,
             provider=PROVIDER,
             host=HOST,
@@ -122,7 +127,7 @@ class House:
 
 
 @pytest.fixture
-def house(server: Server, monkeypatch: pytest.MonkeyPatch) -> Iterator[House]:
+def house(server: Server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[House]:
     name = server.make("nominative")
     opened: list[Connection] = []
 
@@ -132,7 +137,9 @@ def house(server: Server, monkeypatch: pytest.MonkeyPatch) -> Iterator[House]:
 
     said: list[str] = []
     monkeypatch.setattr(app, "say", said.append)
-    house = House(connect, Keys.draw(), said)
+    answers = Answers(tmp_path / "answers")
+    answers.folder.mkdir()
+    house = House(connect, Keys.draw(), said, answers)
     intake = connect("eds_pseudonymisation")
     filed = Correspondence(intake, house.keys)
     with intake.transaction():

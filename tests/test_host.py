@@ -9,7 +9,7 @@ import pwd
 import subprocess
 import sys
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +20,7 @@ import yaml
 from eds import host
 from eds.cli import main as cli
 from eds.database import DATABASES, migrations
+from eds.intake.answers import Answers
 from eds.intake.dictionary import platform_dictionary
 from eds.intake.example import example_catalogue
 from eds.intake.transit import Said
@@ -195,6 +196,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
                 "account": pwd.getpwuid(os.getuid()).pw_name,
                 "largest_gib": 1,
                 "catalogue": str(sources),
+                "answers": str(tmp_path / "answers"),
                 "databases": {
                     "nominative": {"host": "192.0.2.12", "port": 5432},
                     "warehouse": {"host": "192.0.2.13", "port": 5432},
@@ -240,6 +242,22 @@ def test_the_night_runs_without_the_keys_of_identities(
     assert capsys.readouterr() == ("kept from 2006-12-01: no row destroyed\n", "")
 
 
+def test_rights_are_answered_without_the_keys_of_identities(
+    settings: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (settings.parent / "keys.json").unlink()
+    given = []
+
+    def answer(_: object, answers: Answers, *__: object) -> Iterator[Said]:
+        given.append(answers.folder)
+        yield Said("request 1: a copy about 1 people is ready")
+
+    monkeypatch.setattr("eds.intake.rights.answer_rights", answer)
+    assert host.main(["answer-rights"]) == 0
+    assert capsys.readouterr() == ("request 1: a copy about 1 people is ready\n", "")
+    assert given == [settings.parent / "answers"]
+
+
 def test_a_fault_of_the_program_never_quotes_what_it_was_reading(
     settings: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -265,6 +283,7 @@ def test_a_fault_of_the_program_never_quotes_what_it_was_reading(
         ("load-deposits", lambda held: held.update(catalogue="/nowhere"), "/nowhere: cannot be"),
         ("keep-to-retention", lambda held: held.update(account="nobody-here"), "has no account"),
         ("keep-to-retention", lambda held: held.update(catalogue="/nowhere"), "/nowhere: cannot"),
+        ("answer-rights", lambda held: held.pop("answers"), "should be: answers"),
     ],
 )
 def test_settings_that_cannot_be_used_are_said_in_one_line(

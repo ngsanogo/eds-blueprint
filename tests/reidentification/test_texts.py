@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from eds.nominative.requests import Purpose, Reason
+from eds.nominative.requests import Claim, Purpose, Reason
 from eds.reidentification import app
 from eds.reidentification.texts import texts
 
@@ -14,6 +14,7 @@ PAGES = Path(app.__file__).parent / "pages"
 
 def test_every_purpose_and_every_refusal_has_its_words() -> None:
     assert set(texts().purposes) == set(Purpose)
+    assert set(texts().claims) == set(Claim)
     assert set(texts().refusals) == {reason.name for reason in Reason}
 
 

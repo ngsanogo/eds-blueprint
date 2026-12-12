@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 
 from eds.intake.deposit import read_manifest
-from eds.intake.dictionary import OPPOSES, OPPOSITION, platform_dictionary
+from eds.intake.dictionary import OPPOSES, OPPOSITION, STAY, WHO, platform_dictionary
 from eds.intake.example import seal, write_example
 from eds.intake.transit import ACCOUNT, QUIET
 from eds.network.matrix import FlowMatrix, Zone
@@ -33,6 +33,9 @@ DEPLOY = Path(__file__).parents[2] / "deploy"
 PATIENTS = 20
 # The first of them, who opposes being in the warehouse once there.
 OPPOSED = "IPP0000001"
+# The one who asks, at the restricted team's door, to leave. That is for ever:
+# each run gives them, and their stays, numbers nobody had before.
+LEAVING = "IPP0000003"
 # A deposit is taken a minute after its last change, when the timer next looks.
 WAIT_SECONDS = int(QUIET.total_seconds()) + 240
 ANSIBLE_SECONDS = WAIT_SECONDS + 300
@@ -47,6 +50,8 @@ class DepositTrial:
     right: str
     opposing: str
     wrong: str
+    # The number of the patient who then asks to leave (`reidentifying.py`).
+    leaving: str
     # What the source tried besides depositing, and whether it could.
     tried: dict[str, Any]
     sent: dict[str, bool]
@@ -67,9 +72,29 @@ def _oppose(folder: Path, now: datetime) -> None:
     seal(folder, said.source, said.deposit, said.extracted_at, rows)
 
 
-def _made_up(scratch: Path, now: datetime) -> tuple[str, ...]:
-    """The deposits, named after this minute so that a later run's come after them."""
-    names = []
+def _renumber(folder: Path, run: str) -> str:
+    """Gives the patient who leaves numbers of this run; returns theirs."""
+    said = read_manifest(folder)
+    with (folder / f"{STAY}.csv").open(encoding="utf-8", newline="") as file:
+        stays = [row["sejour_id"] for row in csv.DictReader(file) if row[WHO] == LEAVING]
+    renamed = {one: f"{one}-{run}" for one in (LEAVING, *stays)}
+    for table in said.tables:
+        path = folder / f"{table}.csv"
+        with path.open(encoding="utf-8", newline="") as file:
+            rows = [[renamed.get(value, value) for value in row] for row in csv.reader(file)]
+        with path.open("w", encoding="utf-8", newline="") as file:
+            csv.writer(file, lineterminator="\n").writerows(rows)
+    rows_of = {table: held.rows for table, held in said.tables.items()}
+    seal(folder, said.source, said.deposit, said.extracted_at, rows_of)
+    return renamed[LEAVING]
+
+
+def _made_up(scratch: Path, now: datetime) -> tuple[tuple[str, ...], str]:
+    """The deposits, and who of them leaves.
+
+    They are named after this minute, so that a later run's come after them.
+    """
+    names, leaving = [], ""
     for step in range(3):
         number = 3 * (now.hour * 60 + now.minute) + step
         folder = write_example(
@@ -80,9 +105,10 @@ def _made_up(scratch: Path, now: datetime) -> tuple[str, ...]:
             extracted_at=now,
             number=number,
         )
+        leaving = _renumber(folder, f"{now:%Y%m%d%H%M%S}")
         names.append(folder.name)
         folder.rename(scratch / "deposits" / folder.name)
-    return tuple(names)
+    return tuple(names), leaving
 
 
 def try_deposit(
@@ -100,7 +126,7 @@ def try_deposit(
     source: str = hostvars[senders[0]][SENDER]["source"]
     (scratch / "deposits").mkdir()
     now = datetime.now(UTC).replace(microsecond=0)
-    right, opposing, wrong = _made_up(scratch, now)
+    (right, opposing, wrong), leaving = _made_up(scratch, now)
     _oppose(scratch / "deposits" / opposing, now)
     (scratch / "deposits" / wrong / "courrier.txt").write_text("made up", encoding="utf-8")
     out = scratch / "answers.json"
@@ -144,4 +170,6 @@ def try_deposit(
     if done.returncode != 0:
         pytest.fail(f"{senders[0]} could not deposit:\n{done.stdout}", pytrace=False)
     answers = json.loads(out.read_text(encoding="utf-8"))
-    return DepositTrial(source=source, right=right, opposing=opposing, wrong=wrong, **answers)
+    return DepositTrial(
+        source=source, right=right, opposing=opposing, wrong=wrong, leaving=leaving, **answers
+    )

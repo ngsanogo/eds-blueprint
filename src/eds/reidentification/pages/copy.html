@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copie de vos données, demande n° {{ request.number }}</title>
+<style>
+@page { size: A4 landscape; margin: 15mm; }
+body { max-width: 68rem; margin: 0 auto; padding: 2rem 1.5rem 4rem; color: #15262b; background: #fff; font: 1rem/1.5 Charter, "Bitstream Charter", Cambria, "Noto Serif", serif; }
+h1 { margin: 0; font-size: 1.75rem; line-height: 1.2; }
+h2 { margin: 2.5rem 0 0.5rem; padding-bottom: 0.25rem; border-bottom: 2px solid #15262b; font-size: 1.375rem; }
+h3 { margin: 2rem 0 0.5rem; font-size: 1.0625rem; break-after: avoid; }
+p { max-width: 44rem; margin: 0.75rem 0 0; }
+dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.25rem 2rem; margin: 1rem 0 0; }
+dt { color: #4a5b61; }
+dd { margin: 0; }
+table { width: 100%; border-collapse: collapse; font: 0.8125rem/1.4 "Noto Sans", Calibri, "DejaVu Sans", sans-serif; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th, td { padding: 0.35rem 0.75rem 0.35rem 0; border-bottom: 1px solid #b9c7c3; text-align: left; vertical-align: top; overflow-wrap: break-word; }
+th { border-bottom-color: #15262b; }
+.personne + .personne { break-before: page; }
+@media print { body { max-width: none; padding: 0; } }
+</style>
+</head>
+<body>
+<h1>Copie de vos données de santé</h1>
+<p>Réponse à la demande {{ request.reference }}, reçue le {{ request.received_on | day }}. Données au {{ made_at | moment }}.</p>
+{% for line in notice %}
+<p>{{ line }}</p>
+{% endfor %}
+{% if unknown %}
+<p><strong>{{ unknown | people }} de cette demande {{ "ne sont pas connues" if unknown > 1 else "n’est pas connue" }} de l’entrepôt, qui ne détient rien à {{ "leur" if unknown > 1 else "son" }} sujet, hors l’opposition ou la limitation qu’{{ "elles auraient demandée" if unknown > 1 else "elle aurait demandée" }}.</strong></p>
+{% endif %}
+{% for part in parts %}
+<section class="personne">
+<h2>Patient {{ part.person.identifier }}</h2>
+<dl>
+{% for label, value in part.identity if value %}
+<dt>{{ label }}</dt><dd>{{ value }}</dd>
+{% endfor %}
+<dt>Pseudonyme dans l’entrepôt</dt><dd>{{ part.person.pseudonym }}</dd>
+</dl>
+<h3>Ce que l’entrepôt détient</h3>
+<dl>
+{% for label, count in part.counts %}
+<dt>{{ label }}</dt><dd>{{ count or "rien" }}</dd>
+{% endfor %}
+</dl>
+{% for table in part.tables %}
+<h3>{{ table.label }}</h3>
+<table>
+<thead><tr>{% for column in table.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in table.rows %}
+<tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody>
+</table>
+{% endfor %}
+</section>
+{% endfor %}
+</body>
+</html>

@@ -3,7 +3,8 @@
 It is the one path from a source to the warehouse: what the check refuses
 goes no further, what it accepts loses whoever it names in the nominative
 zone, and what is left is loaded. Whoever opposes being in the warehouse is
-taken out of it before that, and stays out. The source is answered, and the
+taken out of it before that, and stays out; whoever had the use of their data
+restricted is loaded, and shown to nobody. The source is answered, and the
 deposit removed, as soon as its fate is known.
 
 When the platform is at fault (a database that does not answer, keys that
@@ -39,11 +40,11 @@ from eds.intake.transit import (
     taken_as,
     write_report,
 )
-from eds.nominative.correspondence import forgotten, leave
+from eds.nominative.correspondence import leave, wishes
 from eds.nominative.keys import Keys, KeysError
 from eds.nominative.renewal import renew, sealed_with
 from eds.nominative.requests import close_requests
-from eds.warehouse.loading import LoadRefusedError, forget, load
+from eds.warehouse.loading import LoadRefusedError, load, settle
 from eds.warehouse.retention import Withdrawn, gone, purge
 
 # Opens the database of a zone, as the account this service signs in as there.
@@ -113,11 +114,11 @@ def _load(
         # brought back from a backup.
         leave(nominative, left)
         pseudonymised = pseudonymise(checked, nominative, keys)
-        unknown = forgotten(nominative)
+        wanted = wishes(nominative)
     try:
         with connect("warehouse") as warehouse:
             # Apart from what follows: it is done even when the deposit is refused below.
-            forget(unknown, warehouse)
+            settle(wanted, warehouse)
             loaded = load(pseudonymised, warehouse)
     except LoadRefusedError as refused:
         refusals = (Refusal(rule=refused.rule),)
@@ -146,7 +147,7 @@ def keep_to_retention(
             connect("warehouse") as warehouse,
         ):
             closed = close_requests(nominative)
-            forget(forgotten(nominative), warehouse)
+            lost = settle(wishes(nominative), warehouse)
             purged = purge(
                 warehouse,
                 catalogue.oldest(today),
@@ -165,6 +166,13 @@ def keep_to_retention(
     else:
         if closed:
             yield Said(f"requests that are closed named {closed} people: forgotten")
+        if lost:
+            yield Said(
+                f"{lost} requests to leave the warehouse, or on the use of one's data, are in the "
+                "register no more: the nominative zone was brought back from a backup. Record "
+                "again what was asked since that backup (ADR 31)",
+                failed=True,
+            )
         rows = _rows_of(purged.rows)
         for one in purged.withdrawn:
             yield Said(f"`{one.source}`, withdrawn on {one.decided_on}: {_rows_of(one.rows)}")

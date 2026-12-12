@@ -276,6 +276,9 @@ def observe(
                 # What the trial left for the trace store to show, and where from.
                 "team": {
                     "consulted": reidentification.consulted,
+                    "exercised": reidentification.rights.exercised
+                    if reidentification.rights is not None
+                    else [],
                     "consulted_at": [str(topology.in_zone(Zone.NOMINATIVE)[0].address)],
                     "turned_away": reidentification.turned_away,
                     "turned_away_at": [str(topology.in_zone(Zone.INTAKE)[0].address)],

@@ -30,7 +30,7 @@ A patient may oppose being in the warehouse, by any means, and from the moment t
 
 - Who no longer opposes comes back with the next deposit that speaks of them, under a new pseudonym. Nothing ties it to the old one.
 - An opposition holds for one numbering. Someone the hospital knows under two numbers, or who also is in a past research, is opposed for each number deposited: the office that answers them has to send each.
-- The backups keep what they hold until they expire, 63 days at most ([ADR 16](0016-backups.md)). Restoring the nominative zone brings the register back to the night before: a source that always sends all its oppositions loses none.
+- The backups keep what they hold until they expire, 63 days at most ([ADR 16](0016-backups.md)). Restoring the nominative zone brings the register back to the night before: a source that always sends all its oppositions loses none. Note, 2026-12-12: those said to the restricted team are in no source, and are recorded again ([ADR 31](0031-rights.md)), which also says why both zones are restored together.
 - Between a restore of the warehouse and the next deposit loaded, or the next night ([ADR 27](0027-retention.md)), the restored warehouse holds again whoever left it since the backup.
 - What already left the warehouse is not called back. Nothing can leave it yet.
 - The opposition of professionals, which the référentiel subjects to conditions (9.3), is not handled.

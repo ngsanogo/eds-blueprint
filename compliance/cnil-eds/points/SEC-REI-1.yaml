@@ -9,13 +9,16 @@ allows_na: true
 type: technical
 component: rights
 phase: 5
-state: partial
+state: delivered
 response: >-
   La base nominative retrouve le pseudonyme d'une personne à partir du numéro que l'établissement lui
   donne, pour une demande enregistrée puis acceptée par une seconde personne. L'équipe restreinte
-  mène cette recherche depuis la porte qui lui est réservée (SEC-REI-4, SEC-REI-5).
-planned: >-
-  Les données de la personne seront extraites ou supprimées dans l'entrepôt avec ce seul pseudonyme.
+  mène cette recherche depuis la porte qui lui est réservée, et y fait exécuter la demande :
+  l'entrepôt extrait ou supprime les données de la personne à partir de ce seul pseudonyme. Cette
+  porte n'accède pas à l'entrepôt : elle reçoit la copie demandée, que le service d'alimentation
+  dépose en mémoire pour elle seule. Un effacement ou une limitation n'est exécuté qu'une fois
+  l'identité consultée, pour qu'un numéro mal saisi ne désigne pas un autre patient de l'entrepôt ;
+  si l'entrepôt ne connaît pas le numéro, la page demande de le comparer avec la demande reçue.
 proofs:
 - id: identity-to-pseudonym
   scope: product
@@ -28,4 +31,23 @@ proofs:
   claim: >-
     L'extraction ou la suppression des données d'une personne s'effectue dans l'entrepôt à partir
     de son seul pseudonyme.
-  test: null
+  test: tests/intake/test_answering_rights.py::test_the_warehouse_is_asked_by_pseudonym_alone
+- id: looked-up-before-erasure
+  scope: product
+  claim: >-
+    La base nominative refuse l'effacement et la limitation tant que l'identité des personnes
+    désignées n'a pas été consultée pour cette demande.
+  test: tests/nominative/test_claims.py::test_nobody_leaves_before_being_looked_up
+- id: copies-for-the-door-alone
+  scope: deployment
+  claim: >-
+    Les copies demandées attendent dans un système de fichiers en mémoire, que lisent la porte de
+    l'équipe restreinte et le service qui les prépare.
+  test: tests/deployment/test_reidentification.py::test_copies_of_peoples_data_are_in_memory_for_the_door_alone
+- id: rights-answered-on-the-site
+  scope: deployment
+  claim: >-
+    Sur le site déployé, l'équipe restreinte obtient la copie des données d'une personne, fait
+    limiter leur usage et fait quitter l'entrepôt à une autre, chaque demande étant enregistrée par
+    un membre de l'équipe et acceptée par un autre.
+  test: tests/deployment/test_reidentification.py::test_people_who_exercise_their_rights_are_answered

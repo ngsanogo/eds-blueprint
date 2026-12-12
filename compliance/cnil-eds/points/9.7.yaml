@@ -15,9 +15,12 @@ response: >-
   Le registre des oppositions est consulté à chaque chargement : rien de ce qui concerne un patient
   opposé n'entre dans l'entrepôt, et ce qui y était déjà en est retiré, avec son identité et son
   pseudonyme. L'entrepôt est averti à chaque chargement de tous ceux qui en sont sortis, de sorte
-  qu'un dépôt rejoué ou une sauvegarde restaurée ne les y ramène pas durablement. La table de
-  correspondance retrouve les données d'un patient à partir de son identifiant, pour l'exercice de
-  ses autres droits.
+  qu'un dépôt rejoué ou une sauvegarde restaurée de l'entrepôt ne les y ramène pas durablement. Une
+  sauvegarde restaurée de la zone nominative ramène le registre des oppositions à la nuit de cette
+  sauvegarde. Une source qui envoie toujours toutes ses oppositions n'en perd aucune ; celles que
+  l'équipe restreinte a enregistrées depuis sont à enregistrer de nouveau, et la plateforme signale
+  chaque nuit combien il en manque. La table de correspondance retrouve les données d'un patient à
+  partir de son identifiant, pour l'exercice de ses autres droits.
 proofs:
 - id: opposed-excluded-at-load
   scope: product
@@ -38,6 +41,12 @@ proofs:
     Un entrepôt restauré d'une sauvegarde antérieure à l'opposition perd de nouveau les données du
     patient au chargement suivant.
   test: tests/intake/test_opposition.py::test_a_warehouse_brought_back_from_before_forgets_again
+- id: requests-lost-in-a-restore
+  scope: product
+  claim: >-
+    Après la restauration de la seule zone nominative, la plateforme signale chaque nuit combien de
+    demandes d'effacement ou de limitation manquent au registre, jusqu'à ce qu'il en compte autant.
+  test: tests/intake/test_answering_rights.py::test_a_register_brought_back_says_what_to_record_again
 - id: opposed-absent-from-warehouse
   scope: deployment
   claim: L'entrepôt ne contient aucun des pseudonymes que la zone nominative a oubliés.

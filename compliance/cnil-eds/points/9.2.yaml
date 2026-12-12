@@ -3,8 +3,8 @@ row: 48
 section: '9'
 title: Droits RGPD exercables
 criterion: >-
-  Accès, rectification, effacement, limitation et opposition sont exercables dans les conditions du
-  RGPD.
+  Les patients et les professionnels exercent leurs droits dans les conditions du RGPD : accès,
+  rectification, effacement, limitation et opposition.
 checklist_page: 13
 allows_na: false
 type: mixed
@@ -12,13 +12,30 @@ component: rights
 phase: 5
 state: partial
 response: >-
-  Le droit d'opposition s'exerce : les données d'un patient qui s'oppose sont retirées de l'entrepôt
-  et de la table de correspondance, et n'y reviennent pas (points 9.4 et 9.7).
+  Les données d'un patient qui s'oppose sont retirées de l'entrepôt et de la table de correspondance,
+  et n'y reviennent pas tant qu'il s'oppose (points 9.4 et 9.7). Les demandes d'accès, d'effacement et
+  de limitation des patients sont enregistrées avec leur date de réception, et les pages de l'équipe
+  restreinte montrent l'échéance de la réponse et les retards. La plateforme prépare la copie des
+  données de santé que l'entrepôt détient sur la personne, les supprime de l'entrepôt et de la zone
+  nominative, ou les retire des tables que lisent les recherches jusqu'à la levée de la limitation.
+  D'une personne effacée restent son numéro, chiffré, au registre des oppositions et, jusqu'à la
+  clôture de la demande, dans celle-ci, et ses données dans les sauvegardes jusqu'à leur expiration.
+  La limitation ne suspend ni la durée de conservation, ni le remplacement des données par les
+  dépôts suivants de leur source, ni un retrait décidé par l'établissement. Une rectification faite dans le logiciel source est reprise au dépôt suivant ; une source qui ne dépose
+  plus n'en transmet pas.
 planned: >-
-  Chaque demande d'exercice de droit sera enregistrée ; la plateforme retrouvera les données de la
-  personne et exécutera l'extraction, la rectification, la limitation ou l'effacement, en suivant
-  les délais de réponse.
-establishment: La personne habilitée de l'établissement traite les demandes.
+  Les professionnels dont l'entrepôt détient des données exerceront les mêmes droits, à partir de leur
+  numéro.
+establishment: >-
+  La personne habilitée de l'établissement traite les demandes. L'établissement informe la personne,
+  dans le délai, de la suite donnée, ou du refus, de ses motifs et des recours. Il fixe avec son
+  délégué à la protection des données le délai de remise d'une copie (huit jours par défaut, celui
+  que la CNIL donne pour des données de santé). Il joint à la copie ce
+  que l'entrepôt ne connaît pas : finalités, destinataires, durée de conservation, autres droits et
+  réclamation auprès de la CNIL. Il enregistre les demandes de rectification et les transmet au
+  service qui tient le logiciel source, et prévient ceux à qui des données effacées, limitées ou
+  rectifiées ont déjà été transmises. Avant de retirer des données de l'entrepôt, il vérifie les
+  limitations en cours.
 proofs:
 - id: opposition-exercised
   scope: product
@@ -27,20 +44,50 @@ proofs:
   test: tests/intake/test_opposition.py::test_an_opposition_takes_out_of_the_warehouse_what_was_loaded
 - id: access-request-extracts
   scope: product
-  claim: Une demande d'accès produit l'extraction complète des données de la personne.
-  test: null
+  claim: >-
+    Une demande d'accès produit la copie de toutes les données que les sources ont déposées sur la
+    personne, et d'aucune autre.
+  test: tests/warehouse/test_person.py::test_a_copy_is_all_that_was_deposited_about_someone_and_of_nobody_else
 - id: erasure-removes-data
   scope: product
   claim: >-
-    Une demande d'effacement supprime les données de la personne de l'entrepôt et de la zone nominative.
-  test: null
+    Une demande d'effacement supprime de l'entrepôt et de la table de correspondance tout ce qui
+    concerne la personne, et les dépôts suivants de son établissement ne l'y ramènent pas.
+  test: tests/intake/test_answering_rights.py::test_whoever_asks_to_leave_is_in_neither_zone_and_does_not_come_back
+- id: source-corrections-replace
+  scope: product
+  claim: Une donnée rectifiée dans le logiciel source remplace la précédente au dépôt suivant.
+  test: tests/warehouse/test_loading.py::test_a_source_replaces_what_it_said_of_its_patients_and_of_no_other
 - id: restriction-excludes-from-extraction
   scope: product
   claim: >-
-    Une limitation de traitement exclut les données de la personne de toute nouvelle extraction.
+    Une limitation de traitement retire les données de la personne des tables que lisent les
+    recherches sans les effacer, et les dépôts suivants ne les y font pas revenir.
+  test: tests/intake/test_answering_rights.py::test_whoever_asks_to_be_used_no_more_is_kept_and_shown_to_nobody
+- id: rights-answered-on-the-site
+  scope: deployment
+  claim: >-
+    Sur le site déployé, l'équipe restreinte obtient la copie des données d'une personne, fait
+    limiter leur usage et fait quitter l'entrepôt à une autre, chaque demande étant enregistrée par
+    un membre de l'équipe et acceptée par un autre.
+  test: tests/deployment/test_reidentification.py::test_people_who_exercise_their_rights_are_answered
+- id: answer-due
+  scope: product
+  claim: >-
+    Une demande enregistrée porte l'échéance de sa réponse : un mois, ou, pour une copie, le délai que
+    l'établissement a fixé.
+  test: tests/reidentification/test_rights.py::test_a_request_of_rights_says_what_is_asked_and_until_when_to_answer
+- id: late-until-answered
+  scope: product
+  claim: >-
+    Une demande d'accès en retard est signalée à l'équipe jusqu'à ce qu'elle télécharge la copie à
+    remettre.
+  test: tests/reidentification/test_rights.py::test_the_home_page_says_which_answers_are_late
+- id: professionals-rights-exercised
+  scope: product
+  claim: >-
+    Un professionnel dont l'entrepôt détient des données y exerce ses droits, à partir de son numéro.
   test: null
 evidence:
-- kind: generated-report
-  description: Registre des demandes d'exercice de droits, avec les délais de réponse
 - kind: site-attestation
   description: Traitement des demandes par la personne habilitée

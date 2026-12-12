@@ -3,11 +3,36 @@
 -- The number of an event is that of its row in `core` times a hundred, plus
 -- the rank of its meaning: whoever doubts a row finds where it comes from.
 
+delete from omop.observation_period using touched
+where observation_period.person_id = touched.person_id;
+delete from omop.death using touched where death.person_id = touched.person_id;
+delete from omop.observation using touched where observation.person_id = touched.person_id;
+delete from omop.measurement using touched where measurement.person_id = touched.person_id;
+delete from omop.drug_exposure using touched where drug_exposure.person_id = touched.person_id;
+delete from omop.procedure_occurrence using touched
+where procedure_occurrence.person_id = touched.person_id;
+delete from omop.condition_occurrence using touched
+where condition_occurrence.person_id = touched.person_id;
+delete from omop.visit_detail using touched where visit_detail.person_id = touched.person_id;
+delete from omop.visit_occurrence using touched
+where visit_occurrence.person_id = touched.person_id;
+
+-- Whoever has the use of their data restricted stays in `core`, and has no row here.
+create temp table shown on commit drop as
+select touched.person_id
+from touched join core.person using (person_id)
+where not exists (select from core.withheld where withheld.pseudonym = person.pseudonym);
+analyze shown;
+
+delete from omop.person using touched
+where person.person_id = touched.person_id
+    and not exists (select from shown where shown.person_id = touched.person_id);
+
 -- The latest word of each source on each person: the identity checked last.
 create temp table known on commit drop as
 select distinct on (patient.patient_id) patient.*
 from core.patient
-join touched on touched.person_id = patient.patient_id
+join shown on shown.person_id = patient.patient_id
 join core.deposit using (deposit_id)
 order by patient.patient_id, patient.date_recueil desc, deposit.extracted_at desc, patient.row_id;
 
@@ -16,7 +41,7 @@ create temp table visit on commit drop as
 select distinct on (sejour.sejour_id)
     sejour.*, meaning.concept_id, deposit.extracted_at::date as extracted_on
 from core.sejour
-join touched on touched.person_id = sejour.patient_id
+join shown on shown.person_id = sejour.patient_id
 join core.deposit using (deposit_id)
 join meaning on meaning.kind = 'eds:type-sejour' and meaning.value = sejour.type_sejour
 order by sejour.sejour_id, deposit.extracted_at desc, sejour.row_id;
@@ -42,20 +67,6 @@ insert into omop.provider (provider_id, provider_source_value)
 select professional_id, encode(pseudonym, 'hex') from core.professional
 where not exists (select from omop.provider where provider_id = professional_id);
 
-delete from omop.observation_period using touched
-where observation_period.person_id = touched.person_id;
-delete from omop.death using touched where death.person_id = touched.person_id;
-delete from omop.observation using touched where observation.person_id = touched.person_id;
-delete from omop.measurement using touched where measurement.person_id = touched.person_id;
-delete from omop.drug_exposure using touched where drug_exposure.person_id = touched.person_id;
-delete from omop.procedure_occurrence using touched
-where procedure_occurrence.person_id = touched.person_id;
-delete from omop.condition_occurrence using touched
-where condition_occurrence.person_id = touched.person_id;
-delete from omop.visit_detail using touched where visit_detail.person_id = touched.person_id;
-delete from omop.visit_occurrence using touched
-where visit_occurrence.person_id = touched.person_id;
-
 insert into omop.person (
     person_id, gender_concept_id, year_of_birth, race_concept_id, ethnicity_concept_id,
     location_id, person_source_value, gender_source_value
@@ -76,7 +87,7 @@ on conflict (person_id) do update set
 insert into omop.death (person_id, death_date, death_type_concept_id)
 select distinct on (patient.patient_id) patient.patient_id, patient.date_deces, meaning.concept_id
 from core.patient
-join touched on touched.person_id = patient.patient_id
+join shown on shown.person_id = patient.patient_id
 join core.deposit using (deposit_id)
 join meaning on meaning.kind = 'eds:source-deces' and meaning.value = patient.source_deces
 where patient.date_deces is not null
@@ -142,7 +153,7 @@ select
     diagnostic.date_recueil, recorded.concept_id, status.concept_id, diagnostic.sejour_id,
     diagnostic.code_cim10, meaning.source_concept_id, diagnostic.type_diagnostic
 from core.diagnostic
-join touched on touched.person_id = diagnostic.patient_id
+join shown on shown.person_id = diagnostic.patient_id
 join meaning on meaning.kind = 'CIM10' and meaning.value = diagnostic.code_cim10
     and meaning.domain_id = 'Condition'
 join meaning as status on status.kind = 'eds:type-diagnostic'
@@ -159,7 +170,7 @@ select
     diagnostic.date_recueil, recorded.concept_id, diagnostic.sejour_id, diagnostic.code_cim10,
     meaning.source_concept_id
 from core.diagnostic
-join touched on touched.person_id = diagnostic.patient_id
+join shown on shown.person_id = diagnostic.patient_id
 join meaning on meaning.kind = 'CIM10' and meaning.value = diagnostic.code_cim10
     and meaning.domain_id = 'Observation'
 join meaning as recorded on recorded.kind = 'eds:recorded' and recorded.value = 'diagnostic';
@@ -173,7 +184,7 @@ select
     acte.row_id * 100 + meaning.rank, acte.patient_id, meaning.concept_id, acte.date_acte::date,
     acte.date_acte, recorded.concept_id, acte.sejour_id, acte.code_ccam, meaning.source_concept_id
 from core.acte
-join touched on touched.person_id = acte.patient_id
+join shown on shown.person_id = acte.patient_id
 join meaning on meaning.kind = 'CCAM' and meaning.value = acte.code_ccam
 join meaning as recorded on recorded.kind = 'eds:recorded' and recorded.value = 'acte';
 
@@ -197,7 +208,7 @@ from (
         date_mesure
     from core.mesure
 ) as result
-join touched on touched.person_id = result.patient_id
+join shown on shown.person_id = result.patient_id
 join meaning on meaning.kind = 'LOINC' and meaning.value = result.code_loinc
 join meaning as unit on unit.kind = 'UCUM' and unit.value = result.unite
 join meaning as recorded on recorded.kind = 'eds:recorded' and recorded.value = result.origin
@@ -226,7 +237,7 @@ from (
         date_debut::date, date_debut, date_fin::date, date_fin
     from core.administration
 ) as drug
-join touched on touched.person_id = drug.patient_id
+join shown on shown.person_id = drug.patient_id
 join meaning on meaning.kind = 'ATC' and meaning.value = drug.code_atc
 join meaning as recorded on recorded.kind = 'eds:recorded' and recorded.value = drug.origin
 left join meaning as route on route.kind = 'eds:voie' and route.value = drug.voie;
@@ -239,23 +250,23 @@ insert into omop.observation_period (
 select event.person_id, event.person_id, min(event.began), max(event.ended), recorded.concept_id
 from (
     select visit_occurrence.person_id, visit_start_date as began, visit_end_date as ended
-    from omop.visit_occurrence join touched using (person_id)
+    from omop.visit_occurrence join shown using (person_id)
     union all
     select measurement.person_id, measurement_date, measurement_date
-    from omop.measurement join touched using (person_id)
+    from omop.measurement join shown using (person_id)
     union all
     select condition_occurrence.person_id, condition_start_date, condition_start_date
-    from omop.condition_occurrence join touched using (person_id)
+    from omop.condition_occurrence join shown using (person_id)
     union all
     select procedure_occurrence.person_id, procedure_date, procedure_date
-    from omop.procedure_occurrence join touched using (person_id)
+    from omop.procedure_occurrence join shown using (person_id)
     union all
     -- The day it was prescribed: a treatment may be planned for later.
     select prescription.patient_id, date_prescription, date_prescription
-    from core.prescription join touched on touched.person_id = prescription.patient_id
+    from core.prescription join shown on shown.person_id = prescription.patient_id
     union all
     select administration.patient_id, date_debut::date, coalesce(date_fin, date_debut)::date
-    from core.administration join touched on touched.person_id = administration.patient_id
+    from core.administration join shown on shown.person_id = administration.patient_id
 ) as event
 join meaning as recorded on recorded.kind = 'eds:recorded' and recorded.value = 'periode'
 group by event.person_id, recorded.concept_id;

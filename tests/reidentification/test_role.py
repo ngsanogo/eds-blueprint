@@ -43,6 +43,14 @@ GIVEN = {
     "eds_blueprint_address": "192.0.2.12",
     "software_product": "/opt/eds-blueprint/eds.pyz",
     "reidentification_doors": {"numberings": ["hopital-exemple"]},
+    # Of the role beside it, whose service does in the warehouse what the team was asked.
+    **{
+        name: value
+        for name, value in yaml.safe_load(
+            (ROLES / "intake" / "defaults" / "main.yml").read_text(encoding="utf-8")
+        ).items()
+        if name in ("intake_account", "intake_answers", "intake_certificate", "intake_transit")
+    },
 }
 
 
@@ -71,6 +79,7 @@ def test_the_service_reads_the_settings_the_role_writes() -> None:
     assert settings.url == "https://nom"
     assert settings.issuer == f"https://svc/realms/{REALM}"
     assert settings.numberings == ("hopital-exemple",)
+    assert settings.copy_within_days == 8
     flows = {flow.id: flow for flow in platform_matrix().flows}
     assert settings.port == flows["reidentification"].port
     assert settings.nominative.port == flows["identities"].port
@@ -121,6 +130,35 @@ def test_what_passes_on_its_host_stays_out_of_its_reach() -> None:
     intake = read(ROLES / "intake" / "defaults" / "main.yml")
     for name in ("intake_deposits", "intake_transit"):
         assert any(intake[name].startswith(path.lstrip("-")) for path in hidden.split())
+
+
+def test_copies_wait_in_memory_for_the_door_which_only_reads_them() -> None:
+    folder = known()["intake_answers"]
+    assert folder.startswith("/run/")
+    settings = Settings.model_validate_json(rendered("settings.json.j2", known()))
+    assert settings.answers == Path(folder)
+    *_, line = rendered("eds-blueprint-rights.conf.j2", known()).splitlines()
+    assert line.split() == ["d", folder, "2750", "eds-intake", "eds-reidentification", "-"]
+    (hidden,) = unit("eds-blueprint-reidentification.service.j2")["InaccessiblePaths"]
+    assert not any(folder.startswith(path.lstrip("-")) for path in hidden.split())
+
+
+def test_rights_are_answered_without_the_keys_that_say_whose() -> None:
+    held = unit("eds-blueprint-rights.service.j2", eds_blueprint_confine_system_calls=True)
+    assert held["User"] == held["Group"] == ["eds-intake"]
+    assert held["ExecStart"][0].endswith("eds.pyz answer-rights")
+    assert {given.partition(":")[0] for given in held["LoadCredential"]} == {
+        "host.crt",
+        "host.key",
+        "root_ca.crt",
+    }
+    assert held["ReadWritePaths"] == [f"{known()['intake_transit']} {known()['intake_answers']}"]
+    assert held["CapabilityBoundingSet"] == [""]
+    # The memory of the host is not theirs alone.
+    assert held["LimitFSIZE"] == ["512M"]
+    # Every minute, and the journal holds what it said alone.
+    assert held["SyslogLevel"] == held["LogLevelMax"] == ["notice"]
+    assert unit("eds-blueprint-rights.timer.j2")["OnCalendar"] == ["minutely"]
 
 
 def test_it_reads_its_keys_and_cannot_change_them() -> None:

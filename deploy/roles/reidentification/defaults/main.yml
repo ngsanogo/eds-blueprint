@@ -10,6 +10,12 @@ reidentification_name: "{{ groups['intake'] | first }}"
 reidentification_port: 443
 reidentification_url: "https://{{ reidentification_name }}"
 
+# How many days the team has to hand over the copy of their data someone asked
+# for. The CNIL gives eight for health data, and two months when they are more
+# than five years old: whether that holds here is for the establishment's
+# data-protection officer to say (ADR 31).
+reidentification_copy_within_days: 8
+
 # The service's account, and what its certificate names: the nominative zone's
 # database lets in, as the team, who shows that one (role `database`).
 reidentification_account: eds-reidentification

@@ -11,7 +11,7 @@ import asyncio
 import ssl
 from collections.abc import Callable
 from contextlib import suppress
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from urllib.parse import urlsplit
 
@@ -20,6 +20,7 @@ import uvicorn
 from psycopg import Connection
 
 from eds.database import DATABASES
+from eds.intake.answers import Answers
 from eds.nominative.keys import Keys
 from eds.reidentification.address import BACK
 from eds.reidentification.app import Door, Walls, say
@@ -102,7 +103,9 @@ def door(settings: Settings, keys: Callable[[], Keys], provider: Provider | None
         sessions=Sessions(provider, clock),
         connect=connector(settings),
         keys=keys,
+        answers=Answers(settings.answers),
         numberings=settings.numberings,
+        copy_within=timedelta(days=settings.copy_within_days),
         clock=clock,
         provider=f"{asked.scheme}://{asked.netloc}",
         host=at.netloc,

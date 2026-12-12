@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Demande n° {{ request.number }}{% endblock %}
+{% block head %}
+{% if look_again %}<meta http-equiv="refresh" content="{{ every }}; url=/demandes/{{ request.number }}?vue={{ look_again }}">{% endif %}
+{% endblock %}
 {% block content %}
 <h1>Demande n° {{ request.number }}</h1>
 {% if request.accepted is none and is_open %}
@@ -15,12 +18,27 @@
 {% endif %}
 <dl class="fiche">
 <dt>Motif</dt><dd>{{ purposes[request.purpose].label }}</dd>
+{% if request.claim %}
+<dt>Objet</dt><dd>{{ claims[request.claim].label }}</dd>
+<dt>Reçue</dt><dd>le {{ request.received_on | day }}, réponse due le {{ request | due(copy_within) | day }}</dd>
+{% endif %}
 <dt>Référence</dt><dd>{{ request.reference }}</dd>
 <dt>Enregistrée</dt><dd>par {{ request.recorded_by }}, le {{ request.recorded_at | moment }}</dd>
 {% if request.decided_by %}
 <dt>Décidée</dt><dd>par {{ request.decided_by }}, le {{ request.decided_at | moment }}</dd>
 {% endif %}
+{% if request.exercise and request.exercise.done_at %}
+<dt>{{ "Copie préparée" if request.claim.value == "access" else "Exécutée" }}</dt><dd>le {{ request.exercise.done_at | moment }}, pour {{ request.exercise.people | people }} {{ "connues" if request.exercise.people > 1 else "connue" }} de l’entrepôt</dd>
+{% endif %}
+{% if request.exercise and request.exercise.handed_at %}
+<dt>Copie téléchargée</dt><dd>par {{ request.recorded_by }}, le {{ request.exercise.handed_at | moment }}</dd>
+{% endif %}
 </dl>
+{% if request.claim and request.accepted is false %}
+<p class="chapeau">Il reste à répondre avant le {{ request | due(copy_within) | day }}&nbsp;: dites pourquoi la demande est refusée, et que la personne peut saisir la CNIL ou un juge.</p>
+{% elif request.claim and request.claim.value != "access" and request.answered_at %}
+<p class="chapeau">Il reste à dire à la personne, avant le {{ request | due(copy_within) | day }}, que c’est fait.</p>
+{% endif %}
 <h2>{{ request.people | people }}</h2>
 {% if named %}
 <ul class="personnes">
@@ -42,9 +60,35 @@
 <form class="decision" method="post" action="/demandes/{{ request.number }}/ouverture">
 <input type="hidden" name="jeton" value="{{ session.token }}">
 <h2>Consulter les identités</h2>
-<p>Chaque consultation est écrite au registre, avec votre nom.</p>
-<p class="actions"><button class="principal">Consulter</button></p>
+<p>{% if must_look %}Vérifiez que ce sont bien celles des personnes qui ont écrit&nbsp;: la suite de la demande s’ouvre après. {% endif %}Chaque consultation est écrite au registre, avec votre nom.</p>
+<p class="actions"><button{% if not request.claim or request.exercise is none %} class="principal"{% endif %}>Consulter</button></p>
 </form>
+{% if request.claim and request.exercise is none and not must_look %}
+<form class="decision" method="post" action="/demandes/{{ request.number }}/execution">
+<input type="hidden" name="jeton" value="{{ session.token }}">
+{% with claim = claims[request.claim] %}
+<h2>{{ claim.label }}</h2>
+<p>{{ claim.about }} {{ claim.before }}</p>
+{% if claim.final %}
+<label class="choix"><input type="checkbox" name="definitif" value="oui" required><span>{{ claim.final }}</span></label>
+{% endif %}
+<p class="actions"><button{% if claim.final %} class="grave"{% endif %}>{{ claim.action }}</button></p>
+{% endwith %}
+</form>
+{% elif waits %}
+<div class="decision" role="status">
+<h2>{{ claims[request.claim].doing }}</h2>
+<p>{% if look_again %}Cette page se met à jour seule.{% else %}Cela dure plus que prévu. Si rien ne change, prévenez l’équipe technique.{% endif %}</p>
+{% if not look_again %}<p class="actions"><a class="bouton" href="/demandes/{{ request.number }}">Regarder de nouveau</a></p>{% endif %}
+</div>
+{% elif request.claim and request.claim.value == "access" and request.exercise %}
+<form class="decision" method="post" action="/demandes/{{ request.number }}/copie">
+<input type="hidden" name="jeton" value="{{ session.token }}">
+<h2>La copie est prête</h2>
+<p>Elle porte {{ "le nom des personnes et leurs données de santé, réunis dans un seul document" if request.people > 1 else "le nom de la personne et ses données de santé" }}&nbsp;: remettez-la à qui l’a demandée et à personne d’autre, puis supprimez-la de ce poste. Joignez-y ce que l’entrepôt ne sait pas&nbsp;: à quoi il sert, qui y a accès, combien de temps les données y sont gardées, les autres droits de la personne et comment saisir la CNIL. Chaque téléchargement est écrit au registre, avec votre nom.</p>
+<p class="actions"><button class="principal">Télécharger la copie</button></p>
+</form>
+{% endif %}
 {% elif mine and is_open and request.accepted is none %}
 <p class="chapeau">Une autre personne de l’équipe doit maintenant l’accepter. Elle la trouvera à l’accueil.</p>
 {% endif %}

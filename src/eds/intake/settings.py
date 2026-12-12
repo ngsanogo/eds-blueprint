@@ -36,6 +36,8 @@ class Settings(Model):
     account: str
     largest_gib: int = Field(ge=1)
     catalogue: Path
+    # Where the copies of their data people asked for wait to be handed over.
+    answers: Path
     databases: Servers
 
     @property

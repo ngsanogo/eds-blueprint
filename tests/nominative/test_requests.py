@@ -13,6 +13,7 @@ from psycopg import Connection, errors
 from eds.nominative.correspondence import Correspondence, Newcomer, Pseudonym
 from eds.nominative.keys import Keys
 from eds.nominative.requests import (
+    Claim,
     Named,
     Purpose,
     Reason,
@@ -26,7 +27,7 @@ from eds.nominative.requests import (
     requests,
 )
 from tests.databases import waits
-from tests.nominative.asking import ASKS, DECIDES, look_up
+from tests.nominative.asking import ASKS, DECIDES, RECEIVED, claim, look_up
 from tests.nominative.conftest import Open
 
 WRITES, READS = "eds_pseudonymisation", "eds_reidentification"
@@ -191,6 +192,8 @@ def test_someone_exercising_their_rights_is_found_by_who_they_are(table: Table) 
             Purpose.EXERCISE_OF_RIGHTS,
             "D-1",
             pseudonyms=[table.first],
+            claim=Claim.ACCESS,
+            received_on=RECEIVED,
         )
     for purpose in FROM_PSEUDONYMS:
         (found,) = look_up(table.team, table.keys, purpose, pseudonyms=[table.first])
@@ -201,15 +204,8 @@ def test_someone_exercising_their_rights_is_found_by_who_they_are(table: Table) 
 
 def test_the_second_person_sees_whom_it_is_about(table: Table) -> None:
     people = [Named(HOSPITAL, "IPP2"), Named("elsewhere", "IPP2")]
-    by_number = ask(
-        table.team,
-        table.keys,
-        ASKS,
-        Purpose.EXERCISE_OF_RIGHTS,
-        "D-1",
-        # Named twice, they are one.
-        people=[*people, people[0]],
-    )
+    # Named twice, they are one.
+    by_number = claim(table.team, table.keys, [*people, people[0]])
     by_pseudonym = table.ask(table.second, table.first, table.second)
     assert list(named(table.team, table.keys, by_number)) == people
     assert list(named(table.team, table.keys, by_pseudonym)) == [table.second, table.first]
@@ -227,6 +223,8 @@ def test_the_register_says_who_asked_why_and_who_accepted(table: Table) -> None:
         accepted,
         Purpose.HEALTH_RISK,
         "D-1",
+        None,
+        None,
         1,
         ASKS,
         first.recorded_at,
@@ -234,19 +232,13 @@ def test_the_register_says_who_asked_why_and_who_accepted(table: Table) -> None:
         first.decided_at,
         True,
         first.decided_at + timedelta(days=7),
+        None,
     )
 
 
 def test_someone_unknown_is_missing_from_the_answer_and_it_is_written_down(table: Table) -> None:
     request = table.ask(table.first, Pseudonym("0" * 32))
-    nobody = ask(
-        table.team,
-        table.keys,
-        ASKS,
-        Purpose.EXERCISE_OF_RIGHTS,
-        "D-2",
-        people=[Named(HOSPITAL, "IPP-UNKNOWN")],
-    )
+    nobody = claim(table.team, table.keys, [Named(HOSPITAL, "IPP-UNKNOWN")])
     for one in (request, nobody):
         table.decide(one)
     assert table.open(request) == ["IPP1"]
@@ -259,7 +251,7 @@ def test_a_request_needs_a_purpose_of_the_referentiel_a_reference_and_someone(
 ) -> None:
     """Whoever speaks to the database itself is refused too."""
     asks = (
-        "select correspondence.ask(%s, %s, %s, array[%s]::bytea[], '{}', '{}', '{}', "
+        "select correspondence.ask(%s, %s, %s, null, null, array[%s]::bytea[], '{}', '{}', '{}', "
         "(select mark from correspondence.sealed_with))"
     )
     someone = bytes.fromhex(table.first)

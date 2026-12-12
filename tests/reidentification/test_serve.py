@@ -55,6 +55,8 @@ def settings(root: Root) -> Settings:
             "keys": root.folder / "keys.json",
             "nominative": {"host": "127.0.0.1", "port": 9},
             "numberings": ["hopital-exemple"],
+            "answers": root.folder / "answers",
+            "copy_within_days": 8,
         }
     )
 

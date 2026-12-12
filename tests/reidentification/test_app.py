@@ -84,6 +84,8 @@ def test_someone_exercising_their_rights_is_named_by_their_number(house: House) 
         reference="COURRIER-12",
         numerotation=HOSPITAL,
         personnes=" IPP-3 \n\n IPP-3\nIPP-UNKNOWN",
+        objet="access",
+        recue="2026-11-30",
     )
     assert status == 303
     page = second.read(where)
