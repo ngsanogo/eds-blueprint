@@ -2,8 +2,9 @@
 
 It is the one path from a source to the warehouse: what the check refuses
 goes no further, what it accepts loses whoever it names in the nominative
-zone, and what is left is loaded. The source is answered, and the deposit
-removed, as soon as its fate is known.
+zone, and what is left is loaded. Whoever opposes being in the warehouse is
+taken out of it before that, and stays out. The source is answered, and the
+deposit removed, as soon as its fate is known.
 
 When the platform is at fault (a database that does not answer, keys that
 are not there), the deposit waits for the next run, and those of the same
@@ -27,8 +28,9 @@ from eds.intake.pseudonymise import UnknownIdentifierError, pseudonymise
 from eds.intake.settings import Servers
 from eds.intake.sources import Catalogue
 from eds.intake.transit import Places, Said, order, sent_as, taken_as, write_report
+from eds.nominative.correspondence import forgotten
 from eds.nominative.keys import Keys, KeysError
-from eds.warehouse.loading import LoadRefusedError, load
+from eds.warehouse.loading import LoadRefusedError, forget, load
 
 # Opens the database of a zone, as the account this service signs in as there.
 type Connect = Callable[[str], Connection]
@@ -89,17 +91,21 @@ def _load(
         return report, f"refused ({rules})"
     with connect("nominative") as nominative:
         pseudonymised = pseudonymise(checked, nominative, keys)
+        gone = forgotten(nominative)
     try:
         with connect("warehouse") as warehouse:
+            # Apart from what follows: it is done even when the deposit is refused below.
+            forget(gone, warehouse)
             loaded = load(pseudonymised, warehouse)
     except LoadRefusedError as refused:
         refusals = (Refusal(rule=refused.rule),)
         return report.model_copy(update={"refusals": refusals}), f"refused ({refused.rule})"
     rows = sum(loaded.rows.values())
-    return (
-        report.model_copy(update={"loaded_at": clock()}),
-        f"loaded, {rows} rows about {loaded.people} people",
-    )
+    opposed = pseudonymised.tally.opposed_people
+    fate = f"loaded, {rows} rows about {loaded.people} people"
+    if opposed:
+        fate += f", {opposed} set aside who oppose it"
+    return report.model_copy(update={"loaded_at": clock(), "opposed": opposed}), fate
 
 
 def load_taken(

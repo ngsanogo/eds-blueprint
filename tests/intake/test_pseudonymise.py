@@ -15,7 +15,7 @@ from psycopg import Connection
 
 from eds.intake import pseudonymise as module
 from eds.intake.deposit import RefusedDepositError, read_manifest
-from eds.intake.dictionary import PATIENT, STAY, Reaches
+from eds.intake.dictionary import OPPOSITION, PATIENT, STAY, Reaches
 from eds.intake.example import SOURCE
 from eds.intake.pseudonymise import (
     Kept,
@@ -84,7 +84,7 @@ def test_every_row_kept_leaves_with_pseudonyms_that_still_link_it(
     deposit: Deposit, intake: Connection, keys: Keys
 ) -> None:
     given = pseudonymise(deposit.check(), intake, keys)
-    assert [table.id for table in given.tables] == [t.id for t in deposit.dictionary.tables]
+    assert [table.id for table in given.tables] == [t.id for t in deposit.dictionary.reaching]
     assert (given.source, given.deposit) == (SOURCE, deposit.folder.name)
     assert given.extracted_at == read_manifest(deposit.folder).extracted_at
     people = {row["patient_id"] for row in rows_of(given, PATIENT)}
@@ -151,7 +151,10 @@ def test_a_deposit_filed_again_changes_nothing(
     first = pseudonymise(deposit.check(), intake, keys)
     people, stays = len(deposit.rows(PATIENT)), len(deposit.rows(STAY))
     professionals = len({row["prescripteur_rpps"] for row in deposit.rows("prescription")})
-    assert first.tally == Tally(new_people=people, new_stays=stays, new_professionals=professionals)
+    words = len(deposit.rows(OPPOSITION))
+    assert first.tally == Tally(
+        new_people=people, new_stays=stays, new_professionals=professionals, new_words=words
+    )
     again = pseudonymise(deposit.check(), intake, keys)
     assert again.tally == Tally(
         known_people=people, known_stays=stays, known_professionals=professionals
@@ -191,7 +194,7 @@ def test_a_source_already_pseudonymised_gets_new_pseudonyms(
         for row in rows:
             row["patient_id"] = theirs[row["patient_id"]]
 
-    for table in deposit.dictionary.tables:
+    for table in deposit.dictionary.reaching:
         if "patient_id" in table.by_id:
             deposit.change(table.id, rename)
     given = pseudonymise(deposit.check(), intake, keys)

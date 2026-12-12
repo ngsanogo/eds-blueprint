@@ -236,6 +236,15 @@ GIVEN_MEANING = (
     "(select count(*) from omop.person "
     "where gender_concept_id = 0 and gender_source_value in ('h', 'f'));"
 )
+# The pseudonyms the nominative zone has forgotten, and those the warehouse still holds.
+FORGOTTEN = "select encode(pseudonym, 'hex') from correspondence.forgotten"
+STILL_HELD = (
+    "with gone as (select decode(given, 'hex') as pseudonym from unnest(%s::text[]) as given) "
+    "select (select count(*) from core.person join gone using (pseudonym)) "
+    "+ (select count(*) from core.stay join gone using (pseudonym))"
+)
+# How many times that is asked before it is told, and how far apart.
+ASKED_AGAIN, APART_SECONDS = 3, 10.0
 # The service of the intake zone, and what is asked of systemd about it.
 INTAKE_UNITS = (
     "eds-blueprint-deposits.service",
@@ -1657,6 +1666,42 @@ def unit_properties(name: str) -> dict[str, str]:
     return dict(line.split("=", 1) for line in said if "=" in line)
 
 
+def still_held(intake: dict[str, Any]) -> dict[str, int]:
+    """How many pseudonyms stand for nobody any more, and how many the warehouse still holds.
+
+    Asked as the service asks: no other host comes to both databases. What a
+    deposit has just had forgotten may be on its way out: asked again a few
+    times before it is told.
+    """
+    # Only the hosts that load deposits have it.
+    import psycopg
+
+    databases = json.loads(Path(intake["configured"]).read_text(encoding="utf-8"))["databases"]
+    certificate = Path(intake["certificate"])
+
+    def ask(zone: str, account: str, question: str, *given: Any) -> list[tuple[Any, ...]]:
+        with psycopg.connect(
+            **databases[zone],
+            dbname=zone,
+            user=account,
+            sslmode="verify-full",
+            sslrootcert=str(certificate / "root_ca.crt"),
+            sslcert=str(certificate / "host.crt"),
+            sslkey=str(certificate / "host.key"),
+            connect_timeout=10,
+        ) as connection:
+            return connection.execute(question.encode(), given).fetchall()
+
+    forgotten = [row[0] for row in ask("nominative", "eds_pseudonymisation", FORGOTTEN)]
+    held = 0
+    for _ in range(ASKED_AGAIN):
+        ((held,),) = ask("warehouse", "eds_loading", STILL_HELD, forgotten)
+        if not held:
+            break
+        time.sleep(APART_SECONDS)
+    return {"forgotten": len(forgotten), "held": held}
+
+
 def intake_state(intake: dict[str, Any]) -> dict[str, Any]:
     """Where deposits pass, who gets at them, and what the service that loads them runs with."""
     deposits, transit = Path(intake["deposits"]), Path(intake["transit"])
@@ -1686,6 +1731,7 @@ def intake_state(intake: dict[str, Any]) -> dict[str, Any]:
         "units": units,
         "keys": kept_in_memory(Path(intake["keys"])),
         "certificate": closed_to_others(Path(intake["certificate"], "host.key")),
+        "forgotten": still_held(intake),
     }
 
 

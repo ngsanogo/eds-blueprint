@@ -11,4 +11,5 @@
       settings: "{{ intake_door }}"
       keys: "{{ intake_keys }}"
       certificate: "{{ intake_certificate }}"
+      configured: "{{ intake_settings }}"
       door: "{{ intake_definition }}"

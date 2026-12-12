@@ -195,7 +195,7 @@ def test_every_kind_of_record_says_how_it_was_recorded(
 def test_the_product_writes_no_concept_number() -> None:
     folder = Path(__file__).parents[2] / "src/eds/warehouse/transforms"
     files = sorted(folder.glob("*.sql"))
-    assert len(files) == 4
+    assert len(files) == 6
     for file in files:
         text = "\n".join(
             line.partition("--")[0] for line in file.read_text(encoding="utf-8").splitlines()

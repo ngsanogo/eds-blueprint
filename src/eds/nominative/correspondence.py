@@ -7,6 +7,10 @@ compute one from the other, whatever they know, without this table.
 Two people who come to this table have different rights (`migrations/`):
 whoever pseudonymises a deposit files identities and cannot read them back;
 whoever re-identifies says why, and the database writes it down first.
+
+Beside it is the register of those who oppose being in the warehouse. They
+get no pseudonym and their identity is not kept. If they had one, it is
+forgotten here, and remembered as one the warehouse must not hold.
 """
 
 from __future__ import annotations
@@ -53,6 +57,22 @@ class Newcomer(NamedTuple):
     verified_on: date
 
 
+class Word(NamedTuple):
+    """What someone said of being in the warehouse: that they oppose it, or no longer do."""
+
+    identifier: str
+    opposes: bool
+    channel: str
+    said_on: date
+
+
+class Forgotten(NamedTuple):
+    """The pseudonyms that stand for nobody any more."""
+
+    people: tuple[Pseudonym, ...]
+    stays: tuple[Pseudonym, ...]
+
+
 class Person(NamedTuple):
     """Someone looked up, for a purpose."""
 
@@ -75,6 +95,13 @@ class Tally:
     moved_stays: int = 0
     new_professionals: int = 0
     known_professionals: int = 0
+    # What people said of being in the warehouse, that the register did not have.
+    new_words: int = 0
+    # People of the deposit who oppose it: nothing of theirs is given.
+    opposed_people: int = 0
+    # People, then stays of others, who had a pseudonym until then.
+    forgotten_people: int = 0
+    forgotten_stays: int = 0
 
 
 def _drawn() -> bytes:
@@ -114,6 +141,61 @@ class Correspondence:
     def _known(self, query: LiteralString, marks: Iterable[bytes]) -> dict[bytes, tuple[Any, ...]]:
         rows = self.connection.execute(query, [list(marks)]).fetchall()
         return {row[0]: row[1:] for row in rows}
+
+    def words(self, numbering: str, source: str, batch: Sequence[Word]) -> None:
+        """Adds what these people said to the register, once each."""
+        marks = {one: self.keys.mark("person", numbering, one.identifier) for one in batch}
+        rows = self.connection.execute(
+            "select mark, said_on, opposes, channel from correspondence.opposition "
+            "where source = %s and mark = any(%s)",
+            [source, list(set(marks.values()))],
+        ).fetchall()
+        known = set(rows)
+        new = [
+            (mark, self.keys.seal(one.identifier, "opposition", mark), one)
+            for one, mark in marks.items()
+            if (mark, one.said_on, one.opposes, one.channel) not in known
+        ]
+        if new:
+            self.connection.execute(
+                "insert into correspondence.opposition "
+                "(numbering, source, mark, identifier, opposes, channel, said_on) "
+                "select %s, %s, * "
+                "from unnest(%s::bytea[], %s::bytea[], %s::boolean[], %s::text[], %s::date[])",
+                [
+                    numbering,
+                    source,
+                    [mark for mark, _, _ in new],
+                    [sealed for _, sealed, _ in new],
+                    [one.opposes for _, _, one in new],
+                    [one.channel for _, _, one in new],
+                    [one.said_on for _, _, one in new],
+                ],
+            )
+        self.tally.new_words += len(new)
+
+    def forget_opposed(self) -> None:
+        """Forgets whoever opposes and had a pseudonym, with their identity and their stays."""
+        row = self.connection.execute("select correspondence.forget_opposed()").fetchone()
+        self.tally.forgotten_people += int(row[0]) if row else 0
+
+    def opposed(self, numbering: str, identifiers: Iterable[str]) -> frozenset[str]:
+        """Those of these people who oppose being in the warehouse."""
+        marks = {self.keys.mark("person", numbering, one): one for one in identifiers}
+        found = self._known("select mark from correspondence.opposed where mark = any(%s)", marks)
+        self.tally.opposed_people += len(found)
+        return frozenset(marks[mark] for mark in found)
+
+    def forget_stays(self, numbering: str, batch: Sequence[tuple[str, str]]) -> None:
+        """Forgets these stays, each given with the number of its patient, who opposes."""
+        row = self.connection.execute(
+            "select correspondence.forget_stays_of_opposed(%s::bytea[], %s::bytea[])",
+            [
+                [self.keys.mark("stay", numbering, stay) for stay, _ in batch],
+                [self.keys.mark("person", numbering, patient) for _, patient in batch],
+            ],
+        ).fetchone()
+        self.tally.forgotten_stays += int(row[0]) if row else 0
 
     def people(self, numbering: str, batch: Sequence[Newcomer]) -> dict[str, Pseudonym]:
         """The pseudonym of each, whose identity is filed when it is new or newly checked."""
@@ -228,6 +310,15 @@ class Correspondence:
             number: Pseudonym((known[mark][0] if mark in known else drawn[mark]).hex())
             for mark, number in marks.items()
         }
+
+
+def forgotten(connection: Connection) -> Forgotten:
+    """Every pseudonym the warehouse must not hold, whenever it was forgotten."""
+    rows = connection.execute("select pseudonym, was from correspondence.forgotten").fetchall()
+    held: dict[str, list[Pseudonym]] = {"person": [], "stay": []}
+    for pseudonym, was in rows:
+        held[was].append(Pseudonym(pseudonym.hex()))
+    return Forgotten(people=tuple(held["person"]), stays=tuple(held["stay"]))
 
 
 def consult(

@@ -20,6 +20,7 @@ from eds.intake.deposit import Rule
 from eds.intake.dictionary import DataField, Dictionary, Reaches, Table
 from eds.intake.pseudonymise import Kept, PseudonymisedDeposit
 from eds.intake.values import Kind
+from eds.nominative.correspondence import Forgotten
 from eds.warehouse.omop import LOCK, count_touched, transform
 
 _TYPES = {Kind.DATE: "date", Kind.MOMENT: "timestamp", Kind.NUMBER: "numeric"}
@@ -58,7 +59,7 @@ def _type(column: DataField) -> str:
 
 def _receive(connection: Connection, dictionary: Dictionary) -> None:
     """One empty table for each of the dictionary's, for this transaction alone."""
-    for table in dictionary.tables:
+    for table in dictionary.reaching:
         columns = sql.SQL(", ").join(
             sql.SQL("{} {}").format(sql.Identifier(column.id), sql.SQL(_type(column)))
             for column in table.reaching
@@ -144,3 +145,38 @@ def load(given: PseudonymisedDeposit, connection: Connection) -> Loaded:
         transform(connection, "0_kinds.sql", "1_core.sql", "2_concepts.sql", "3_omop.sql")
         people = count_touched(connection)
     return Loaded(source=given.source, deposit=given.deposit, rows=rows, people=people)
+
+
+def forget(gone: Forgotten, connection: Connection) -> int:
+    """Takes out of the warehouse whatever it holds of these people and stays.
+
+    Returns how many people and stays it still held. To be told everyone who
+    was ever forgotten, each time: a warehouse restored from a backup holds
+    again whoever was taken out of it since.
+    """
+    with connection.transaction():
+        connection.execute("select pg_advisory_xact_lock(%s)", [LOCK])
+        connection.execute("create temp table forgotten (pseudonym bytea, was text) on commit drop")
+        for was, pseudonyms in (("person", gone.people), ("stay", gone.stays)):
+            connection.execute(
+                "insert into forgotten select decode(given, 'hex'), %s from unnest(%s::text[]) "
+                "as given",
+                [was, list(pseudonyms)],
+            )
+        connection.execute("analyze forgotten")
+        row = connection.execute(
+            "select (select count(*) from core.person join forgotten using (pseudonym) "
+            "where was = 'person') + (select count(*) from core.stay "
+            "join forgotten using (pseudonym) where was = 'stay')"
+        ).fetchone()
+        held = int(row[0]) if row else 0
+        if held:
+            transform(
+                connection,
+                "0_kinds.sql",
+                "1_forget.sql",
+                "2_concepts.sql",
+                "3_omop.sql",
+                "4_forgotten.sql",
+            )
+    return held

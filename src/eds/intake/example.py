@@ -28,7 +28,16 @@ from typing import IO, Any, NamedTuple
 import yaml
 
 from eds.intake.deposit import FORMAT, MANIFEST, VERSION, DeclaredTable, Manifest
-from eds.intake.dictionary import Dictionary
+from eds.intake.dictionary import (
+    CHANNEL,
+    NO_LONGER,
+    OPPOSES,
+    OPPOSITION,
+    SAID_ON,
+    SAYS,
+    WHO,
+    Dictionary,
+)
 from eds.intake.values import ins_key, mod10
 
 SOURCES = "sources.yaml"
@@ -336,6 +345,18 @@ class _Hospital:
             date_recueil=begins[-1 if died is None else 0].date().isoformat(),
         )
 
+    def oppositions(self) -> None:
+        """Two people this deposit says nothing else of: one opposes, the other no longer does."""
+        for who, says, channel, days in (
+            ("IPP9000001", OPPOSES, "formulaire", 12),
+            ("IPP9000002", OPPOSES, "courrier", 200),
+            ("IPP9000002", NO_LONGER, "guichet", 30),
+        ):
+            said_on = (self.until - timedelta(days=days)).date().isoformat()
+            self.tables[OPPOSITION].put(
+                **{WHO: who, SAYS: says, CHANNEL: channel, SAID_ON: said_on}
+            )
+
     def _stay(self, patient_id: str, situation: Situation, begin: datetime) -> datetime | None:
         """Writes one stay and what was done in it; says when the patient died, if they did."""
         draw = self.draw
@@ -488,6 +509,7 @@ def write_example(
         )
         for number in range(1, patients + 1):
             hospital.patient(number)
+        hospital.oppositions()
     finally:
         for file in files.values():
             file.close()

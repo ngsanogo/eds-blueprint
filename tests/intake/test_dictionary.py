@@ -14,6 +14,7 @@ from eds.intake.deposit import FORMAT, MANIFEST, VERSION, DeclaredTable, Manifes
 from eds.intake.dictionary import (
     CATEGORIES,
     NAMES_SOMEONE,
+    OPPOSITION,
     Category,
     Dictionary,
     Reaches,
@@ -91,7 +92,9 @@ def test_an_identity_is_whole_in_the_nominative_zone() -> None:
     never = {f.id for t in platform_dictionary().tables for f in t.fields} - {
         f.id for t in platform_dictionary().tables for f in t.reaching
     }
-    assert never == {"nom", "prenom", "ins"}
+    assert never == {"nom", "prenom", "ins"} | {"sens", "canal", "date_parole"}
+    # What patients say of being there goes to the register of oppositions.
+    assert platform_dictionary().by_id[OPPOSITION].reaching == ()
 
 
 def _set(table: str, name: str, **values: Any) -> Callable[[dict[str, Any]], object]:
@@ -120,6 +123,16 @@ def _set(table: str, name: str, **values: Any) -> Callable[[dict[str, Any]], obj
         (_set("sejour", "patient_id", required=False), "a `sejour` names its `patient`"),
         (_set("mesure", "valeur", reaches="never"), "`mesure.valeur` would be lost"),
         (lambda said: said["tables"][2].update(key="sejour_id"), "no other table, have a key"),
+        (_set("opposition", "sens", reaches="as-is"), "nothing of `opposition` reaches"),
+        (_set("opposition", "canal", required=False), "who opposes, what they say, how and when"),
+        (lambda said: said["tables"].pop(), "who opposes, what they say, how and when"),
+        (
+            lambda said: said["tables"][-1]["fields"].append(
+                field(said, "opposition", "canal") | {"id": "motif"}
+            ),
+            "and no more",
+        ),
+        (_set("opposition", "sens", list="sexe"), "says `opposition` or `levee`"),
         (_set("administration", "unite", **{"with": "voies"}), "given with no optional field"),
         (_set("biologie", "code_loinc", required=False), "is the unit of no analysis"),
         (_set("biologie", "valeur", comment="?"), "Extra inputs"),

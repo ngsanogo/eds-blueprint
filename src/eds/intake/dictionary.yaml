@@ -134,6 +134,22 @@ lists:
       intrathecale: Intrathécale
       enterale: Entérale, par sonde
       autre: Autre voie
+  - id: sens-opposition
+    label: Ce que dit le patient de sa présence dans l'entrepôt
+    values:
+      opposition: Il s'y oppose
+      levee: Il ne s'y oppose plus
+  - id: canal-opposition
+    label: Comment le patient l'a dit
+    values:
+      courrier: Par courrier
+      courriel: Par courriel
+      telephone: Par téléphone
+      guichet: Sur place, à un agent
+      formulaire: Par un formulaire remis avec l'information
+      professionnel: À un professionnel de santé, qui l'a coché dans le dossier
+      en-ligne: Par un service en ligne
+      autre: Par un autre moyen
   - id: unite-dose
     label: Unité d'une dose, en UCUM
     values:
@@ -276,6 +292,23 @@ tables:
 # What `code_loinc` may be in each table, with the units a value comes in. The
 # list is closed for the same reason as the fields: LOINC also codes genetic
 # tests and results rendered as text.
+
+  - id: opposition
+    label: Opposition
+    about: >-
+      Une ligne chaque fois qu'un patient dit qu'il s'oppose à figurer dans l'entrepôt, ou qu'il ne
+      s'y oppose plus, que le dépôt parle de lui par ailleurs ou non. Sa dernière parole compte,
+      quelle que soit la source ; le même jour, l'opposition l'emporte. Une ligne qui n'est plus
+      déposée n'efface rien. Rien de cette table n'entre dans l'entrepôt : elle va au registre des
+      oppositions, dans la zone nominative. Une seule ligne fautive fait refuser le dépôt, quoi que
+      le catalogue tolère.
+    collected: date_parole
+    fields:
+      - {id: patient_id, label: Identifiant permanent du patient (IPP), kind: identifier, required: true, category: identity, reaches: never}
+      - {id: sens, label: Ce que dit le patient, kind: code, list: sens-opposition, required: true, category: identity, reaches: never}
+      - {id: canal, label: Comment il l'a dit, kind: code, list: canal-opposition, required: true, category: identity, reaches: never}
+      - {id: date_parole, label: Jour où il l'a dit, kind: date, required: true, category: identity, reaches: never}
+
 analyses:
   - {table: biologie, code: 22664-7, label: Urée, group: Fonction rénale, units: [mmol/L]}
   - {table: biologie, code: 14682-9, label: Créatinine, group: Fonction rénale, units: [umol/L]}

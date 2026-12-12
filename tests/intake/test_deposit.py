@@ -20,7 +20,7 @@ from eds.intake.deposit import (
     render_report,
     years_before,
 )
-from eds.intake.dictionary import platform_dictionary
+from eds.intake.dictionary import OPPOSITION, platform_dictionary
 from tests.intake.deposits import CHECKED, EXTRACTED, Deposit
 
 SENTENCE = "Patiente vue ce jour, se dit fatiguée."
@@ -318,11 +318,31 @@ def test_a_source_allowed_some_faults_has_those_rows_set_aside(tmp_path: Path) -
     assert checked.report.accepted
     # What refers to a row set aside is set aside with it.
     for table in checked.report.tables:
+        if table.table == OPPOSITION:
+            assert table.kept == table.rows
+            continue
         kept = list(checked.rows(table.table))
         assert len(kept) == table.kept < table.rows
         assert lost["patient_id"] not in {row.get("patient_id") for row in kept}
     deposit.source["tolerated_percent"] = 1
     assert deposit.refused_for() == {Rule.TOO_MANY_FAULTS}
+
+
+def test_an_opposition_that_cannot_be_read_is_never_set_aside(tmp_path: Path) -> None:
+    """Whatever the source is allowed: nobody would know that someone opposed."""
+    deposit = Deposit(tmp_path / "example")
+    deposit.source["tolerated_percent"] = 5
+    right = deposit.rows(OPPOSITION)[0]
+    deposit.write(OPPOSITION, [right] * 99 + [right | {"date_parole": ""}])
+    report = deposit.check().report
+    assert [(refusal.rule, refusal.table) for refusal in report.refusals] == [
+        (Rule.TOO_MANY_FAULTS, OPPOSITION)
+    ]
+    # Nor is it ever too old to count.
+    deposit.write(OPPOSITION, [right | {"date_parole": "2001-01-01"}])
+    checked = deposit.check()
+    assert checked.report.accepted
+    assert len(list(checked.rows(OPPOSITION))) == 1
 
 
 @pytest.mark.parametrize("fault", [{}, {"nom": ""}])

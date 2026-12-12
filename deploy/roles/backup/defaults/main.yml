@@ -51,7 +51,7 @@ backup_components:
           WHERE realm.name = 'eds-blueprint'
   # Who is behind each pseudonym, sealed with keys that are not there.
   - id: nominative
-    what: the table of correspondence
+    what: the table of correspondence and the register of oppositions
     host: "{{ groups['nominative'] | first }}"
     dumps:
       - argv: [runuser, --user, postgres, --, pg_dump, --format=custom, nominative]
@@ -60,6 +60,7 @@ backup_components:
           SELECT (SELECT count(*) FROM public.eds_migration)
           + (SELECT count(*) FROM correspondence.person)
           + (SELECT count(*) FROM correspondence.consultation)
+          + (SELECT count(*) FROM correspondence.opposition)
   # Its vocabulary is saved as the site gave it, once, and not as millions of
   # rows every night: after a restore, the deployment applies it again.
   - id: warehouse

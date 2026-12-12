@@ -105,6 +105,51 @@ def test_a_deposit_is_removed_from_transit_as_soon_as_it_is_processed(host: Host
         assert list(folder.iterdir()) == []
 
 
+def test_whoever_opposes_leaves_the_warehouse_and_their_source_is_told_how_many(
+    host: Host,
+) -> None:
+    host.send()
+    host.load()
+    everyone = host.people()
+    who = host.deposit.rows("patient")[0]["patient_id"]
+    said_on = {"sens": "opposition", "canal": "guichet", "date_parole": "2026-11-30"}
+
+    def oppose(deposit: Deposit) -> None:
+        named(2)(deposit)
+        deposit.write("opposition", [{"patient_id": who, **said_on}])
+
+    name = host.send(oppose, "20261130-2")
+    [said] = host.load()
+    assert said.text.endswith(f"about {everyone - 1} people, 1 set aside who oppose it")
+    assert host.people() == everyone - 1
+    answer = host.answer(name)
+    assert answer.loaded_at is not None
+    assert answer.opposed == 1
+    written = (host.door.reports / f"{name}.md").read_text(encoding="utf-8")
+    assert "Patients écartés : 1, opposés à figurer dans l'entrepôt" in written
+    assert who not in written
+
+
+def test_whoever_opposes_leaves_the_warehouse_even_when_the_deposit_is_refused(
+    host: Host,
+) -> None:
+    """An older deposit loads nothing, and what it says of an opposition is no less true."""
+    host.send(named(5), "20261130-5")
+    host.load()
+    everyone = host.people()
+    who = host.deposit.rows("patient")[0]["patient_id"]
+    said_on = {"sens": "opposition", "canal": "guichet", "date_parole": "2026-11-30"}
+
+    def oppose(deposit: Deposit) -> None:
+        named(2)(deposit)
+        deposit.write("opposition", [{"patient_id": who, **said_on}])
+
+    name = host.send(oppose, "20261130-2")
+    host.load()
+    assert [refusal.rule for refusal in host.answer(name).refusals] == [Rule.LATER_ONE_LOADED]
+    assert host.people() == everyone - 1
+
+
 def test_a_source_speaks_for_itself_and_under_the_name_it_gave(host: Host) -> None:
     other = host.send(lambda one: one.manifest(lambda said: said.update(source="laboratoire")))
     host.load()

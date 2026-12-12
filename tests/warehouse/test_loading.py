@@ -222,7 +222,7 @@ def test_every_table_of_the_model_is_there(warehouse: Open) -> None:
 
 def test_what_is_kept_bears_the_dictionarys_names(warehouse: Open) -> None:
     owner = warehouse(None)
-    for table in platform_dictionary().tables:
+    for table in platform_dictionary().reaching:
         rows = owner.execute(
             "select column_name from information_schema.columns "
             "where table_schema = 'core' and table_name = %s",
@@ -238,7 +238,7 @@ def test_every_row_is_loaded_and_leads_back_to_its_deposit(
 ) -> None:
     owner = warehouse(None)
     loaded = load(pseudonymised(deposit), warehouse(LOADS))
-    came = {table.id: len(deposit.rows(table.id)) for table in deposit.dictionary.tables}
+    came = {table.id: len(deposit.rows(table.id)) for table in deposit.dictionary.reaching}
     assert (loaded.source, loaded.deposit) == ("dossier-patient", deposit.folder.name)
     assert loaded.rows == came
     assert loaded.people == came[PATIENT]
