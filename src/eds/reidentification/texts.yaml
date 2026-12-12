@@ -192,6 +192,12 @@ told:
     title: La connexion n'a pas abouti
     action: Se connecter
     text: Elle a été interrompue ou a trop attendu. Recommencez.
+  no-provider:
+    title: Le service de connexion ne répond pas
+    action: Réessayer
+    text: >-
+      Votre mot de passe et votre code ne sont pas en cause. Réessayez dans une minute ; si cela dure,
+      prévenez l'équipe technique.
 
 # What the copy of someone's data tells them, before the data.
 copy_notice:

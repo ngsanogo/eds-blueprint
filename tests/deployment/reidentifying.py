@@ -27,6 +27,7 @@ import time
 import urllib.parse
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
@@ -69,6 +70,8 @@ PEOPLE = re.compile(r"<h2>([0-9]+) personnes?</h2>")
 LABEL = re.compile(r"<th[^>]*>([^<]+)</th>")
 NUMBER = re.compile(r"<tr><td>([^<]+)</td>")
 REQUEST = re.compile(r"/demandes/([0-9]+)$")
+# How often a door whose provider does not answer is knocked at again, and after how long.
+AGAIN, AGAIN_SECONDS = 2, 5
 
 
 @dataclass(frozen=True)
@@ -200,6 +203,13 @@ class Visitor:
         self.fill(username=person.name, password=person.password)
         second = self.where()
         self.fill(otp=code_at(person.seed, CODE, time.time()))
+        # The provider may have been taking a renewed certificate. It knows
+        # them now; a door that refuses them says something else.
+        for _ in range(AGAIN):
+            if self.page.status != HTTPStatus.SERVICE_UNAVAILABLE:
+                break
+            time.sleep(AGAIN_SECONDS)
+            self.visit()
         return {"asked": [first, second], "ends": self.where(), "status": self.page.status}
 
 

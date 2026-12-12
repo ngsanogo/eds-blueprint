@@ -114,6 +114,17 @@ def test_nobody_gets_anything_before_signing_in(house: House) -> None:
     assert consulted(house) == []
 
 
+def test_a_provider_that_does_not_answer_is_not_the_persons_fault(house: House) -> None:
+    """They may try again at once, and the operator finds why."""
+    one = house.browser()
+    state = one.get("/entree").headers["location"].partition("state=")[2]
+    told = one.get("/retour", params={"state": state, "code": "silent"})
+    assert told.status_code == 503
+    assert "Votre mot de passe et votre code ne sont pas en cause." in plain(told)
+    assert 'href="/entree"' in told.text
+    assert house.said == ["nobody signed in: the provider does not answer: TimeoutError"]
+
+
 def test_who_lacks_the_profile_is_turned_away_and_it_is_written_down(house: House) -> None:
     browser = house.browser()
     state = browser.get("/entree").headers["location"].partition("state=")[2]

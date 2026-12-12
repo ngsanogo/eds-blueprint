@@ -66,7 +66,13 @@ from eds.reidentification import forms
 from eds.reidentification.address import BACK
 from eds.reidentification.document import identity_value, parts
 from eds.reidentification.forms import FormError, Line
-from eds.reidentification.signin import Session, Sessions, SignInError, TurnedAwayError
+from eds.reidentification.signin import (
+    NoAnswerError,
+    Session,
+    Sessions,
+    SignInError,
+    TurnedAwayError,
+)
 from eds.reidentification.texts import french, texts
 from eds.reidentification.workbook import MEDIA_TYPE, workbook
 
@@ -372,6 +378,9 @@ class Door:
             answer: Response = self._told(
                 "turned-away", status=403, again=self.sessions.provider.leave(turned.proof)
             )
+        except NoAnswerError as error:
+            say(f"nobody signed in: {error}")
+            answer = self._told("no-provider", status=503, again="/entree")
         except SignInError as error:
             say(f"nobody signed in: {error}")
             answer = self._told("not-signed-in", status=400, again="/entree")
