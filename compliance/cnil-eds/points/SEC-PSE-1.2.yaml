@@ -9,18 +9,32 @@ allows_na: false
 type: technical
 component: pseudonymisation
 phase: 2
-state: planned
+state: partial
+response: >-
+  Un numéro de patient reçoit un pseudonyme la première fois qu'un dépôt le porte, et le garde à
+  chaque dépôt suivant, de la même source ou d'une autre qui use de la même numérotation. La table
+  de correspondance mène du pseudonyme à l'identité et de l'identité au pseudonyme.
 planned: >-
-  Chaque personne recevra un pseudonyme unique, stable d'un chargement à l'autre ; la table de
-  correspondance, en zone nominative, reliera pseudonyme et identité.
+  L'entrepôt ne connaîtra chaque personne que par ce pseudonyme ; la table de correspondance sera
+  installée en zone nominative.
 proofs:
 - id: pseudonym-unique-and-stable
   scope: product
   claim: >-
     Chaque personne reçoit un pseudonyme unique, identique d'un chargement à l'autre.
-  test: null
+  test: tests/nominative/test_correspondence.py::test_someone_keeps_the_pseudonym_they_were_first_given
+- id: pseudonym-shared-by-a-numbering
+  scope: product
+  claim: >-
+    Deux sources qui usent de la même numérotation désignent la même personne par le même
+    pseudonyme ; deux numérotations ne se confondent jamais.
+  test: tests/intake/test_pseudonymise.py::test_sources_of_one_numbering_speak_of_the_same_people
 - id: correspondence-round-trip
   scope: product
   claim: >-
     La table de correspondance permet de retrouver l'identité à partir du pseudonyme, et réciproquement.
+  test: tests/nominative/test_correspondence.py::test_the_table_leads_from_a_person_to_their_pseudonym_and_back
+- id: pseudonymised-before-load
+  scope: product
+  claim: Le chargeur de l'entrepôt ne reçoit que des enregistrements déjà pseudonymisés.
   test: null

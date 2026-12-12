@@ -429,6 +429,7 @@ def example_catalogue(dictionary: Dictionary) -> dict[str, Any]:
                 "label": "Dossier patient informatisé (exemple fictif)",
                 "nature": "care-record",
                 "justification": "Données inventées, pour essayer le format de dépôt.",
+                "numbering": "hopital-exemple",
                 "tables": [table.id for table in dictionary.tables],
             }
         ]

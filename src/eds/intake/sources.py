@@ -41,6 +41,10 @@ class Source(Model):
     nature: Nature
     # Why the warehouse needs it: what the steering committee validates.
     justification: Text
+    # Who gave its patients and stays their numbers. Two sources that name the
+    # same numbering mean the same patient by the same number, and their data
+    # meets in the warehouse; under two names, it never does.
+    numbering: Slug
     tables: tuple[Slug, ...] = Field(min_length=1)
     # A research only: the protocol, and the last day its data may be kept.
     protocol: Text | None = None
@@ -139,9 +143,12 @@ def render_catalogue(catalogue: Catalogue) -> str:
         "Seules ces sources alimentent l'entrepôt : un dépôt d'une autre source est refusé, de "
         "même qu'un dépôt d'une recherche dont la durée de conservation est passée.",
         "",
-        "| Source | Nature | Justification | Tables déposées | Conservation "
+        "Un même numéro désigne le même patient, ou le même séjour, dans toutes les sources d'une "
+        "même numérotation, et dans elles seules.",
+        "",
+        "| Source | Nature | Justification | Numérotation | Tables déposées | Conservation "
         "| Lignes fautives tolérées |",
-        "| --- | --- | --- | --- | --- | --- |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for source in catalogue.sources:
         nature = NATURE_LABELS[source.nature]
@@ -155,7 +162,7 @@ def render_catalogue(catalogue: Catalogue) -> str:
         tables = ", ".join(f"`{table}`" for table in source.tables)
         lines.append(
             f"| {_cell(source.label)} (`{source.id}`) | {nature} | {_cell(source.justification)} "
-            f"| {tables} | {kept} | {source.tolerated_percent:g} % |"
+            f"| `{source.numbering}` | {tables} | {kept} | {source.tolerated_percent:g} % |"
         )
     lines.append("")
     return "\n".join(lines)

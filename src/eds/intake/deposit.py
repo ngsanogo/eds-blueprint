@@ -400,6 +400,8 @@ class CheckedDeposit:
     folder: Path
     dictionary: Dictionary
     report: Report
+    # What the catalogue says of its source; None when it names none.
+    source: Source | None
     # By table, the rows left out: the first one is 0.
     left_out: Mapping[str, frozenset[int]]
 
@@ -523,9 +525,11 @@ def check_deposit(
     whoever uses them, and must be those that were checked.
     """
 
+    source: Source | None = None
+
     def refused(*refusals: Refusal, **known: Any) -> CheckedDeposit:
         report = Report(checked_at=checked_at, refusals=refusals, **known)
-        return CheckedDeposit(folder, dictionary, report, {})
+        return CheckedDeposit(folder, dictionary, report, source, {})
 
     try:
         plain = folder.is_dir() and not folder.is_symlink()
@@ -575,7 +579,8 @@ def check_deposit(
         ),
         **known,
     )
-    return CheckedDeposit(folder, dictionary, report, check.left_out if report.accepted else {})
+    left_out = check.left_out if report.accepted else {}
+    return CheckedDeposit(folder, dictionary, report, source, left_out)
 
 
 def _when(moment: datetime) -> str:

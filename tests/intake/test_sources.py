@@ -17,6 +17,7 @@ CARE: dict[str, Any] = {
     "label": "Dossier patient",
     "nature": "care-record",
     "justification": "Dossier de soins des patients de l'établissement.",
+    "numbering": "hopital",
     "tables": ["patient", "sejour", "diagnostic"],
 }
 RESEARCH: dict[str, Any] = {
@@ -24,6 +25,7 @@ RESEARCH: dict[str, Any] = {
     "label": "Cohorte d'exemple",
     "nature": "research",
     "justification": "Suivi des patients de la cohorte.",
+    "numbering": "cohorte-exemple",
     "protocol": "Protocole 0001 | exemple",
     "kept_until": "2030-06-30",
     "tables": ["patient", "mesure", "sejour"],
@@ -49,6 +51,7 @@ def test_care_records_and_past_research_are_declared(tmp_path: Path) -> None:
     shown = render_catalogue(catalogue)
     assert "| Dossier patient (`dossier-patient`) | Dossier de prise en charge |" in shown
     assert "Recherche antérieure : Protocole 0001 \\| exemple" in shown
+    assert "| `hopital` | `patient`, `sejour`, `diagnostic` |" in shown
     assert "| jusqu'au 30/06/2030 | 0.5 % |" in shown
 
 
@@ -57,6 +60,8 @@ def test_care_records_and_past_research_are_declared(tmp_path: Path) -> None:
     [
         (CARE | {"nature": "web"}, "nature"),
         (CARE | {"justification": ""}, "justification"),
+        (CARE | {"numbering": ""}, "numbering"),
+        ({name: said for name, said in CARE.items() if name != "numbering"}, "numbering"),
         (CARE | {"protocol": "0001"}, "only a research"),
         (RESEARCH | {"kept_until": None}, "the day its data is `kept_until`"),
         (RESEARCH | {"protocol": None}, "names its `protocol`"),

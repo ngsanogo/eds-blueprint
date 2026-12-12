@@ -11,7 +11,7 @@ import yaml
 
 from tests.support import COMPONENTS, FRAMEWORK, RegistryWriter, mixed, organisational, technical
 
-pytest_plugins = ["pytester"]
+pytest_plugins = ["pytester", "tests.databases"]
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:

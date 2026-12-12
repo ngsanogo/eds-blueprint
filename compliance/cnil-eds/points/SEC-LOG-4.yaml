@@ -9,11 +9,15 @@ allows_na: true
 type: technical
 component: nominative
 phase: 2
-state: planned
+state: partial
+response: >-
+  Les identifiants et les identités de la table de correspondance y sont écrits chiffrés en
+  AES-256-GCM, et retrouvés par une empreinte HMAC-SHA-256, avec deux clés que la base ne reçoit
+  jamais. Selon la lecture du projet, le guide de l'ANSSI qui reprend les règles de l'annexe B1 du
+  RGS (ANSSI-PG-083) donne ces deux mécanismes pour conformes.
 planned: >-
-  La zone nominative aura son serveur, son volume chiffré et ses clés ; les identifiants de la table
-  de correspondance seront en outre chiffrés par une clé applicative distincte de toutes celles de
-  l'entrepôt.
+  La zone nominative aura son serveur, son volume chiffré et ses clés, distinctes de toutes celles
+  de l'entrepôt ; le coffre à secrets gardera les deux clés de la table de correspondance.
 proofs:
 - id: nominative-keys-distinct
   scope: deployment
@@ -23,6 +27,6 @@ proofs:
 - id: correspondence-encrypted
   scope: product
   claim: >-
-    Les identifiants de la table de correspondance sont chiffrés par une clé applicative propre à
-    la zone nominative.
-  test: null
+    Les identifiants et les identités de la table de correspondance sont chiffrés par une clé
+    applicative propre à la zone nominative, que la base ne reçoit pas.
+  test: tests/nominative/test_correspondence.py::test_identities_and_identifiers_are_sealed_in_the_table

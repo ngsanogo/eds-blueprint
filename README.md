@@ -4,7 +4,7 @@ An open-source project that builds, piece by piece, a platform for a hospital he
 
 A blueprint is a plan precise enough to build from and to inspect against. This one is being built. What stands today is the base of the platform; the warehouse itself is not written yet.
 
-> **Status: early development.** Version 0.1.0 is a first development snapshot. There is no warehouse, no pseudonymisation, no workspace and no export airlock yet: see [what is delivered and what is planned](#what-is-delivered-and-what-is-planned). Nothing here has been reviewed by a data-protection officer, a lawyer or a security auditor. Do not load real patient data. The software can prove what is technical; only the hospital, as data controller, can declare its conformity to the CNIL.
+> **Status: early development.** Version 0.1.0 is a first development snapshot. There is no warehouse, no workspace and no export airlock yet, and nothing loads a deposit: see [what is delivered and what is planned](#what-is-delivered-and-what-is-planned). Nothing here has been reviewed by a data-protection officer, a lawyer or a security auditor. Do not load real patient data. The software can prove what is technical; only the hospital, as data controller, can declare its conformity to the CNIL.
 
 > **Independence.** EDS Blueprint is an independent project. It is neither issued, reviewed nor endorsed by the CNIL, by ANSSI or by any other public body. The référentiel and its check-list are the CNIL's: their official wording prevails over the registry's restatements of it ([`compliance/README.md`](compliance/README.md)). The names of third-party software belong to their owners.
 
@@ -24,21 +24,22 @@ Delivered, in this repository today:
   - `backup`: nightly backups encrypted on the host, and a restore rehearsed apart;
   - `administration`: a bastion, SSH certificates for named administrators, recorded root sessions.
 - **The deposit format** of the future warehouse: a closed data dictionary drawn from the [common core of French hospital warehouses](docs/adr/0020-deposit-format.md), and `eds intake check`, which refuses whatever it does not declare. It checks deposits; nothing loads them yet.
+- **Pseudonymisation**: an accepted deposit parted in two, identities sealed in a [table of correspondence](docs/adr/0021-pseudonyms.md) and rows that bear pseudonyms drawn at random. It is written and proven against a PostgreSQL server; no role installs it on a site yet.
 - **The lab**: the smallest installation on one machine, in containers, to deploy on and prove against.
 
-Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), the OMOP warehouse, the nominative zone and pseudonymisation, the loading of deposits and retention, the researchers' workspaces, the export airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
+Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), the installation of the nominative zone, the OMOP warehouse, the loading of deposits and retention, the researchers' workspaces, the export airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
 
 What the registry says of the 116 points today:
 
 <!-- registry-coverage:start -->
 | Type of point | Points | Delivered | Partly delivered | Planned | Site alone |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Technical | 42 | 7 | 10 | 25 | 0 |
-| Mixed | 33 | 3 | 7 | 23 | 0 |
+| Technical | 42 | 7 | 16 | 19 | 0 |
+| Mixed | 33 | 3 | 8 | 22 | 0 |
 | Organisational | 41 | 0 | 0 | 0 | 41 |
-| **Total** | **116** | **10** | **17** | **48** | **41** |
+| **Total** | **116** | **10** | **24** | **41** | **41** |
 
-The registry names 173 proofs: 74 name a test, 99 wait for theirs.
+The registry names 180 proofs: 85 name a test, 95 wait for theirs.
 <!-- registry-coverage:end -->
 
 - **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.
@@ -57,7 +58,7 @@ The heart of the product is a registry, not the infrastructure: one file per poi
 
 ## Getting started
 
-Requirements: [mise](https://mise.jdx.dev) (it installs the pinned `uv`, which installs the pinned Python and dependencies).
+Requirements: [mise](https://mise.jdx.dev) (it installs the pinned `uv`, which installs the pinned Python and dependencies), and Docker with Compose or a compatible engine, for the PostgreSQL server the tests start.
 
 ```bash
 mise install          # the toolchain pinned in mise.toml
@@ -65,7 +66,7 @@ make check            # lint, types, tests, registry validation
 make audit            # write the dossier from the recorded proofs: open build/dossier/index.html
 ```
 
-The lab needs Docker with Compose (or a compatible engine). It starts the smallest installation format on one machine, five Debian 13 hosts for the seven zones next to a stand-in for the hospital's own services, deploys the platform on it with the same Ansible playbook a site uses, and runs the deployment proofs:
+The lab starts the smallest installation format on one machine, five Debian 13 hosts for the seven zones next to a stand-in for the hospital's own services, deploys the platform on it with the same Ansible playbook a site uses, and runs the deployment proofs:
 
 ```bash
 make lab              # start; install as the hosts' own account; deploy as the lab's administrator,
@@ -116,7 +117,7 @@ uv run eds intake example --out build/example             # a made-up deposit, a
 uv run eds intake check build/example/<deposit> --sources build/example/sources.yaml
 ```
 
-A site declares its sources in that catalogue: what each is, why the warehouse needs it, the tables it sends. `eds intake sources` prints it for the steering committee, and `eds audit --sources` attaches it to the dossier.
+A site declares its sources in that catalogue: what each is, why the warehouse needs it, whose numbers its patients and stays bear (`numbering`), the tables it sends. Two sources that name the same numbering speak of the same patient by the same number, and share their pseudonym ([ADR 21](docs/adr/0021-pseudonyms.md)). `eds intake sources` prints it for the steering committee, and `eds audit --sources` attaches it to the dossier.
 
 ## Proving a site
 
@@ -173,7 +174,7 @@ uv run eds administration access --inventory deploy/inventories/lab   # who may 
 
 Phase 1 so far: network filtering, the internal authority, the secrets store, traces, identity with the establishment's directory, administrators' access through the bastion, and backups. Still to come in phase 1: operating-system hardening, volume encryption and system audit, which need a real virtual machine to prove, and sign-in through the provider for the services of the later phases.
 
-Phase 2 so far: the deposit format, its data dictionary and the check of a deposit.
+Phase 2 so far: the deposit format, its data dictionary, the check of a deposit and its pseudonymisation.
 
 Out of scope for the first version: free text, imaging, genetics and geolocation.
 
