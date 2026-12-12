@@ -11,6 +11,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import psycopg
@@ -20,7 +21,7 @@ from eds import host
 from eds.intake.settings import SettingsError
 from eds.nominative.keys import Keys
 from eds.pki.policy import GROUPS, OUTSIDE_TLS12, suite_conforms
-from eds.reidentification import connections, serve
+from eds.reidentification import app, connections, serve
 from eds.reidentification.settings import Settings, read_settings
 from tests.reidentification.certificates import Root
 from tests.reidentification.conftest import Provides
@@ -217,7 +218,55 @@ def test_one_address_does_not_keep_the_others_out(served: Settings) -> None:
         for one in held:
             one.close()
     _within(lambda: _get(served, "/etat/vivant").endswith("vivant\n"))
-    assert connections.CONNECTIONS_EACH * 4 < connections.CONNECTIONS
+
+
+def test_five_addresses_at_least_share_the_door_and_seconds_bound_each() -> None:
+    """What the door runs with: the tests above shorten it."""
+    assert connections.CONNECTIONS_EACH * 5 <= connections.CONNECTIONS
+    assert 0 < app.FORM_SECONDS < app.REQUEST_SECONDS <= 15
+
+
+def test_an_address_over_its_share_is_written_down_once(
+    served: Settings, capfd: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(connections.Patience, "_told", None)
+    context = _context(served)
+    held = [_joined(served, context) for _ in range(connections.CONNECTIONS_EACH)]
+    try:
+        for _ in range(3):
+            with contextlib.suppress(OSError), _joined(served, context) as more:
+                assert _is_closed(more, 0.5)
+    finally:
+        for one in held:
+            one.close()
+    said = "".join(capfd.readouterr())
+    assert said.count("holds 5 connections, and is given no more") == 1
+    assert "`127.0.0.1`" in said
+
+
+@pytest.mark.parametrize(
+    ("address", "whose"),
+    [
+        ("192.0.2.7", "192.0.2.7"),
+        ("::ffff:192.0.2.7", "192.0.2.7"),
+        ("2001:db8:0:1::7", "2001:db8:0:1::/64"),
+        ("2001:db8:0:1:ffff::8", "2001:db8:0:1::/64"),
+    ],
+)
+def test_one_machine_has_one_share_whatever_addresses_it_takes(address: str, whose: str) -> None:
+    assert connections._whose(SimpleNamespace(client=(address, 50000))) == whose
+
+
+def test_who_does_not_take_their_answers_is_given_up(served: Settings) -> None:
+    with _joined(served, _context(served)) as held:
+        held.settimeout(0.5)
+        asked = f"GET /style.css HTTP/1.1\r\nHost: {NAME}\r\n\r\n".encode()
+        with contextlib.suppress(TimeoutError, OSError):
+            for _ in range(20_000):
+                held.sendall(asked)
+        # Nothing was read: what is left after the deadline is what had been sent before it.
+        time.sleep(2)
+        assert _is_closed(held, 3)
 
 
 def test_its_tls_keeps_to_the_policy(served: Settings) -> None:

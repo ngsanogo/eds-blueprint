@@ -1779,6 +1779,16 @@ def door_settings(settings: str) -> dict[str, str]:
     return dict(line.split(" ", 1) for line in said.splitlines() if " " in line)
 
 
+def beside(account: str) -> list[str]:
+    """Whoever else the group of an account holds, as their first group or as one more."""
+    try:
+        group = grp.getgrnam(account)
+    except KeyError:
+        return []
+    first = {one.pw_name for one in pwd.getpwall() if one.pw_gid == group.gr_gid}
+    return sorted((first | set(group.gr_mem)) - {account})
+
+
 def team_state(team: dict[str, Any]) -> dict[str, Any]:
     """How the restricted team's door runs, with which certificate and which keys."""
     held = Path(team["certificate"])
@@ -1796,6 +1806,7 @@ def team_state(team: dict[str, Any]) -> dict[str, Any]:
         "holds": sorted(
             group.gr_name for group in grp.getgrall() if team["account"] in group.gr_mem
         ),
+        "beside": beside(team["account"]),
     }
 
 

@@ -22,7 +22,7 @@ Two things decide where such a service can run. It needs the keys of the table o
 
 **It reads a copy of the keys, in memory, that it cannot change.** After a start of the host it waits for them, like everything that needs the secrets store: `unlock.yml` hands them over, then opens the door. A renewal of the keys ([ADR 28](0028-renewed-keys.md)) puts the new ones there, and the next page uses them.
 
-**One caller does not keep the others out.** A connection says what it wants within ten seconds, and one address holds a fifth of those the service takes at once: a workstation that opens them and says nothing does not close the door on an emergency.
+**One caller does not keep the others out.** A connection comes in within ten seconds, says what it wants within ten more and takes its answer as it comes. One address, or one network of IPv6, holds a fifth of the connections the service takes at once: a workstation that comes in two hundred times and says nothing does not close the door on an emergency.
 
 **The journal is told who came in, who was turned away and what failed**, never an identity, a number or a pseudonym. What is looked up is written by the database, as before.
 
@@ -41,9 +41,9 @@ Two things decide where such a service can run. It needs the keys of the table o
 - Whoever holds that account and the keys can pass for two people, as [ADR 29](0029-requests.md) says. The account belongs to a service that reads nothing it is not asked to, runs no other program, and writes nowhere.
 - Someone who leaves, or whose profile is withdrawn, may still work in a session already open: an hour at most.
 - Root on the intake zone's host reads the keys, as before, and the door's certificate. It is reached through the bastion, in recorded sessions.
-- **The certificate bears the names browsers reach the door by: the host's address, and its name unless the site gives another.** Where the collector of traces and the store of administrators' sessions know a caller by its host, whoever holds the door's key can pass for that host, and send them what it did not do. They open nothing to a caller, and a name of its own takes the host's out of the certificate.
+- **The certificate bears the names browsers reach the door by: the host's address, and its name unless the site gives another.** Where the collector of traces and the store of administrators' sessions know a caller by its host, whoever holds the door's key can pass for that host, and send them what it did not do. They open nothing to a caller. A name of its own takes the host's out of the certificate, and not its address, which the store of sessions takes as well.
 - The address of the service says to anyone who may reach it whether it runs and whether it reaches its database, as its operator and the deployment need.
-- A flood of connections that never finish coming in is the hospital's network to stop, as for its other servers: what the service bounds is who came in.
+- **A workstation that opens a thousand connections and never starts TLS does shut the door, for as long as it goes on**: the service gives each up after ten seconds, and counts by address those that came in alone. The host's filtering lets a whole network in, and does not count either; the hospital's network stops it, as for its other servers.
 - Someone's number is asked for among those of the sources a site declares. A source whose data are still there stays in the catalogue, so that its patients can be found.
 - The name the team types is the host's, unless the site gives another (`reidentification_name`), which its name servers must then know. Browsers must trust the site's root, as for the identity provider.
 - One server holds the sessions: restarting it signs everyone out.

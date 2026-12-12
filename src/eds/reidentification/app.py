@@ -52,7 +52,10 @@ ENTRY_COOKIE = "__Host-eds-entry"
 # A list of ten thousand pseudonyms, and room to spare.
 LONGEST_FORM = 1024 * 1024
 MOST_PEOPLE = 10_000
-FORM_SECONDS = 30
+# How long a caller may take to come in, to say each request whole, and to take what is answered.
+REQUEST_SECONDS = 10
+# Sooner, so that whoever sent a form too slowly is told so.
+FORM_SECONDS = REQUEST_SECONDS - 2
 PARIS = ZoneInfo("Europe/Paris")
 
 REFERENCE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,63}")

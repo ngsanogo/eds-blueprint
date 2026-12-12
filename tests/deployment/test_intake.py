@@ -286,6 +286,8 @@ def test_the_keys_of_identities_are_in_memory_alone(site: Site) -> None:
         held = team["keys_held"] or {}
         if (held.get("group"), held.get("mode"), team["holds"]) != (team["account"], "0o440", []):
             problems.append(f"more than the door's account reads its copy: {held}")
+        if team["beside"]:
+            problems.append(f"the group of the door's account holds {', '.join(team['beside'])}")
     _none(problems)
 
 
