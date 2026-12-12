@@ -3,9 +3,24 @@
 {% block head %}
 {% if look_again %}<meta http-equiv="refresh" content="{{ every }}; url=/demandes/{{ request.number }}?vue={{ look_again }}">{% endif %}
 {% endblock %}
+{% macro described(one, text, codes) %}
+<li><strong>{{ text }}</strong>
+{% for code in one.codes %}
+{% if one.event.value == "result" %}{{ analyses[code].label if code in analyses else code }}{% else %}<code>{{ code }}</code>{% endif %}
+{%- if codes is not none %}{% set name = codes.get(one.event, {}).get(code) %}{% if name is none %} <span class="absent">(absent de l’entrepôt)</span>{% elif name %} ({{ name }}){% endif %}{% endif %}
+{%- if not loop.last %} ou {% endif %}
+{% endfor %}
+{%- if one.comparison %}, {{ "au moins" if one.comparison.value == ">=" else "au plus" }} {{ one.value | decimal }}{% if one.codes[0] in analyses %} {{ analyses[one.codes[0]].units | join(" ou ") }}{% endif %}{% endif %}
+{%- if one.since and one.until %}, du {{ one.since | day }} au {{ one.until | day }}{% elif one.since %}, depuis le {{ one.since | day }}{% elif one.until %}, jusqu’au {{ one.until | day }}{% endif %}</li>
+{% endmacro %}
 {% block content %}
+{% set selection = request.selection %}
 <h1>Demande n° {{ request.number }}</h1>
-{% if request.accepted is none and is_open %}
+{% if request.is_stopped %}
+<p class="etat non">Close&nbsp;: {% if selection.criteria %}la recherche était trop longue et a été arrêtée. Enregistrez-la de nouveau avec moins de critères ou de codes{% else %}ses critères ne peuvent plus être lus{% endif %}</p>
+{% elif searches %}
+<p class="etat" role="status">L’entrepôt cherche les personnes concernées. {% if look_again %}Cette page se met à jour seule.{% else %}Une recherche peut prendre plusieurs minutes, et d’autres passent peut-être avant elle&nbsp;: revenez plus tard. Si rien n’a changé dans une heure, prévenez l’équipe technique.{% endif %}</p>
+{% elif request.accepted is none and is_open %}
 <p class="etat">En attente d’une décision</p>
 {% elif request.accepted is none %}
 <p class="etat non">Close&nbsp;: personne n’en a décidé à temps</p>
@@ -39,8 +54,33 @@
 {% elif request.claim and request.claim.value != "access" and request.answered_at %}
 <p class="chapeau">Il reste à dire à la personne, avant le {{ request | due(copy_within) | day }}, que c’est fait.</p>
 {% endif %}
+{% if selection %}
+{% with criteria = selection.criteria, codes = found.codes if found else selection.codes %}
+<h2>Critères</h2>
+{% if criteria %}
+<ul class="remplis">
+{% for one in criteria.having %}{{ described(one, events[one.event].having, codes) }}{% endfor %}
+{% for one in criteria.without %}{{ described(one, events[one.event].without, codes) }}{% endfor %}
+{% if criteria.sex %}<li><strong>Sexe</strong> {{ "femme" if criteria.sex == "f" else "homme" }}</li>{% endif %}
+{% if criteria.born_from or criteria.born_until %}<li><strong>Année de naissance</strong> {% if criteria.born_from and criteria.born_until %}de {{ criteria.born_from }} à {{ criteria.born_until }}{% elif criteria.born_from %}à partir de {{ criteria.born_from }}{% else %}jusqu’en {{ criteria.born_until }}{% endif %}</li>{% endif %}
+</ul>
+{% else %}
+<p class="rien">Ils ont été enregistrés par une autre version de la plateforme, et ne se lisent plus ici.</p>
+{% endif %}
+{% if found %}
+<h2>{{ found.people | people if found.people else "Personne" }}</h2>
+<p class="rien">{% if not found.people %}Aucune personne de l’entrepôt ne remplit ces critères&nbsp;: la demande ne peut qu’être refusée.{% elif not found.is_acceptable %}Une demande en désigne {{ most | people }} au plus&nbsp;: celle-ci ne peut qu’être refusée.{% else %}La demande ne portera sur personne d’autre, même si l’entrepôt change. La personne qui l’a enregistrée ne connaît pas ce nombre.{% endif %}</p>
+{% elif request.people %}
 <h2>{{ request.people | people }}</h2>
-{% if named %}
+{% elif criteria and not is_open and not request.accepted %}
+<p class="actions"><a class="bouton" href="/demandes/nouvelle?motif={{ request.purpose.value }}&amp;comme={{ request.number }}">Reprendre ces critères</a></p>
+{% endif %}
+{% endwith %}
+{% else %}
+<h2>{{ request.people | people }}</h2>
+{% endif %}
+{% if selection %}
+{% elif named %}
 <ul class="personnes">
 {% for one in named %}
 <li><code>{{ one.identifier if by_number else one }}</code>{% if by_number %} ({{ one.numbering }}){% endif %}</li>
@@ -53,8 +93,13 @@
 <form class="decision" method="post" action="/demandes/{{ request.number }}/decision">
 <input type="hidden" name="jeton" value="{{ session.token }}">
 <h2>Votre décision</h2>
-<p>Comparez avec la demande que l’établissement a reçue sous cette référence. Votre décision est définitive et reste au registre.</p>
+{% if can_accept %}
+<p>Comparez avec la demande que l’établissement a reçue sous cette référence.{% if selection %} Des critères qui ne laissent que quelques personnes peuvent servir à apprendre quelque chose de l’une d’elles&nbsp;: en cas de doute, refusez.{% endif %} Votre décision est définitive et reste au registre.</p>
 <p class="actions"><button class="principal" name="decision" value="accepter">Accepter</button><button name="decision" value="refuser">Refuser</button></p>
+{% else %}
+<p>{% if searches %}Vous pouvez la refuser sans attendre, si ces personnes ne doivent pas être cherchées. {% elif selection.criteria %}La personne qui l’a enregistrée ne voit pas cette réponse. Si ces critères peuvent décrire une seule personne, ne la lui donnez pas&nbsp;: elle apprendrait quelque chose de cette personne. Sinon, dites-lui ce qu’il faut changer. {% endif %}Votre décision est définitive et reste au registre.</p>
+<p class="actions"><button name="decision" value="refuser">Refuser</button></p>
+{% endif %}
 </form>
 {% elif can_open %}
 <form class="decision" method="post" action="/demandes/{{ request.number }}/ouverture">
@@ -89,8 +134,8 @@
 <p class="actions"><button class="principal">Télécharger la copie</button></p>
 </form>
 {% endif %}
-{% elif mine and is_open and request.accepted is none %}
-<p class="chapeau">Une autre personne de l’équipe doit maintenant l’accepter. Elle la trouvera à l’accueil.</p>
+{% elif mine and is_open and request.accepted is none and not waits %}
+<p class="chapeau">Une autre personne de l’équipe doit maintenant en décider. Elle la trouvera à l’accueil.{% if selection %} Elle seule voit combien de personnes remplissent ces critères, et les codes que l’entrepôt ne connaît pas.{% endif %}</p>
 {% endif %}
 <p class="actions"><a class="bouton" href="/">Toutes les demandes</a></p>
 {% endblock %}

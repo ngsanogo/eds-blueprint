@@ -1,4 +1,4 @@
-"""Deployment proofs of the restricted team's door (5.5, 6.2, 9.2, 9.6, SEC-REI-1, 4 and 5)."""
+"""Deployment proofs of the restricted team's door (5.5, 6.2, 9.2, 9.6, SEC-REI-1, 2, 4 and 5)."""
 
 from __future__ import annotations
 
@@ -21,6 +21,14 @@ NOT_ITS_RIGHT = "42501"
 # Both factors, in the order the provider asks for them.
 FACTORS = ["password", "code"]
 IN_MEMORY = "tmpfs"
+# What it takes to write to someone.
+TO_WRITE_TO_THEM = [
+    "Numéro du patient",
+    "Établissement",
+    "Nom de naissance",
+    "Prénoms",
+    "Date de naissance",
+]
 # The account that answers in the warehouse, which loads deposits too.
 LOADS = "eds-intake"
 
@@ -239,6 +247,39 @@ def test_people_who_exercise_their_rights_are_answered(site: Site) -> None:
     _none(problems)
 
 
+def test_a_study_finds_who_to_write_to(site: Site) -> None:
+    """Medical criteria give the team those who meet them in the warehouse, and nobody else.
+
+    One person described them, the warehouse found them, another accepted
+    them, and the first learnt it then, and read what it takes to write to
+    them. Whoever has the use of their data restricted meets these criteria
+    and is not there.
+    """
+    trial = site.reidentification.study
+    if trial is None:
+        pytest.skip("the inventory names no machine that deposits made-up patients")
+    problems = _differences(
+        {
+            "accepted once they are found": 303,
+            "the list, by who accepted": 409,
+            "the list": 200,
+            "opened": 200,
+        },
+        dict(trial.statuses),
+    )
+    if not trial.described:
+        problems.append("the deposit holds nobody who meets these criteria: nothing is shown")
+    if sorted(trial.found) != trial.described:
+        problems.append(f"{len(trial.found)} people were found, not {len(trial.described)}")
+    if trial.told:
+        problems.append("whoever described them knew how many they are before anyone accepted")
+    if trial.people != len(trial.found):
+        problems.append(f"{trial.people} people were accepted, and {len(trial.found)} are shown")
+    if trial.labels != TO_WRITE_TO_THEM:
+        problems.append(f"of each, the door says {trial.labels}")
+    _none(problems)
+
+
 def test_copies_of_peoples_data_are_in_memory_for_the_door_alone(site: Site) -> None:
     """What the warehouse answers waits in memory, and the door's account alone reads it."""
     problems = []
@@ -262,14 +303,14 @@ def test_copies_of_peoples_data_are_in_memory_for_the_door_alone(site: Site) -> 
         ]
         if site.reidentification.rights is not None and not held["files"]:
             problems.append(f"{name}: no copy is there: nothing shows how one is held")
-        service = team["answering"]
-        if service["User"] != LOADS or service["CapabilityBoundingSet"]:
-            problems.append(f"{name}: what makes them runs with more rights than it needs")
-        if service["Result"] != "success":
-            problems.append(f"{name}: its last run ended in `{service['Result']}`")
-        timer = team["answering_timer"]
-        if {state: timer[state] for state in RUNNING} != RUNNING:
-            problems.append(f"{name}: nothing looks for what people asked for: {timer}")
+        for unit, seen in team["answering"].items():
+            service, timer = seen["service"], seen["timer"]
+            if service["User"] != LOADS or service["CapabilityBoundingSet"]:
+                problems.append(f"{name}: {unit} runs with more rights than it needs")
+            if service["Result"] != "success":
+                problems.append(f"{name}: the last run of {unit} ended in `{service['Result']}`")
+            if {state: timer[state] for state in RUNNING} != RUNNING:
+                problems.append(f"{name}: nothing starts {unit}: {timer}")
     _none(problems)
 
 

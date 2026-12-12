@@ -26,7 +26,8 @@ proofs:
   scope: product
   claim: >-
     Une demande de consultation est refusée sans motif appartenant à la liste fermée du référentiel,
-    sans référence ou sans personne désignée, même à qui s'adresse directement à la base.
+    sans référence, ou sans personne désignée ni critère qui en décrive, même à qui s'adresse
+    directement à la base.
   test: tests/nominative/test_requests.py::test_a_request_needs_a_purpose_of_the_referentiel_a_reference_and_someone
 - id: nominative-identities-write-only
   scope: product

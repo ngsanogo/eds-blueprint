@@ -9,24 +9,81 @@ allows_na: true
 type: mixed
 component: rights
 phase: 5
-state: planned
-planned: >-
-  Une procédure sélectionnera des pseudonymes à partir de critères médicaux puis, par la seule table
-  de correspondance, les identités à recontacter ; chaque exécution sera tracée avec son motif.
-establishment: L'établissement documente la nécessité de chaque recontact.
+state: delivered
+response: >-
+  Un membre de l'équipe restreinte enregistre une demande de recontact qui décrit les personnes par
+  des critères médicaux : diagnostics, actes, médicaments, résultats, périodes, sexe, années de
+  naissance. Un service de la zone d'alimentation sélectionne dans l'entrepôt les pseudonymes
+  correspondants, sauf ceux des personnes que l'entrepôt sait décédées ou dont le traitement des
+  données est limité. Un second membre accepte ou refuse la demande au vu des critères et du nombre
+  de personnes trouvées, que l'auteur de la demande ignore jusque-là : des critères assez étroits
+  renseigneraient sur une seule personne. La table de correspondance donne alors à cet auteur, pour
+  ces seuls pseudonymes, le numéro du patient, l'établissement qui l'a donné, son nom, ses prénoms
+  et sa date de naissance, à l'écran ou dans un fichier. La plateforme ne détient pas les adresses.
+  Chaque consultation, téléchargement compris, est tracée avec son motif et la référence de la
+  demande.
+establishment: >-
+  L'établissement justifie et documente la nécessité de chaque recontact. Il s'assure que la demande
+  vient d'un professionnel habilité et que l'étude a reçu l'avis du comité scientifique et éthique.
+  Il vérifie que les patients ont été informés qu'ils pouvaient être recontactés, et retire de la
+  liste ceux qui l'ont refusé : la plateforme n'enregistre pas ce refus. Il vérifie dans ses dossiers
+  que la personne n'est pas décédée, y trouve l'adresse et à qui écrire, et rédige le courrier. Il
+  n'emploie la liste téléchargée qu'à cet envoi, puis la supprime.
 proofs:
 - id: recontact-list
   scope: product
   claim: >-
-    À partir de critères médicaux, la procédure produit la liste des pseudonymes puis, par la seule
-    table de correspondance, les identités à recontacter.
-  test: null
+    À partir de critères médicaux, la procédure arrête la liste des pseudonymes puis, une fois la
+    demande acceptée, en donne les identités par la seule table de correspondance.
+  test: tests/intake/test_selecting.py::test_whoever_meets_the_criteria_is_found_accepted_and_written_to
+- id: recontact-criteria-exact
+  scope: product
+  claim: >-
+    Parmi les personnes que l'entrepôt ne sait pas décédées et dont le traitement des données n'est
+    pas limité, celles qui sont trouvées sont celles que les dépôts des sources décrivent ainsi :
+    toutes, et aucune autre.
+  test: tests/warehouse/test_selection.py::test_the_people_found_are_those_the_source_describes
+- id: recontact-nobody-who-died
+  scope: product
+  claim: Une personne que l'entrepôt sait décédée n'est pas trouvée.
+  test: tests/warehouse/test_selection.py::test_nobody_who_died_is_found
+- id: recontact-author-told-nothing
+  scope: product
+  claim: >-
+    La personne qui décrit les patients n'apprend rien de ce que l'entrepôt a trouvé, pas même qu'il
+    n'a trouvé personne, avant qu'une autre ait accepté la demande.
+  test: tests/nominative/test_selection.py::test_whoever_wrote_the_criteria_learns_nothing_before_someone_accepts
 - id: recontact-output-minimal
   scope: product
   claim: >-
-    La liste produite ne contient que les données nécessaires au recontact et est tracée avec son
-    motif.
-  test: null
+    La liste ne donne que le numéro du patient, l'établissement qui l'a donné, le nom, les prénoms et
+    la date de naissance ; chaque ouverture et chaque téléchargement sont inscrits au registre.
+  test: tests/reidentification/test_criteria.py::test_people_are_described_found_accepted_and_written_to
+- id: recontact-restriction-respected
+  scope: product
+  claim: >-
+    Une personne qui fait limiter le traitement de ses données n'est plus donnée à recontacter pour
+    une recherche, même au titre d'une demande déjà acceptée.
+  test: tests/nominative/test_selection.py::test_nobody_is_written_to_for_a_research_once_they_restricted_the_use_of_their_data
+- id: recontact-opposition-respected
+  scope: product
+  claim: >-
+    Une personne qui s'oppose à la présence de ses données n'est plus donnée à recontacter à partir
+    de critères, même au titre d'une demande déjà acceptée, dès que son opposition est enregistrée et
+    avant même que l'entrepôt l'ait effacée.
+  test: tests/nominative/test_selection.py::test_whoever_objects_is_not_written_to_from_the_minute_they_said_it
+- id: recontact-on-the-site
+  scope: deployment
+  claim: >-
+    Sur le site déployé, une demande décrite par des critères médicaux, acceptée par un second
+    membre de l'équipe restreinte, donne les patients qui les remplissent, et eux seuls.
+  test: tests/deployment/test_reidentification.py::test_a_study_finds_who_to_write_to
+- id: nominative-consultations-traced
+  scope: deployment
+  claim: >-
+    Sur le site déployé, une consultation d'identités se retrouve, avec son motif, dans l'entrepôt
+    de traces, même annulée par celui qui l'a faite.
+  test: tests/deployment/test_reidentification.py::test_a_consultation_is_in_the_trace_store_even_taken_back
 evidence:
 - kind: site-document
   description: Justification documentée de la nécessité du recontact

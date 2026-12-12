@@ -103,8 +103,9 @@
 - name: Wait until the team can work
   ansible.builtin.include_tasks: ready.yml
 
-# The door says what was asked for; the account that loads deposits does it.
-- name: Install what answers people who exercise their rights
+# The door says what was asked for; the account that loads deposits does it. A
+# search may last minutes: nobody's rights wait for it.
+- name: Install what answers the team's requests from the warehouse
   ansible.builtin.template:
     src: "{{ item }}.j2"
     dest: "/etc/systemd/system/{{ item }}"
@@ -114,14 +115,19 @@
   loop:
     - eds-blueprint-rights.service
     - eds-blueprint-rights.timer
-  register: reidentification_rights
+    - eds-blueprint-selection.service
+    - eds-blueprint-selection.timer
+  register: reidentification_answers
 
 - name: Answer them from now on and after a boot
   ansible.builtin.systemd_service:
-    name: eds-blueprint-rights.timer
+    name: "{{ item }}"
     enabled: true
-    state: "{{ 'restarted' if reidentification_rights is changed else 'started' }}"
-    daemon_reload: "{{ reidentification_rights is changed }}"
+    state: "{{ 'restarted' if reidentification_answers is changed else 'started' }}"
+    daemon_reload: "{{ reidentification_answers is changed }}"
+  loop:
+    - eds-blueprint-rights.timer
+    - eds-blueprint-selection.timer
 
 - name: Say where the team goes
   ansible.builtin.debug:

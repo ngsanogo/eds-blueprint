@@ -161,6 +161,29 @@ def test_rights_are_answered_without_the_keys_that_say_whose() -> None:
     assert unit("eds-blueprint-rights.timer.j2")["OnCalendar"] == ["minutely"]
 
 
+def test_people_are_looked_for_apart_from_what_answers_rights() -> None:
+    """A search may last minutes: nobody's rights wait for it, and it opens no copy."""
+    held = unit("eds-blueprint-selection.service.j2", eds_blueprint_confine_system_calls=True)
+    rights = unit("eds-blueprint-rights.service.j2", eds_blueprint_confine_system_calls=True)
+    assert held["ExecStart"][0].endswith("eds.pyz select-people")
+    assert held["InaccessiblePaths"] == [
+        f"-{known()['intake_transit']} -{known()['intake_answers']}"
+    ]
+    assert "ReadWritePaths" not in held
+    # The rest is the same: the account, what it is handed, and what it may not do.
+    apart = {"Description", "ExecStart", "ReadWritePaths", "InaccessiblePaths", "LimitFSIZE"}
+    assert {name: said for name, said in held.items() if name not in apart} == {
+        name: said for name, said in rights.items() if name not in apart
+    }
+    assert unit("eds-blueprint-selection.timer.j2")["OnCalendar"] == ["minutely"]
+    (started,) = [
+        task["loop"]
+        for task in read(ROLE / "tasks" / "main.yml")
+        if task["name"] == "Answer them from now on and after a boot"
+    ]
+    assert started == ["eds-blueprint-rights.timer", "eds-blueprint-selection.timer"]
+
+
 def test_it_reads_its_keys_and_cannot_change_them() -> None:
     (given,) = read(ROLE / "tasks" / "hand.yml")
     handed = given["vars"]["intake_keys_for"]

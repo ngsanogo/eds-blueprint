@@ -12,6 +12,7 @@ The deployment hands each host that needs it the product's code in one file
     python3 -I eds.pyz load-deposits
     python3 -I eds.pyz keep-to-retention
     python3 -I eds.pyz answer-rights
+    python3 -I eds.pyz select-people
     python3 -I eds.pyz lend-renewal | end-renewal
     python3 -I eds.pyz renew-keys [--check]
     python3 -I eds.pyz open-reidentification
@@ -281,6 +282,20 @@ def _answer_rights(settings: Path, credentials: Path) -> int:
         raise CannotError(str(error)) from error
 
 
+def _select_people(settings: Path, credentials: Path) -> int:
+    from eds.intake.dictionary import platform_dictionary
+    from eds.intake.selection import select_people
+    from eds.intake.service import connector
+    from eds.intake.settings import SettingsError, read_settings
+
+    try:
+        held = read_settings(settings)
+        connect = connector(held.databases, credentials)
+        return _report(select_people(platform_dictionary(), connect))
+    except SettingsError as error:
+        raise CannotError(str(error)) from error
+
+
 def _load_deposits(settings: Path, credentials: Path) -> int:
     from eds.intake.dictionary import platform_dictionary
     from eds.intake.service import connector, load_taken
@@ -403,6 +418,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         "answer-rights", help="do in the warehouse what people who exercise their rights asked for"
     )
     commands.add_parser(
+        "select-people", help="look in the warehouse for the people that requests describe"
+    )
+    commands.add_parser(
         "lend-renewal", help="let the intake zone renew the keys of the table of correspondence"
     )
     commands.add_parser("end-renewal", help="take that right back")
@@ -435,6 +453,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _keep_to_retention(INTAKE, _credentials())
             case "answer-rights":
                 return _answer_rights(INTAKE, _credentials())
+            case "select-people":
+                return _select_people(INTAKE, _credentials())
             case "lend-renewal" | "end-renewal":
                 return _lend_renewal(arguments.command == "lend-renewal")
             case "renew-keys":

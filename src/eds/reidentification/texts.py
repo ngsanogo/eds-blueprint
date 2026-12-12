@@ -9,6 +9,7 @@ from importlib import resources
 import yaml
 
 from eds.compliance.model import Model
+from eds.intake.criteria import Event
 from eds.nominative.requests import Claim, Purpose
 
 NARROW = re.compile(r" (?=[:;?!])")
@@ -30,6 +31,17 @@ class ClaimText(Model):
     final: str | None = None
 
 
+class EventText(Model):
+    label: str
+    # The button that adds one, and how it reads in a request: it happened, or it did not.
+    add: str
+    having: str
+    without: str
+    codes: str = ""
+    help: str = ""
+    example: str = ""
+
+
 class Told(Model):
     title: str
     text: str
@@ -40,6 +52,7 @@ class Told(Model):
 class Texts(Model):
     purposes: dict[Purpose, PurposeText]
     claims: dict[Claim, ClaimText]
+    events: dict[Event, EventText]
     refusals: dict[str, str]
     problems: dict[str, str]
     told: dict[str, Told]

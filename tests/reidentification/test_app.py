@@ -50,7 +50,7 @@ def test_one_records_another_accepts_and_the_first_sees_who_it_is(house: House) 
     where = recorded(house, "IPP-1", "IPP-2")
     # The first waits, and is offered neither to decide nor to open.
     page = first.read(where)
-    assert "Une autre personne de l'équipe doit maintenant l'accepter" in page
+    assert "Une autre personne de l'équipe doit maintenant en décider" in page
     assert "/decision" not in page
     assert "/ouverture" not in page
     # The second finds it at once, with whom it is about, and decides.
@@ -68,9 +68,10 @@ def test_one_records_another_accepts_and_the_first_sees_who_it_is(house: House) 
     assert "2 personnes" in page
     # What an identity holds is shown as text, whatever it looks like.
     assert "Exemple-1 &lt;b&gt;" in page
-    assert "IPP-2 (hopital-exemple)" in page
-    # As a person reads it: neither a code nor a machine's date.
-    assert "<td>02/01/1960</td><td>Femme</td>" in page
+    assert "<td>IPP-2</td><td>hopital-exemple</td>" in page
+    # What it takes to write to them, as a person reads it, and nothing else of who they are.
+    assert "<td>02/01/1960</td><td><code>" in page
+    assert "Femme" not in page
     assert "Exemple-3" not in page
     assert consulted(house) == [(1, 2)]
 
@@ -94,6 +95,7 @@ def test_someone_exercising_their_rights_is_named_by_their_number(house: House) 
     second.submit(f"{where}/decision", decision="accepter")
     _, page = first.submit(f"{where}/ouverture")
     assert house.people["IPP-3"] in page
+    assert "<td>03/01/1960</td><td>Femme</td>" in page
     assert "1 personne de cette demande n'est pas connue de l'entrepôt" in page
 
 

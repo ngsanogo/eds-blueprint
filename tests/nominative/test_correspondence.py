@@ -231,7 +231,7 @@ def test_each_account_can_do_its_part_and_no_more(nominative: Open, keys: Keys) 
         (intake, "select identifier from correspondence.stay"),
         (intake, "select identifier from correspondence.professional"),
         (intake, "select * from correspondence.consultation"),
-        (intake, "select * from correspondence.consult('camille.exemple', 1)"),
+        (intake, "select * from correspondence.consult('camille.exemple', 1, false)"),
         (intake, "select * from correspondence.request"),
         (intake, "select * from correspondence.subject"),
         (intake, "select correspondence.decide('camille.exemple', 1, true)"),

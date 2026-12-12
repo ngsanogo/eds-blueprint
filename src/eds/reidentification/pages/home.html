@@ -8,11 +8,12 @@
 <span>{{ one.reference }}</span>
 <span>{{ one.people | people }}</span>
 <span class="suite">
-{%- if one.accepted is none and one.open_until > now %}enregistrée par {{ one.recorded_by }}
+{%- if one.accepted is none and one.is_open(now) %}enregistrée par {{ one.recorded_by }}
+{%- elif one.is_stopped %}close, recherche arrêtée
 {%- elif one.accepted is none %}close sans décision
 {%- elif not one.accepted %}refusée par {{ one.decided_by }}
 {%- elif one.answered_at %}{{ "copie téléchargée" if one.claim.value == "access" else "exécutée" }} le {{ one.answered_at | moment }}
-{%- elif one.open_until > now %}ouverte jusqu’au {{ one.open_until | moment }}
+{%- elif one.is_open(now) %}ouverte jusqu’au {{ one.open_until | moment }}
 {%- elif one.claim and not one.exercise %}close sans avoir été exécutée
 {%- elif one.claim and one.claim.value == "access" %}close sans que la copie ait été téléchargée
 {%- else %}close, acceptée par {{ one.decided_by }}

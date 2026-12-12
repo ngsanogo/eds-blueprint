@@ -1,37 +1,47 @@
 {% extends "base.html" %}
-{% macro problem(name) %}{% if name in problems %}<p class="probleme" id="{{ name }}-probleme">{{ problems[name] }}</p>{% endif %}{% endmacro %}
-{% macro wrong(name) %}{% if name in problems %} aria-invalid="true" aria-describedby="{{ name }}-probleme"{% endif %}{% endmacro %}
+{% from "fields.html" import problem, tied with context %}
 {% block title %}{{ purposes[purpose].label }}{% endblock %}
 {% block content %}
 <h1>{{ purposes[purpose].label }}</h1>
 <p class="chapeau">{{ purposes[purpose].about }} <a href="/demandes/nouvelle">Changer de motif</a></p>
-<form class="saisie" method="post" action="/demandes">
+{% if may_describe %}
+<nav class="onglets" aria-label="Comment désigner les personnes">
+<a href="/demandes/nouvelle?motif={{ purpose.value }}"{% if lines is not none %} aria-current="page"{% endif %}>Par critères médicaux</a>
+<a href="/demandes/nouvelle?motif={{ purpose.value }}&amp;par=pseudonymes"{% if lines is none %} aria-current="page"{% endif %}>Par pseudonymes</a>
+</nav>
+{% endif %}
+<form class="saisie{% if lines is not none %} ample{% endif %}" method="post" action="/demandes">
+{% if lines is not none %}
+{# What the return key does: the first button of a form, or it would take a criterion away. #}
+<button class="cache" tabindex="-1" aria-hidden="true">Enregistrer la demande</button>
+<input type="hidden" name="par" value="criteres">
+{% endif %}
 <input type="hidden" name="jeton" value="{{ session.token }}">
 <input type="hidden" name="motif" value="{{ purpose.value }}">
 <div>
 <label for="reference">Référence de la demande</label>
-<p class="aide">Celle du courrier ou du protocole que l’établissement conserve. Pas de nom.</p>
-<input id="reference" name="reference" required maxlength="64" autocomplete="off" value="{{ typed.get('reference', '') }}"{{ wrong("reference") }}>
+<p class="aide" id="reference-aide">Celle du courrier ou du protocole que l’établissement conserve. Pas de nom.</p>
+<input id="reference" name="reference" required maxlength="64" autocomplete="off" value="{{ typed.get('reference', '') }}"{{ tied("reference", helped=true) }}>
 {{ problem("reference") }}
 </div>
 {% if by_number %}
-<fieldset role="radiogroup"{{ wrong("objet") }}>
+<fieldset role="radiogroup"{{ tied("objet", helped=true) }}>
 <legend>Ce que la personne demande</legend>
 {% for claim, text in claims.items() %}
 <label class="choix"><input type="radio" name="objet" value="{{ claim.value }}" required{% if typed.get("objet") == claim.value %} checked{% endif %}><span><strong>{{ text.label }}</strong> {{ text.about }}</span></label>
 {% endfor %}
-<p class="aide">Une rectification se fait dans le logiciel de soins&nbsp;: le dépôt suivant l’apporte à l’entrepôt.</p>
+<p class="aide" id="objet-aide">Une rectification se fait dans le logiciel de soins&nbsp;: le dépôt suivant l’apporte à l’entrepôt.</p>
 {{ problem("objet") }}
 </fieldset>
 <div>
 <label for="recue">Demande reçue le</label>
-<p class="aide">À partir de ce jour, l’établissement a un mois pour répondre, et {{ copy_within.days }} jours pour remettre une copie des données.</p>
-<input id="recue" name="recue" type="date" required max="{{ today.isoformat() }}" value="{{ typed.get('recue', '') }}"{{ wrong("recue") }}>
+<p class="aide" id="recue-aide">À partir de ce jour, l’établissement a un mois pour répondre, et {{ copy_within.days }} jours pour remettre une copie des données.</p>
+<input id="recue" name="recue" type="date" required max="{{ today.isoformat() }}" value="{{ typed.get('recue', '') }}"{{ tied("recue", helped=true) }}>
 {{ problem("recue") }}
 </div>
 <div>
 <label for="numerotation">Établissement qui a donné le numéro</label>
-<select id="numerotation" name="numerotation" required{{ wrong("numerotation") }}>
+<select id="numerotation" name="numerotation" required{{ tied("numerotation") }}>
 {% if numberings | length > 1 %}
 <option value="">Choisir</option>
 {% endif %}
@@ -42,12 +52,16 @@
 {{ problem("numerotation") }}
 </div>
 {% endif %}
+{% if lines is not none %}
+{% include "criteria.html" %}
+{% else %}
 <div>
 <label for="personnes">{{ "Numéro du patient (IPP)" if by_number else "Pseudonymes" }}</label>
-<p class="aide">Un par ligne. La demande ne portera sur personne d’autre.{% if by_number %} Plusieurs numéros sont ceux d’une même personne ou de ses enfants&nbsp;: une copie les réunit.{% endif %}</p>
-<textarea id="personnes" name="personnes" required spellcheck="false" autocomplete="off"{{ wrong("personnes") }}>{{ typed.get("personnes", "") }}</textarea>
+<p class="aide" id="personnes-aide">Un par ligne. La demande ne portera sur personne d’autre.{% if by_number %} Plusieurs numéros sont ceux d’une même personne ou de ses enfants&nbsp;: une copie les réunit.{% endif %}</p>
+<textarea id="personnes" name="personnes" required spellcheck="false" autocomplete="off"{{ tied("personnes", helped=true) }}>{{ typed.get("personnes", "") }}</textarea>
 {{ problem("personnes") }}
 </div>
+{% endif %}
 <p class="actions"><button class="principal">Enregistrer la demande</button><a class="bouton" href="/">Annuler</a></p>
 </form>
 {% endblock %}

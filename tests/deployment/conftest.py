@@ -99,7 +99,7 @@ def site(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactor
         tmp_path_factory.mktemp("reidentification"),
         root,
         request.config.getoption("--via"),
-        leaving=deposit.leaving if deposit is not None else None,
+        deposit=deposit,
     )
     observations, held_root, during = observe(
         inventory,

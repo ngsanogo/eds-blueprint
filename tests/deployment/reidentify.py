@@ -19,7 +19,7 @@ from typing import Any
 import psycopg
 
 CONNECT_SECONDS = 10
-OPEN = "select count(*) from correspondence.consult(%s, %s)"
+OPEN = "select count(*) from correspondence.consult(%s, %s, false)"
 
 
 def reached(settings: dict[str, Any], account: str) -> psycopg.Connection:

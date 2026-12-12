@@ -7,19 +7,26 @@ time is written down. Nobody is looked up who was not in the request.
 
 Someone who exercises their rights asks for something to be done: to have
 their data, to leave the warehouse, to be there and used no more, or to be
-used again. The request says which, and once it is
-accepted the first person has it carried out. This zone does not reach the
-warehouse: it says what is to be done there, and is told when it was.
+used again. The request says which, and once it is accepted the first person
+has it carried out.
 
-The database holds these rules (`migrations/0005_requests.sql` and
-`0006_rights.sql`). Who a person is, the caller knows from the identity
+A study that looks for people, or a warning to whoever was given a drug, may
+say what happened to them instead of naming them. They are looked for before
+anyone accepts: the second person sees how many they are, the first does not,
+and no one is added after.
+
+This zone does not reach the warehouse: it says what is to be done there, or
+whom to look for, and is told the answer.
+
+The database holds these rules (`migrations/0005_requests.sql` and those
+after it). Who a person is, the caller knows from the identity
 provider: it is never what they typed.
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import date, datetime
 from enum import StrEnum
@@ -27,9 +34,15 @@ from typing import Any, NamedTuple
 
 from psycopg import Connection, Error
 from psycopg.sql import SQL
+from psycopg.types.json import Jsonb
+from pydantic import ValidationError
 
+from eds.intake.criteria import Criteria, Event
 from eds.nominative.correspondence import Identity, Pseudonym, check_keys
 from eds.nominative.keys import Keys
+
+# How many people a request may name or describe.
+MOST_PEOPLE = 10_000
 
 
 class Purpose(StrEnum):
@@ -41,6 +54,10 @@ class Purpose(StrEnum):
     HEALTH_RISK = "health-risk"
     EXERCISE_OF_RIGHTS = "exercise-of-rights"
     MEDICAL_EMERGENCY = "medical-emergency"
+
+
+# Those that may start from what happened to people.
+DESCRIBES = frozenset({Purpose.STUDY_RECONTACT, Purpose.HEALTH_RISK})
 
 
 class Claim(StrEnum):
@@ -66,6 +83,7 @@ class Reason(StrEnum):
     NOTHING_TO_DO = "ER008"
     ALREADY_DONE = "ER009"
     NOT_LOOKED_UP = "ER010"
+    NOT_SELECTED = "ER011"
 
 
 class RequestError(Exception):
@@ -105,6 +123,46 @@ class ToDo(NamedTuple):
     pseudonyms: tuple[Pseudonym, ...]
 
 
+# The codes some row of the warehouse bears, and their names: the others are nowhere in it.
+type Codes = Mapping[Event, Mapping[str, str]]
+
+
+class ToSelect(NamedTuple):
+    """Whom a request describes, to be looked for in the warehouse."""
+
+    request: int
+    # Nothing when they were not written by this version, which cannot read them.
+    criteria: Criteria | None
+
+
+class Search(StrEnum):
+    """How the search for the people a request describes ended."""
+
+    DONE = "done"
+    # It lasted too long, or could not be made. There will be no other.
+    STOPPED = "stopped"
+
+
+class Selection(NamedTuple):
+    """Whom a request describes, and what became of the search for them."""
+
+    criteria: Criteria | None
+    search: Search | None
+    # Once the request is accepted: `found` says them to who decides.
+    codes: Codes | None
+
+
+class Found(NamedTuple):
+    """What the warehouse answered, for the person who accepts or refuses."""
+
+    people: int
+    codes: Codes
+
+    @property
+    def is_acceptable(self) -> bool:
+        return 0 < self.people <= MOST_PEOPLE
+
+
 class Request(NamedTuple):
     """What the register says of a request. It names nobody."""
 
@@ -114,7 +172,8 @@ class Request(NamedTuple):
     claim: Claim | None
     # The day the hospital received it, for someone who exercises their rights.
     received_on: date | None
-    people: int
+    # How many it names. How many it describes is known once it is accepted.
+    people: int | None
     recorded_by: str
     recorded_at: datetime
     decided_by: str | None
@@ -122,6 +181,16 @@ class Request(NamedTuple):
     accepted: bool | None
     open_until: datetime
     exercise: Exercise | None
+    selection: Selection | None
+
+    @property
+    def is_stopped(self) -> bool:
+        """Whether the search for its people was given up, which closed it."""
+        return self.selection is not None and self.selection.search is Search.STOPPED
+
+    def is_open(self, now: datetime) -> bool:
+        # Those two closed it, by the database's clock and not by this one.
+        return self.open_until > now and self.accepted is not False and not self.is_stopped
 
     @property
     def answered_at(self) -> datetime | None:
@@ -162,17 +231,18 @@ def ask(
     people: Iterable[Named] = (),
     claim: Claim | None = None,
     received_on: date | None = None,
+    criteria: Criteria | None = None,
 ) -> int:
     """Records a request, and returns its number.
 
     Someone who exercises their rights is in `people`, with what they ask for
     and the day the hospital received it; every other purpose starts from
-    `pseudonyms`.
+    `pseudonyms`, and some of them from `criteria` instead (`DESCRIBES`).
     """
     marks = {keys.mark("person", *one): one for one in people}
     with _answered():
         row = connection.execute(
-            "select correspondence.ask(%s, %s, %s, %s, %s, %s::bytea[], %s::text[], "
+            "select correspondence.ask(%s, %s, %s, %s, %s, %s, %s::bytea[], %s::text[], "
             "%s::bytea[], %s::bytea[], %s)",
             [
                 member,
@@ -180,6 +250,7 @@ def ask(
                 reference,
                 claim.value if claim is not None else None,
                 received_on,
+                Jsonb(criteria.model_dump(mode="json")) if criteria is not None else None,
                 [bytes.fromhex(one) for one in dict.fromkeys(pseudonyms)],
                 [one.numbering for one in marks.values()],
                 [*marks],
@@ -196,17 +267,41 @@ CLOSED_READ = 100
 _REGISTER = SQL(
     "select number, purpose, reference, claim, received_on, request.people, recorded_by, "
     "recorded_at, decided_by, decided_at, accepted, open_until, "
-    "exercise.people, asked_at, done_at, handed_at "
+    "exercise.people, asked_at, done_at, handed_at, criteria, search, codes "
     "from correspondence.request left join correspondence.exercise on exercise.request = number "
 )
 
 
+def _criteria(held: object) -> Criteria | None:
+    """Criteria as they were recorded; nothing when a version that wrote them otherwise did.
+
+    The register outlives the way they are written, and is read whole: one
+    old request does not take the others away.
+    """
+    try:
+        return Criteria.model_validate(held)
+    except ValidationError:
+        return None
+
+
+def _codes(held: Mapping[str, Mapping[str, str]]) -> Codes:
+    """Those of the events this version knows, for the same reason."""
+    return {event: held[event.value] for event in Event if event.value in held}
+
+
 def _read(row: tuple[Any, ...]) -> Request:
-    *held, known, asked_at, done_at, handed_at = row
+    *held, known, asked_at, done_at, handed_at, criteria, search, codes = row
     number, purpose, reference, claim, *rest = held
     exercise = Exercise(known, asked_at, done_at, handed_at) if asked_at is not None else None
     what = Claim(claim) if claim is not None else None
-    return Request._make((number, Purpose(purpose), reference, what, *rest, exercise))
+    selection = None
+    if criteria is not None:
+        selection = Selection(
+            _criteria(criteria),
+            Search(search) if search is not None else None,
+            _codes(codes) if codes is not None else None,
+        )
+    return Request._make((number, Purpose(purpose), reference, what, *rest, exercise, selection))
 
 
 def requests(connection: Connection) -> tuple[Request, ...]:
@@ -245,20 +340,37 @@ def named(connection: Connection, keys: Keys, request: int) -> tuple[Pseudonym |
     )
 
 
+def found(connection: Connection, member: str, request: int) -> Found | None:
+    """What the warehouse answered to an open request, for someone who may decide on it.
+
+    Nothing to who recorded it: a count answers any question about one person,
+    once the criteria are narrow enough.
+    """
+    row = connection.execute(
+        "select people, codes from correspondence.found(%s, %s)", [member, request]
+    ).fetchone()
+    return Found(row[0], _codes(row[1])) if row else None
+
+
 def decide(connection: Connection, member: str, request: int, *, accepted: bool) -> None:
     """Has a second person accept a request, or refuse it: once, and for good."""
     with _answered():
         connection.execute("select correspondence.decide(%s, %s, %s)", [member, request, accepted])
 
 
-def consult(connection: Connection, keys: Keys, member: str, request: int) -> tuple[Person, ...]:
-    """The people an accepted request named, and who they are; those unknown here are missing."""
+def consult(
+    connection: Connection, keys: Keys, member: str, request: int, *, as_file: bool = False
+) -> tuple[Person, ...]:
+    """The people an accepted request named, and who they are; those unknown here are missing.
+
+    The register tells a list that leaves as a file from one read on a page.
+    """
     check_keys(connection, keys)
     with _answered():
         found = connection.execute(
             "select pseudonym, numbering, mark, identifier, identity "
-            "from correspondence.consult(%s, %s)",
-            [member, request],
+            "from correspondence.consult(%s, %s, %s)",
+            [member, request, as_file],
         ).fetchall()
     return tuple(
         Person(
@@ -327,6 +439,31 @@ def numberings(connection: Connection) -> tuple[str, ...]:
     """Whose numbers the people of the table bear, whatever the catalogue of sources says now."""
     rows = connection.execute("select correspondence.numberings()").fetchall()
     return tuple(numbering for (numbering,) in rows)
+
+
+def to_select(connection: Connection) -> tuple[ToSelect, ...]:
+    """Whom the warehouse is to be searched for, for the service that reaches it."""
+    rows = connection.execute("select * from correspondence.to_select()").fetchall()
+    return tuple(ToSelect(number, _criteria(said)) for number, said in rows)
+
+
+def selected(
+    connection: Connection,
+    request: int,
+    people: int,
+    pseudonyms: Iterable[Pseudonym],
+    codes: Codes,
+) -> None:
+    """Writes down whom a request describes: once, and nobody is added after."""
+    connection.execute(
+        "select correspondence.selected(%s, %s, %s::bytea[], %s)",
+        [request, people, [bytes.fromhex(one) for one in pseudonyms], Jsonb(codes)],
+    )
+
+
+def search_stopped(connection: Connection, request: int) -> None:
+    """Closes a request whose people will not be found: nobody is kept waiting for it."""
+    connection.execute("select correspondence.search_stopped(%s)", [request])
 
 
 def close_requests(connection: Connection) -> int:

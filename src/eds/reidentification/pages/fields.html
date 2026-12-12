@@ -1,0 +1,3 @@
+{# What a field says of itself: why it is refused, and the help written under its label. #}
+{% macro problem(name) %}{% if name in problems %}<p class="probleme" id="{{ name }}-probleme">{{ problems[name] }}</p>{% endif %}{% endmacro %}
+{% macro tied(name, helped=false) %}{% if name in problems %} aria-invalid="true"{% endif %}{% if helped or name in problems %} aria-describedby="{{ [name ~ "-probleme" if name in problems, name ~ "-aide" if helped] | select | join(" ") }}"{% endif %}{% endmacro %}

@@ -4,14 +4,22 @@
 <h1>{{ rows | length | people if rows else "Personne" }}</h1>
 <p class="chapeau">Demande n° {{ request.number }}, {{ request.reference }}, {{ purposes[request.purpose].label }}. Ces identités ne servent qu’à elle.</p>
 {% if missing %}
-<p class="etat">{{ missing | people }} de cette demande {{ "ne sont pas connues" if missing > 1 else "n’est pas connue" }} de l’entrepôt.{% if request.claim %} Rien ici ne montre de qui il s’agit&nbsp;: comparez {{ "leurs numéros" if missing > 1 else "son numéro" }} avec la demande reçue avant de continuer.{% endif %}</p>
+<p class="etat">{% if request.selection %}{{ missing | people }} de cette demande {{ "ne sont plus" if missing > 1 else "n’est plus" }} à contacter&nbsp;: {{ "elles ont" if missing > 1 else "elle a" }} quitté l’entrepôt{% if request.purpose.value == "study-recontact" %} ou fait limiter l’usage de {{ "leurs" if missing > 1 else "ses" }} données{% endif %}.{% elif request.purpose.value == "study-recontact" %}{{ missing | people }} de cette demande {{ "ne sont pas" if missing > 1 else "n’est pas" }} à contacter&nbsp;: l’entrepôt ne {{ "les" if missing > 1 else "la" }} connaît pas, ou l’usage de {{ "leurs" if missing > 1 else "ses" }} données est limité.{% else %}{{ missing | people }} de cette demande {{ "ne sont pas connues" if missing > 1 else "n’est pas connue" }} de l’entrepôt.{% if request.claim %} Rien ici ne montre de qui il s’agit&nbsp;: comparez {{ "leurs numéros" if missing > 1 else "son numéro" }} avec la demande reçue avant de continuer.{% endif %}{% endif %}</p>
+{% endif %}
+{% if rows and may_list %}
+<form class="decision" method="post" action="/demandes/{{ request.number }}/liste">
+<input type="hidden" name="jeton" value="{{ session.token }}">
+<h2>Pour écrire à ces personnes</h2>
+<p>L’adresse se trouve dans le dossier administratif de l’établissement, sous le numéro du patient. Vérifiez-y que la personne n’est pas décédée&nbsp;: l’entrepôt peut l’ignorer. La liste dit qui est concerné&nbsp;: supprimez-la de ce poste une fois les courriers partis.</p>
+<p class="actions"><button class="principal">Télécharger la liste</button></p>
+</form>
 {% endif %}
 {% if rows %}
 <div class="tableau"><table>
-<thead><tr><th scope="col">Numéro du patient</th>{% for label in labels %}<th scope="col">{{ label }}</th>{% endfor %}<th scope="col">Pseudonyme</th></tr></thead>
+<thead><tr>{% for label in labels %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
 <tbody>
-{% for person, shown in rows %}
-<tr><td>{{ person.identifier }} ({{ person.numbering }})</td>{% for value in shown %}<td>{{ value }}</td>{% endfor %}<td><code>{{ person.pseudonym }}</code></td></tr>
+{% for row in rows %}
+<tr>{% for value in row %}<td>{% if loop.last and not request.selection %}<code>{{ value }}</code>{% else %}{{ value }}{% endif %}</td>{% endfor %}</tr>
 {% endfor %}
 </tbody>
 </table></div>
