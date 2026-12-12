@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import re
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
@@ -409,7 +411,12 @@ def test_the_document_is_whole_in_french_and_runs_nothing(house: House) -> None:
     assert "<dt>Diagnostic</dt><dd>2</dd>" in one
     assert "<dt>Diagnostic</dt><dd>rien</dd>" in two
     assert "<script" not in page
-    assert "default-src 'none'" in page
+    # The style it carries is the only one that applies, and it is told by its digest.
+    (style,) = re.findall(r"<style>(.*?)</style>", given.text, re.DOTALL)
+    assert "break-before: page" in style
+    digest = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
+    assert f"content=\"default-src 'none'; style-src 'sha256-{digest}'\"" in given.text
+    assert "style=" not in given.text
     assert not re.findall(r'(?:src|href)="', page)
 
 

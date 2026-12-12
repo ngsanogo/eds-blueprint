@@ -64,7 +64,7 @@ def test_the_file_holds_what_the_code_reads_and_nothing_compiled(tmp_path: Path)
     assert "eds/intake/dictionary.yaml" in held
     assert {
         f"eds/reidentification/{name}"
-        for name in ("texts.yaml", "pages/base.html", "pages/style.css")
+        for name in ("texts.yaml", "pages/base.html", "pages/style.css", "pages/copy.css")
     } <= set(held)
     assert not [name for name in held if "__pycache__" in name or name.endswith(".pyc")]
 

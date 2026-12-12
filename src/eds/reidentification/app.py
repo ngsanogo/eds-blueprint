@@ -13,6 +13,8 @@ identity, a number or a pseudonym.
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
 import re
 import secrets
 import sys
@@ -133,6 +135,13 @@ def _pages() -> Environment:
 @cache
 def _style() -> bytes:
     return resources.files("eds.reidentification").joinpath("pages/style.css").read_bytes()
+
+
+@cache
+def _copy_style() -> tuple[str, str]:
+    """The style a copy carries, and what tells it from any other: no other applies there."""
+    style = resources.files("eds.reidentification").joinpath("pages/copy.css").read_bytes()
+    return style.decode(), base64.b64encode(hashlib.sha256(style).digest()).decode()
 
 
 class FormError(Exception):
@@ -578,7 +587,10 @@ class Door:
                 "no-copy", status=409, session=asked.session, again=f"/demandes/{asked.number}"
             )
         page = _pages().get_template("copy.html")
+        style, style_digest = _copy_style()
         text = page.generate(
+            style=style,
+            style_digest=style_digest,
             request=one,
             made_at=answer.made_at,
             parts=parts(answer, people),
