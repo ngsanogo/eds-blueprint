@@ -91,11 +91,10 @@ When a report or an alert looks real:
 These are checks of the repository and of what it deploys. They say nothing
 about the security of a given installation, which its establishment assesses.
 
-## Design rules for components to come
+## Design rules
 
-No component that handles patient data is delivered yet. Those planned
-(intake, pseudonymisation, warehouse, workspaces, export airlock) will be
-held to these rules:
+Components that handle patient data, delivered (intake, pseudonymisation,
+warehouse, workspaces) or to come (export airlock), are held to these rules:
 
 - Logs and traces hold identifiers and actions, never a patient's name in the
   clear.

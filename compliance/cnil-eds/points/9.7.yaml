@@ -19,8 +19,10 @@ response: >-
   sauvegarde restaurée de la zone nominative ramène le registre des oppositions à la nuit de cette
   sauvegarde. Une source qui envoie toujours toutes ses oppositions n'en perd aucune ; celles que
   l'équipe restreinte a enregistrées depuis sont à enregistrer de nouveau, et la plateforme signale
-  chaque nuit combien il en manque. La table de correspondance retrouve les données d'un patient à
-  partir de son identifiant, pour l'exercice de ses autres droits.
+  chaque nuit combien il en manque. Qui sort de l'entrepôt sort aussi des espaces de travail des
+  projets au passage suivant, chaque minute tant que les deux serveurs répondent, même si la copie d'un
+  projet échoue ou si un espace de travail revient d'une sauvegarde. La table de correspondance retrouve
+  les données d'un patient à partir de son identifiant, pour l'exercice de ses autres droits.
 proofs:
 - id: opposed-excluded-at-load
   scope: product
@@ -51,6 +53,30 @@ proofs:
   scope: deployment
   claim: L'entrepôt ne contient aucun des pseudonymes que la zone nominative a oubliés.
   test: tests/deployment/test_intake.py::test_whoever_opposes_is_not_in_the_warehouse
+- id: departed-absent-from-workspaces
+  scope: product
+  claim: >-
+    Qui sort de l'entrepôt, ou n'est plus montré aux études, sort des espaces de travail de tous les
+    projets sans attendre une nouvelle copie.
+  test: tests/projects/test_keeping.py::test_whoever_leaves_the_warehouse_leaves_every_workspace
+- id: departed-taken-out-whatever-fails
+  scope: product
+  claim: >-
+    Qui est sorti de l'entrepôt sort des espaces de travail même quand une copie échoue après l'avoir
+    écarté, ou quand un espace de travail revient d'une sauvegarde faite avant son départ.
+  test: tests/projects/test_keeping.py::test_whoever_left_is_taken_out_even_when_a_copy_fails_after_choosing
+- id: workspaces-kept-without-the-file
+  scope: product
+  claim: >-
+    Quand le fichier des projets ne peut pas être lu, un espace de travail dont les données sont trop
+    anciennes, ou qui revient d'une sauvegarde, est vidé tout de même.
+  test: tests/projects/test_keeping.py::test_without_a_file_what_is_old_or_unknown_is_put_away_all_the_same
+- id: departed-absent-from-workspaces-on-the-site
+  scope: deployment
+  claim: >-
+    Sur le site déployé, aucun espace de travail ne contient une personne qui n'est plus dans
+    l'entrepôt.
+  test: tests/deployment/test_workspaces.py::test_whoever_left_the_warehouse_left_the_workspaces
 - id: person-found-from-identifier
   scope: product
   claim: >-

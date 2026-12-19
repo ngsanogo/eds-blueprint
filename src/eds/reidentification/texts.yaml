@@ -40,8 +40,9 @@ claims:
       un logiciel de l'établissement transmet un jour qu'elle ne s'y oppose plus. Son dossier de
       soins n'est pas touché.
     before: >-
-      Si la personne veut aussi une copie de ses données, remettez-la-lui avant. Ce qu'une
-      recherche a déjà extrait n'est pas effacé : prévenez-en les responsables.
+      Si la personne veut aussi une copie de ses données, remettez-la-lui avant. Ses données
+      quittent aussi les espaces de travail des projets. Ce qu'une recherche a déjà sorti de la
+      plateforme n'est pas effacé : prévenez-en les responsables.
     action: Effacer de l'entrepôt
     doing: Effacement en cours
     final: J'ai compris que cet effacement est définitif.
@@ -52,8 +53,8 @@ claims:
       dans l'entrepôt sans y être figées : les dépôts suivants les remplacent, et elles en partent à
       la fin de leur conservation, ou si l'établissement en retire la table.
     before: >-
-      Ce qu'une recherche a déjà extrait n'est pas modifié :
-      prévenez-en les responsables.
+      Ses données quittent aussi les espaces de travail des projets. Ce qu'une recherche a déjà
+      sorti de la plateforme n'est pas modifié : prévenez-en les responsables.
     action: Limiter le traitement
     doing: Limitation en cours
   restriction-end:

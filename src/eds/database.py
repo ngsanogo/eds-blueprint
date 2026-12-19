@@ -219,34 +219,33 @@ def prepare(connect: Callable[[str], Connection], wanted: Database) -> tuple[str
             )
         )
     with connect(wanted.name) as owner, owner.transaction():
-        # A project's member is a role of this server. Only an administrator
-        # can hand that out, and the function that does it runs as the owner.
+        # A project's member is an account of this server, whose owner makes it,
+        # and says that what it asks is written down.
         if wanted.package == "eds.workspaces":
             owner.execute(_statement("alter role {owner} createrole", owner=wanted.owner))
+            owner.execute(
+                _statement("grant set on parameter pgaudit.log to {owner}", owner=wanted.owner)
+            )
+            # Any account may take an advisory lock, and enough of them to leave the server no room
+            # for anyone else's.
+            owner.execute(
+                "do $$ declare one regprocedure; begin "
+                "for one in select oid from pg_proc where proname ~ '^pg_(try_)?advisory_' "
+                "and pronamespace = 'pg_catalog'::regnamespace loop "
+                "execute format('revoke execute on function %s from public', one); end loop; end $$"
+            )
+            owner.execute(
+                _statement(
+                    "grant execute on function pg_catalog.pg_advisory_xact_lock(bigint) to {owner}",
+                    owner=wanted.owner,
+                )
+            )
+            # Any account may make a large object, outside every schema, and let all others read
+            # it: one project's data would be another's, and outlive the first.
+            owner.execute(
+                "revoke execute on function pg_catalog.lo_creat(integer), "
+                "pg_catalog.lo_create(oid), pg_catalog.lo_from_bytea(oid, bytea) from public"
+            )
         owner.execute(_statement("set local role {owner}", owner=wanted.owner))
         changed += migrate(owner, wanted.package)
-    # Setting pgaudit.log is reserved to an administrator until the library is
-    # loaded. The function does only that, for the members' roles, and runs as
-    # the administrator who created it.
-    if wanted.package == "eds.workspaces":
-        with connect(wanted.name) as owner:
-            owner.execute(
-                """
-                create or replace function study.trace_members() returns void
-                language plpgsql security definer set search_path = pg_catalog as $fn$
-                declare who text;
-                begin
-                    for who in select rolname from pg_roles where starts_with(rolname, 'eds_m_')
-                    loop
-                        execute format(
-                            'alter role %I set pgaudit.log = %L', who, 'read, write'
-                        );
-                    end loop;
-                end
-                $fn$
-                """
-            )
-            owner.execute("alter function study.trace_members() owner to postgres")
-            owner.execute("revoke all on function study.trace_members() from public")
-            owner.execute("grant execute on function study.trace_members() to eds_extraction")
     return tuple(changed)

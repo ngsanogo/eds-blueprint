@@ -4,12 +4,15 @@
 # there; the patients stay in the warehouse, which is why a site whose
 # warehouse holds anyone never names such a machine.
 #
-# Given in `--extra-vars`: `folder` (the made-up deposits), `deposits` (their
+# Then has the projects of that site copied, as if they had just been opened:
+# somebody who leaves the warehouse afterwards is to leave them too.
+#
+# Given in `--extra-vars`: `sender` and `warehouse` (those two hosts), `folder` (the made-up deposits), `deposits` (their
 # names), `door` (address, port and account), `wait` (seconds) and `out` (a file
 # of the machine running the proofs).
 
 - name: Deposit made-up patients as a source does
-  hosts: all
+  hosts: "{{ sender | default('localhost') }}"
   become: true
   gather_facts: false
   tasks:
@@ -63,3 +66,31 @@
           ansible.builtin.file:
             path: "{{ scratch.path }}"
             state: absent
+
+- name: Copy projects anew, with the people just deposited
+  hosts: "{{ warehouse | default('localhost') }}"
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Have every project choose its people again
+      ansible.builtin.command:
+        argv:
+          - runuser
+          - --user=postgres
+          - --
+          - psql
+          - --no-psqlrc
+          - --quiet
+          - --dbname=warehouse
+          - >-
+            --command=update project.project
+            set chosen_on = null, chosen_for = null, scope = ''
+            where closed_at is null and copy is not null
+      changed_when: true
+
+    # Twice: the first may find it already running, for what was there before.
+    - name: Copy them
+      ansible.builtin.command:
+        argv: [systemctl, start, eds-blueprint-projects-copy.service]
+      loop: [1, 2]
+      changed_when: true

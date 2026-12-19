@@ -185,7 +185,9 @@ def test_the_intake_service_alone_writes_in_the_warehouse(site: Site) -> None:
     """One account writes there, one host signs in as it, and one service of that host can.
 
     The warehouse says which accounts may write in its tables: the one that
-    loads, and the tables' owner, which nobody signs in as. Every host knocked
+    loads, and the tables' owner, which nobody signs in as. The one that looks
+    after projects writes in their register alone, which says nothing of a
+    patient but a number. Every host knocked
     at it: the first of the intake zone is let in. Root alone reads there the
     key that opens it, and gives it to the service that loads, which runs as an
     account without any other right.
@@ -199,8 +201,15 @@ def test_the_intake_service_alone_writes_in_the_warehouse(site: Site) -> None:
         and held.databases["kept"]
         and warehouse.name in held.databases["kept"]["writing"]
     ]
-    if writing != [sorted([warehouse.fed_by, warehouse.owner])]:
-        problems.append(f"the accounts that write in the warehouse are {writing}")
+    for where in writing or [[]]:
+        register = {who for who, schema in where if schema == "project"}
+        data = {who for who, schema in where if schema != "project"}
+        if data != {warehouse.fed_by, warehouse.owner}:
+            problems.append(f"the accounts that write in the warehouse are {sorted(data)}")
+        if register != {*warehouse.local, warehouse.owner}:
+            problems.append(f"the accounts that write who is in a project are {sorted(register)}")
+    if len(writing) != 1:
+        problems.append(f"{len(writing)} hosts hold a warehouse")
     let_in = [
         (host.name, door["account"])
         for host in site.topology.hosts

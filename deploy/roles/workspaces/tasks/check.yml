@@ -1,0 +1,9 @@
+# Changes nothing. Says, before any host is touched, what is wrong with the
+# site's file of projects.
+
+- name: Check the projects the site declares
+  ansible.builtin.command:
+    argv: "{{ workspaces_asked }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false

@@ -1,11 +1,41 @@
-# What a project runs, on the workspaces' host, and the copy the warehouse pushes
-# there (ADR 34). R and Python are Debian's: a session fetches nothing.
+# What a project runs, on the workspaces' host, and what the warehouse's host
+# keeps and copies there (ADR 38). R and Python are Debian's: a session fetches
+# nothing.
 
-# The system account that copies projects. Peer authentication gives it the
-# database account of the same name, and no other.
+# Set by the site's inventory, once its committee has given an opinion:
+#   workspaces_projects   the file of projects (`eds projects`)
+# Until then there is no project, and no workspace.
+
+# How often workspaces are brought back to what that file says (systemd
+# calendar): whoever is no longer a member, or left the warehouse, reads or is
+# read that much longer at most. Nothing is copied then.
+workspaces_kept_calendar: "*:0/1"
+# How often a copy that is due is looked for, and the hour (UTC) from which
+# those of the day before are: after the night's destructions, before the
+# backups.
+workspaces_copied_calendar: "*:0/5"
+workspaces_copied_again_at: "01:00"
+
+# The file is checked by this command before any host is touched.
+workspaces_asked: "{{ ['eds', 'projects', workspaces_projects] if workspaces_projects is defined else ['true'] }}"
+
+# The system account that does it. Peer authentication gives it the database
+# account of the same name, and no other.
 workspaces_account: eds_projects
 workspaces_certificate: /etc/eds-blueprint/tls
-workspaces_settings: /etc/eds-blueprint/extract.json
-# Every minute: someone who left the warehouse leaves the workspace on the
-# next copy, not by a later decision.
-workspaces_calendar: "*:0/1"
+# What the services read (`PROJECTS` in src/eds/host.py).
+workspaces_settings: /etc/eds-blueprint/projects.json
+workspaces_declared: /etc/eds-blueprint/projects.yaml
+
+# Two services, so that neither a departure nor an end ever waits for a copy.
+workspaces_services:
+  - name: eds-blueprint-projects
+    what: Keep every workspace to the projects the site declares
+    command: keep-projects
+    calendar: "{{ workspaces_kept_calendar }}"
+    lasts: 15min
+  - name: eds-blueprint-projects-copy
+    what: Copy to each workspace what its project is given
+    command: copy-projects
+    calendar: "{{ workspaces_copied_calendar }}"
+    lasts: 12h

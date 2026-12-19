@@ -62,7 +62,7 @@ def test_the_file_holds_what_the_code_reads_and_nothing_compiled(tmp_path: Path)
         folder = database.package.replace(".", "/")
         for migration in migrations(database.package):
             assert f"{folder}/migrations/{migration.name}" in held
-    assert "eds/intake/dictionary.yaml" in held
+    assert {"eds/intake/dictionary.yaml", "eds/projects/tables.yaml"} <= set(held)
     assert {
         f"eds/reidentification/{name}"
         for name in ("texts.yaml", "pages/base.html", "pages/style.css", "pages/copy.css")
@@ -131,14 +131,16 @@ main({command})
         # With what the role `intake` installed on the same host.
         ("intake", ["tell-officer"]),
         ("reidentification", ["open-reidentification"]),
+        ("workspaces", ["keep-projects"]),
+        ("workspaces", ["copy-projects"]),
     ],
 )
 def test_a_role_installs_what_the_command_it_runs_needs(role: str, command: list[str]) -> None:
     """The product's code, and the libraries it imports: no more are on the host."""
-    tasks = yaml.safe_load((ROLES / role / "tasks" / "main.yml").read_text(encoding="utf-8"))
     (installed,) = [
         task["vars"]["software_libraries"]
-        for task in tasks
+        for file in sorted((ROLES / role / "tasks").glob("*.yml"))
+        for task in yaml.safe_load(file.read_text(encoding="utf-8"))
         if task.get("ansible.builtin.import_role") == {"name": "software", "tasks_from": "product"}
     ]
     absent = set(IMPORTED_AS.values()) - {IMPORTED_AS[library] for library in installed}

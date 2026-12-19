@@ -17,6 +17,7 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
+from datetime import time as time_of_day
 from pathlib import Path
 
 import yaml
@@ -31,6 +32,10 @@ from eds.intake.sources import load_catalogue
 from eds.nominative.correspondence import Forgotten, Pseudonym, leave
 from eds.nominative.keys import Keys
 from eds.nominative.renewal import lend, renew, take_back
+from eds.projects.copying import copy_due
+from eds.projects.declared import Projects
+from eds.projects.keeping import keep
+from eds.projects.tables import given_tables
 from eds.warehouse import completeness
 from eds.warehouse.loading import forget, load
 from eds.warehouse.retention import purge
@@ -60,7 +65,7 @@ class Run:
             yaml.safe_dump(example_catalogue(self.dictionary)), encoding="utf-8"
         )
         self.catalogue = load_catalogue(folder / SOURCES, self.dictionary)
-        self.names = {zone: server.make(zone) for zone in ("nominative", "warehouse")}
+        self.names = {zone: server.make(zone) for zone in ("nominative", "warehouse", "workspaces")}
         with server.connect(self.names["warehouse"]) as owner:
             write_vocabulary(owner)
 
@@ -123,6 +128,44 @@ class Run:
             with self.step("someone leaves", at_once=2):
                 forget(Forgotten((Pseudonym(someone),), ()), warehouse)
 
+    def projects(self) -> None:
+        """One that is given everything a project may be."""
+        now = EXTRACTED + timedelta(days=2)
+        declared = Projects.model_validate(
+            {
+                "projects": [
+                    {
+                        "id": "everything",
+                        "title": "A made-up study of everyone",
+                        "opinion": {
+                            "reference": "MADE-UP",
+                            "given_on": now.date(),
+                            "favourable": True,
+                        },
+                        "ends_on": now.date() + timedelta(days=365),
+                        "cohort": True,
+                        "tables": {
+                            name: {"columns": held.asked} for name, held in given_tables().items()
+                        },
+                        "members": [{"id": "someone"}],
+                    }
+                ]
+            }
+        )
+        with (
+            self.server.connect(self.names["warehouse"], "eds_projects") as warehouse,
+            self.server.connect(self.names["workspaces"], "eds_extraction") as workspace,
+        ):
+            with self.step("a project opens", at_once=2):
+                said = list(keep(warehouse, workspace, declared, now.date()))
+            for what, when in (("first", now), ("next", now + timedelta(days=1))):
+                with self.step(f"the {what} copy of a project", at_once=3, per_million=6):
+                    said += copy_due(warehouse, workspace, lambda: declared, when, time_of_day(1))
+            with self.step("a minute of the projects", at_once=2, per_million=0.5):
+                said += keep(warehouse, workspace, declared, now.date())
+        if failed := [line.text for line in said if line.failed]:
+            raise RuntimeError("; ".join(failed))
+
     def nights(self) -> None:
         def leaves(gone: object) -> None:
             leave(nominative, gone)  # type: ignore[arg-type]
@@ -160,6 +203,7 @@ def main() -> int:
         run = Run(server, Path(folder), patients)
         run.deposits()
         run.questions()
+        run.projects()
         run.renewals()
         run.nights()
     for what in run.late:

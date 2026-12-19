@@ -11,32 +11,49 @@ component: workspaces
 phase: 3
 state: delivered
 response: >-
-  Chaque personne reçoit, dans chaque projet, un pseudonyme de 128 bits tiré au hasard par la base,
-  distinct de celui de l'entrepôt et de celui des autres projets.   Un projet qui n'est pas un suivi
-  de cohorte ne gagne personne après la première extraction, et ne reprend pas qui l'a quitté. Un
-  suivi garde les pseudonymes déjà tirés : qui n'est plus dans l'entrepôt quitte l'espace, et y
-  revient sous le même pseudonyme si l'entrepôt le montre de nouveau.
+  Chaque personne reçoit, dans chaque projet, un pseudonyme de 128 bits tiré par le générateur
+  cryptographique du serveur, distinct de celui de l'entrepôt et de celui des autres projets. Les
+  numéros des personnes et des séjours sont tirés pour le projet, et ne disent ni leur ordre dans
+  l'entrepôt ni celui de leur arrivée. Les données de santé elles-mêmes, copiées dans deux projets, y
+  restent les mêmes. Un suivi de cohorte garde les pseudonymes déjà tirés : qui n'est plus dans
+  l'entrepôt quitte l'espace, et y revient sous le même pseudonyme si l'entrepôt le montre de nouveau.
+  Un autre projet ne gagne personne après la première copie, et ne reprend pas qui l'a quitté, tant que
+  les personnes et la période déclarées ne changent pas. La correspondance reste dans l'entrepôt, et
+  elle est supprimée à la fin du projet.
 proofs:
 - id: workspace-pseudonym-distinct
   scope: product
   claim: >-
-    Le pseudonyme d'un patient dans un espace de travail diffère de son pseudonyme d'entrepôt et de
-    celui des autres espaces.
-  test: tests/projects/test_extract.py::test_an_extraction_keeps_the_project_and_drops_the_warehouse
+    Le pseudonyme d'un patient dans un espace de travail diffère de son pseudonyme d'entrepôt et de celui
+    des autres espaces. Aucun numéro de l'entrepôt n'y figure, et l'ordre des personnes n'est pas le sien.
+  test: tests/projects/test_copying.py::test_nothing_of_the_warehouses_numbers_crosses
+- id: numbers-say-nothing-of-arrival
+  scope: product
+  claim: >-
+    Les numéros que deux suivis de cohorte donnent à ceux qui y entrent la même nuit ne disent ni leur
+    rang ni leur ordre d'arrivée.
+  test: tests/projects/test_copying.py::test_the_number_of_a_newcomer_does_not_say_when_they_came
+- id: correspondence-kept-in-the-warehouse
+  scope: product
+  claim: >-
+    La correspondance des pseudonymes d'un projet reste dans l'entrepôt, et les comptes qui le
+    chargent ou le lisent n'y ont pas accès.
+  test: tests/projects/test_copying.py::test_the_accounts_that_load_and_read_do_not_learn_who_is_who
 - id: cohort-pseudonym-stable
   scope: product
   claim: >-
-    Pour un suivi de cohorte déclaré, le même pseudonyme est réutilisé d'une extraction à l'autre.
-    Qui a quitté l'entrepôt quitte l'espace, et y revient sous ce pseudonyme si l'entrepôt le montre
-    de nouveau.
-  test: tests/projects/test_extract.py::test_a_cohort_drops_whoever_left_and_keeps_their_pseudonym
+    Pour un suivi de cohorte déclaré, le même pseudonyme est réutilisé d'une copie à l'autre. Qui a
+    quitté l'entrepôt quitte l'espace, et y revient sous ce pseudonyme si l'entrepôt le montre de
+    nouveau.
+  test: tests/projects/test_copying.py::test_a_cohort_keeps_its_numbers_and_gains_people
 - id: project-without-cohort-does-not-grow
   scope: product
   claim: >-
-    Un projet qui n'est pas un suivi de cohorte ne gagne personne après la première extraction.
-  test: tests/projects/test_extract.py::test_a_project_that_is_not_a_cohort_does_not_gain_people
-- id: project-without-cohort-does-not-take-back
+    Un projet qui n'est pas un suivi de cohorte ne gagne personne après la première copie, ni aucun
+    événement qui commence après elle, et ne reprend pas une personne qui a quitté l'entrepôt.
+  test: tests/projects/test_copying.py::test_a_project_that_is_no_cohort_gains_nobody_and_nothing_new
+- id: correspondence-ends-with-the-project
   scope: product
   claim: >-
-    Un projet qui n'est pas un suivi de cohorte ne reprend pas une personne qui a quitté l'entrepôt.
-  test: tests/projects/test_extract.py::test_a_project_that_is_not_a_cohort_does_not_take_someone_back
+    À la fin d'un projet, ses données, ses comptes et la correspondance de ses pseudonymes sont supprimés.
+  test: tests/projects/test_keeping.py::test_a_project_that_is_over_leaves_nothing_behind

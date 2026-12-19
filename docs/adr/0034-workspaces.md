@@ -1,6 +1,6 @@
 # 34. A project works in its own workspace, under pseudonyms of its own
 
-Status: accepted; carries out the workspaces' part of [ADR 2](0002-seven-zones.md). The engine of a session replaces what [ADR 3](0003-platform-baseline.md) left open for the launcher.
+Status: superseded by [ADR 38](0038-projects.md)
 
 ## Context
 

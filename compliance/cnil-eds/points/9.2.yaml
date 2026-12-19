@@ -17,7 +17,9 @@ response: >-
   de limitation des patients sont enregistrées avec leur date de réception, et les pages de l'équipe
   restreinte montrent l'échéance de la réponse et les retards. La plateforme prépare la copie des
   données de santé que l'entrepôt détient sur la personne, les supprime de l'entrepôt et de la zone
-  nominative, ou les retire des tables que lisent les recherches jusqu'à la levée de la limitation.
+  nominative, ou les retire des tables que lisent les recherches jusqu'à la levée de la limitation ;
+  les espaces de travail des projets les perdent aussi, et un projet qui n'est pas un suivi de cohorte
+  ne les reprend pas ensuite.
   D'une personne effacée restent son numéro, chiffré, au registre des oppositions et, jusqu'à la
   clôture de la demande, dans celle-ci, et ses données dans les sauvegardes jusqu'à leur expiration.
   La limitation ne suspend ni la durée de conservation, ni le remplacement des données par les

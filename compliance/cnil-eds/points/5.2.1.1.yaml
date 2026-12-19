@@ -36,6 +36,6 @@ proofs:
 - id: warehouse-loaded-by-intake-alone
   scope: deployment
   claim: >-
-    Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
-    l'entrepôt.
+    Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit les
+    données des patients dans l'entrepôt.
   test: tests/deployment/test_intake.py::test_the_intake_service_alone_writes_in_the_warehouse

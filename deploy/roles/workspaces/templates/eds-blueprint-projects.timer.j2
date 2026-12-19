@@ -1,0 +1,10 @@
+[Unit]
+Description={{ workspaces_does.what }}
+
+[Timer]
+OnCalendar={{ workspaces_does.calendar }}
+AccuracySec=5s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

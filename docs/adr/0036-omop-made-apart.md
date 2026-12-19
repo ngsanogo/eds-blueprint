@@ -35,4 +35,4 @@ The same measure found that a first purge never ended. PostgreSQL expected nobod
 - A first deposit of a million patients takes 40 minutes to load, once. PostgreSQL keeps in memory what it has to check until a table is in: 1.6 GB per million patients, beside the rest. A hospital with several millions gives its history in several deposits, each of some of its patients.
 - Only the tables' owner can do this: the account that loads deposits still cannot change a table.
 - A backup that asks for the tables in the very second of the exchange finds that one of them is gone, and fails, which its unit says. The night before's is kept, and the next one holds the new tables.
-- A reader that goes on for longer than nine minutes keeps a new vocabulary from being applied. The copy of a project to its workspace is one: it is to end sooner, or to give way.
+- A reader that goes on for longer than nine minutes keeps a new vocabulary from being applied. The copy of a project to its workspace does not: it says that it gives way, is stopped, and is made again ([ADR 38](0038-projects.md)).

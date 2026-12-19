@@ -1,0 +1,45 @@
+# Two made-up projects of the lab, as a site declares its own: what each was
+# allowed, by whom, for whom and until when. `eds projects` prints it in French
+# for the committee.
+
+projects:
+  # Followed over time: its people keep their numbers, and others may come in.
+  - id: weights
+    title: A made-up follow-up of weights
+    opinion:
+      reference: LAB-2026-01
+      given_on: 2026-01-15
+      favourable: true
+    ends_on: 2035-12-31
+    cohort: true
+    tables:
+      visit_occurrence: {}
+      measurement:
+        columns: [value_as_number, unit_concept_id]
+        # Weights alone (LOINC), and no other measure of these people.
+        codes: [29463-7]
+    members:
+      - id: ada.example
+      - id: bea.example
+        until: 2035-06-30
+
+  # About some people only, and some days: it gains nobody once it has begun.
+  - id: diagnoses
+    title: A made-up study of diagnoses
+    opinion:
+      reference: LAB-2026-02
+      given_on: 2026-02-10
+      favourable: true
+    ends_on: 2035-12-31
+    people:
+      born_until: 1990
+      sex: f
+    period:
+      since: 2015-01-01
+    tables:
+      person:
+        columns: [gender_source_value]
+      condition_occurrence:
+        columns: [condition_source_value]
+    members:
+      - id: ada.example

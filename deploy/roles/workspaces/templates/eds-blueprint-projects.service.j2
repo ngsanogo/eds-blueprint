@@ -1,15 +1,17 @@
 [Unit]
-Description=Copy each open project into its workspace
+Description={{ workspaces_does.what }}
+After=network-online.target postgresql.service
+Wants=network-online.target
 
 [Service]
 Type=oneshot
 User={{ workspaces_account }}
 Group={{ workspaces_account }}
-ExecStart=/usr/bin/python3 -I {{ software_product }} extract-projects
+ExecStart=/usr/bin/python3 -I {{ software_product }} {{ workspaces_does.command }}
 LoadCredential=host.crt:{{ workspaces_certificate }}/host.crt
 LoadCredential=host.key:{{ workspaces_certificate }}/host.key
 LoadCredential=root_ca.crt:{{ workspaces_certificate }}/root_ca.crt
-TimeoutStartSec=6h
+TimeoutStartSec={{ workspaces_does.lasts }}
 CapabilityBoundingSet=
 AmbientCapabilities=
 NoNewPrivileges=true

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from itertools import combinations
 from typing import Any
 
@@ -17,6 +18,9 @@ SCHEMAS = {
     "warehouse": {"core", "omop", "project"},
     "workspaces": {"study"},
 }
+# What a project's own tables are under, on the workspaces' server: those its members read, those
+# being made and those being destroyed. `test_workspaces.py` says which there may be.
+A_PROJECTS = re.compile(r"(s|n|gone)_[a-z0-9_]+")
 # The server's own account, which comes in from its own host and no other.
 ADMINISTRATOR = "postgres"
 # How a database refuses: that account does not come in from there, or not with that certificate.
@@ -36,6 +40,15 @@ def _kept(site: Site) -> dict[str, dict[str, Any]]:
         for host in site.topology.hosts
         if (seen := site.observations[host.name].databases) is not None and seen["kept"]
     }
+
+
+def _of_a_project(member: str, other: str) -> bool:
+    """That a member reads their own project, or that the accounts' owner keeps one it made."""
+    member, other = member.strip('"'), other.strip('"')
+    if member == DATABASES["workspaces"].owner:
+        return other.startswith(("eds_p_", "eds_m_"))
+    project, theirs, _ = member.removeprefix("eds_m_").partition("/")
+    return bool(theirs) and other == f"eds_p_{project}"
 
 
 def test_identities_and_the_warehouse_are_on_two_servers(site: Site) -> None:
@@ -61,7 +74,11 @@ def test_identities_and_the_warehouse_are_on_two_servers(site: Site) -> None:
             databases = kept[host]["databases"]
             if set(databases) != {ADMINISTRATOR, name} or databases[ADMINISTRATOR]:
                 problems.append(f"{host}: holds more than `{zone}`: {databases}")
-            elif set(databases[name]) != schemas:
+            elif {
+                held
+                for held in databases[name]
+                if zone != "workspaces" or not A_PROJECTS.fullmatch(held)
+            } != schemas:
                 problems.append(f"{host}: {databases[name]} is not what `{zone}` holds")
     if len(set(keepers)) != len(keepers):
         problems.append(f"two zones share a server: {keepers}")
@@ -71,6 +88,8 @@ def test_identities_and_the_warehouse_are_on_two_servers(site: Site) -> None:
 def test_no_account_is_on_both_databases(site: Site) -> None:
     """No account of one zone's database is known to the other's, and none acts as another.
 
+    On the workspaces' server, a member's account acts as its one project's,
+    and nothing signs in as the owner that makes both.
     Each server has its own administrator, which bears the same name on both:
     it comes in from that server alone, as its system account, and no
     password opens it or any other account.
@@ -89,7 +108,11 @@ def test_no_account_is_on_both_databases(site: Site) -> None:
                 problems.append(f"{host}: the account `{account['name']}` has a password")
             if account["superuser"] and account["name"] != ADMINISTRATOR:
                 problems.append(f"{host}: the account `{account['name']}` administers the server")
-        problems += [f"{host}: `{member}` acts as `{other}`" for member, other in held["acting_as"]]
+        problems += [
+            f"{host}: `{member}` acts as `{other}`"
+            for member, other in held["acting_as"]
+            if not _of_a_project(member, other)
+        ]
         problems += [
             f"{host}: its administrator comes in by {way}"
             for way in held["ways_in"]

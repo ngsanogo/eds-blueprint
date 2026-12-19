@@ -22,5 +22,5 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/product/src:/product
 WORKDIR /product
 USER nobody
 CMD ["python3", "-m", "pytest", "-q", "-p", "no:cacheprovider", \
-     "tests/intake", "tests/nominative", "tests/reidentification", "tests/warehouse", \
+     "tests/intake", "tests/nominative", "tests/projects", "tests/reidentification", "tests/warehouse", \
      "tests/test_database.py", "tests/test_zones.py"]
