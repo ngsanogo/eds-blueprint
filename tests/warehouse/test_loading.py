@@ -15,10 +15,9 @@ from eds.intake.dictionary import PATIENT, STAY, Reaches, platform_dictionary
 from eds.intake.values import Kind
 from eds.warehouse import loading, omop
 from eds.warehouse.loading import LoadRefusedError, load
-from eds.warehouse.omop import rebuild
 from tests.databases import ask
 from tests.intake.deposits import EXTRACTED, Deposit, Rows
-from tests.warehouse.conftest import Open, Pseudonymise
+from tests.warehouse.conftest import Open, Pseudonymise, rebuild
 from tests.warehouse.vocabulary import concept_named
 
 LOADS, READS = "eds_loading", "eds_reading"
@@ -525,7 +524,7 @@ def test_a_stay_given_to_another_patient_takes_its_rows_along(
     )
     assert owners == []
     before = said(owner)
-    rebuild(loader)
+    rebuild(owner)
     assert said(owner) == before
 
 
@@ -561,7 +560,7 @@ def test_omop_is_made_again_from_what_was_deposited(
     before = said(owner)
     for table in ("person", "death", "visit_occurrence", "observation_period", *EVENTS):
         owner.execute(SQL("truncate {} cascade").format(Identifier("omop", table)))
-    assert rebuild(loader) == len(deposit.rows(PATIENT))
+    assert rebuild(owner) == len(deposit.rows(PATIENT))
     assert said(owner) == before
 
 

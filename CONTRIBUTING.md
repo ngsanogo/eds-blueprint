@@ -14,7 +14,7 @@ uv sync        # Python and the dependencies, at the versions locked in uv.lock
 make check     # what continuous integration runs first
 ```
 
-`make help` lists the other targets. `make check` needs Docker with Compose,
+`make help` lists the other targets; `make scale` times the warehouse on as many made-up patients as you ask, for a change to how it loads, reads or erases. `make check` needs Docker with Compose,
 for the PostgreSQL server its tests start and destroy, and for the Debian
 image it tries the hosts' code in; `make lab` needs it
 too, and about three minutes once the images exist.

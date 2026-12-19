@@ -29,13 +29,14 @@ from eds.nominative.requests import (
     decide,
     request,
 )
-from eds.warehouse.omop import LOCK, rebuild
+from eds.warehouse.omop import LOCK
 from eds.warehouse.person import Copy
 from tests.databases import Server, ask
 from tests.intake.deposits import Deposit
 from tests.intake.test_retention import night
 from tests.intake.test_service import NOW, Host, named
 from tests.nominative.asking import ASKS, DECIDES, claim
+from tests.warehouse.conftest import rebuild
 
 HOSPITAL = "hopital-exemple"
 

@@ -10,6 +10,8 @@ from importlib import resources
 
 from psycopg import Connection
 
+from eds.warehouse.apart import Apart
+
 PACKAGE = "eds.warehouse"
 # The warehouse changes for one reason at a time. The number has no meaning.
 LOCK = 8_421_003
@@ -48,13 +50,15 @@ def meanings_for_everyone(connection: Connection) -> None:
     transform(connection, "0_kinds.sql", "2_concepts.sql")
 
 
-def rebuild(connection: Connection) -> int:
-    """Works the OMOP tables out again for everyone; returns how many people.
+def fill(connection: Connection, new: Apart) -> int:
+    """Works new OMOP tables out for everyone, the vocabulary being there; returns how many people.
 
-    To be called once the site has changed its vocabulary, or what it maps.
+    Places keep the numbers they were given. Everything else has that of its
+    row in `core`.
     """
-    with connection.transaction():
-        connection.execute("select pg_advisory_xact_lock(%s)", [LOCK])
-        meanings_for_everyone(connection)
-        transform(connection, "3_omop.sql")
-        return count_touched(connection)
+    new.keep("location", "care_site")
+    # What is looked up, or written twice, while the others are filled.
+    new.finish(("person", "location", "care_site", "provider"))
+    meanings_for_everyone(connection)
+    transform(connection, "3_omop.sql")
+    return count_touched(connection)

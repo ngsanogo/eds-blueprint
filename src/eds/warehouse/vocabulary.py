@@ -6,8 +6,8 @@ for itself: the product brings none. The site gives the archive as it
 downloaded it, and may add a file of its own, for the codes OHDSI maps to
 nothing and for those it corrects.
 
-Both are applied in one transaction, and the OMOP tables worked out again
-for everyone with them: it is all done, or nothing changed.
+Both are applied in one transaction, in new OMOP tables worked out for
+everyone with them: it is all done, or nothing changed.
 """
 
 from __future__ import annotations
@@ -23,7 +23,8 @@ from typing import IO, NamedTuple
 
 from psycopg import Connection, Error, sql
 
-from eds.warehouse.omop import LOCK, kinds_of_codes, meanings_for_everyone, rebuild
+from eds.warehouse.apart import hold, made_apart
+from eds.warehouse.omop import LOCK, fill, kinds_of_codes, meanings_for_everyone
 
 # The tables Athena gives, each in a file of its name.
 TABLES = (
@@ -127,18 +128,8 @@ def _copy(connection: Connection, table: str, file: IO[bytes]) -> None:
         raise VocabularyError(f"`{table}`: {told} ({error.diag.context})") from error
 
 
-def _replace(connection: Connection, archive: Path) -> None:
-    """Puts the archive's vocabulary in the place of the one held."""
-    indexes = connection.execute(
-        "select indexrelid::regclass::text, pg_get_indexdef(indexrelid) from pg_index "
-        "where indrelid = any(%s::regclass[]) and not indisprimary order by 1",
-        [[f"omop.{table}" for table in TABLES]],
-    ).fetchall()
-    # Made again once the rows are in: that is several times as fast.
-    for name, _ in indexes:
-        connection.execute(f"drop index {name}".encode())
-    held = sql.SQL(", ").join(sql.Identifier("omop", table) for table in TABLES)
-    connection.execute(sql.SQL("truncate {}").format(held))
+def _read(connection: Connection, archive: Path) -> None:
+    """Puts the archive's vocabulary in the new tables."""
     try:
         with zipfile.ZipFile(archive) as opened:
             for table, member in _members(opened).items():
@@ -147,10 +138,6 @@ def _replace(connection: Connection, archive: Path) -> None:
     except (zipfile.BadZipFile, RuntimeError, NotImplementedError) as error:
         # Altered, locked by a password, or packed in a way Python does not read.
         raise VocabularyError(f"the archive cannot be read: {error}") from error
-    connection.execute("set local maintenance_work_mem = '512MB'")
-    for _, definition in indexes:
-        connection.execute(str(definition).encode())
-    connection.execute(sql.SQL("analyze {}").format(held))
 
 
 def _version(connection: Connection) -> str:
@@ -204,8 +191,7 @@ def _refuse(faults: list[str]) -> None:
 
 
 def _map(connection: Connection, file: Path | None) -> None:
-    """Puts what the site says of codes in the place of what it said."""
-    connection.execute("truncate omop.source_to_concept_map")
+    """Puts what the site says of codes in the new table."""
     if file is None:
         return
     said = list(_said_by_the_site(file))
@@ -248,7 +234,6 @@ def _map(connection: Connection, file: Path | None) -> None:
         "select code, 0, kind, about, concept_id, concept.vocabulary_id, "
         "'1970-01-01', '2099-12-31' from said join omop.concept using (concept_id)"
     )
-    connection.execute("analyze omop.source_to_concept_map")
     # What follows writes its own.
     connection.execute("drop table domain_of")
 
@@ -303,25 +288,30 @@ def apply(
         held = _one(connection, "select archive, map from core.vocabulary")
         if held == given:
             return None
-        if held is None or held[0] != given[0]:
-            _replace(connection, archive)
-        version = _version(connection)
-        _map(connection, site_map)
-        people = rebuild(connection)
-        kinds = _kinds(connection)
-        _list_unmapped(connection, unmapped)
-        connection.execute("delete from core.vocabulary")
-        connection.execute(
-            "insert into core.vocabulary (version, archive, map) values (%s, %s, %s)",
-            [version, *given],
-        )
-        concepts = _one(connection, "select count(*) from omop.concept")
-        has = connection.execute(
-            "select vocabulary_id from omop.vocabulary where vocabulary_id = any(%s) "
-            "and exists (select from omop.concept "
-            "where concept.vocabulary_id = vocabulary.vocabulary_id)",
-            [list(LOOKED_UP)],
-        ).fetchall()
+        with made_apart(connection) as new:
+            if held is None or held[0] != given[0]:
+                _read(connection, archive)
+            else:
+                new.lend(*TABLES)
+            new.finish(TABLES)
+            version = _version(connection)
+            _map(connection, site_map)
+            new.finish(("source_to_concept_map",))
+            people = fill(connection, new)
+            kinds = _kinds(connection)
+            _list_unmapped(connection, unmapped)
+            connection.execute("delete from core.vocabulary")
+            connection.execute(
+                "insert into core.vocabulary (version, archive, map) values (%s, %s, %s)",
+                [version, *given],
+            )
+            concepts = _one(connection, "select count(*) from omop.concept")
+            has = connection.execute(
+                "select vocabulary_id from omop.vocabulary where vocabulary_id = any(%s) "
+                "and exists (select from omop.concept "
+                "where concept.vocabulary_id = vocabulary.vocabulary_id)",
+                [list(LOOKED_UP)],
+            ).fetchall()
     absent = tuple(name for name in LOOKED_UP if (name,) not in has)
     return Applied(version, int(str(concepts[0])) if concepts else 0, absent, people, kinds)
 
@@ -335,6 +325,7 @@ def list_unmapped(connection: Connection, unmapped: Path) -> tuple[Kind, ...]:
     with connection.transaction():
         # One view of the warehouse from beginning to end: no deposit waits for it.
         connection.execute("set transaction isolation level repeatable read")
+        hold(connection)
         meanings_for_everyone(connection)
         kinds = _kinds(connection)
         _list_unmapped(connection, unmapped)

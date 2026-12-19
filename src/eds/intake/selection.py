@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from psycopg import Connection, Error
-from psycopg.errors import LockNotAvailable, TransactionTimeout
+from psycopg.errors import TransactionTimeout
 
 from eds.intake.dictionary import Dictionary
 from eds.intake.service import Connect, what_failed
@@ -55,8 +55,6 @@ def _answer(
                 f"request {one.request}: the search lasted more than {LONGEST}, and was stopped",
                 failed=True,
             )
-        except LockNotAvailable:
-            return Said(f"request {one.request}: waits for the vocabulary being applied")
         except Error as error:
             return Said(
                 f"request {one.request}: whom it describes is not looked for: {what_failed(error)}",
