@@ -826,14 +826,31 @@ def written(trace: bytes, marker: str) -> bool:
     return marker.encode() in trace
 
 
+def written_by(account: str, unit: str) -> Callable[[bytes, str], bool]:
+    """Whether a trace says that this account wrote it, in this unit."""
+    uid = str(pwd.getpwnam(account).pw_uid)
+
+    def shows(trace: bytes, marker: str) -> bool:
+        try:
+            held = json.loads(trace)
+            return (held["uid"], held["unit"], held["message"].strip()) == (uid, unit, marker)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return False
+
+    return shows
+
+
 def recorded(trace: bytes, marker: str) -> bool:
     """Whether a trace is the secrets store's own record of the request that names the marker.
 
     The marker alone would not do: the tool that made the request names it in the journal too.
     """
     try:
-        record = json.loads(json.loads(trace)["message"])
-        return bool(record["request"]["path"].endswith(marker))
+        held = json.loads(trace)
+        record = json.loads(held["message"])
+        return bool(
+            held["unit"] == "openbao.service" and record["request"]["path"].endswith(marker)
+        )
     except (ValueError, KeyError, TypeError, AttributeError):
         return False
 
@@ -963,6 +980,20 @@ def store_state(traces: dict[str, Any]) -> dict[str, Any]:
         held = store.stat()
         state |= {
             "marked": marked(store, traces["marker"], traces["senders"], traces["wait"]),
+            # Written under chosen names (`observe.yml`): the journal says who wrote which.
+            "told_apart": {
+                line: marked(
+                    store,
+                    f"{traces['marker']}, {line}",
+                    traces["senders"],
+                    traces["wait"],
+                    written_by(
+                        "root" if line == "root" else "nobody",
+                        f"eds-blueprint-proof-{line}.service",
+                    ),
+                )
+                for line in ("root", "nobody", "forged", "spaced")
+            },
             # What the restricted team's trial left: the database's own lines and the door's.
             "consulted": [
                 marked(

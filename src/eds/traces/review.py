@@ -16,7 +16,7 @@ the authority), and selects:
 - sign-ins, connections and actions as root outside the site's working hours;
 - days on which an account did far more than on its median day;
 - gaps in the collection: a platform host silent for a day, traces that
-  arrived late, lines it could not read;
+  arrived late, lines it could not read, lines a host says it did not keep;
 - what administrators did, for a person to read: actions as root, emergency
   certificates, changes made in the identity provider, the secrets store's
   use, the SSH certificates the authority delivered.
@@ -296,6 +296,8 @@ class Line:
     program: str
     pid: str
     message: str
+    # Which unit wrote it, as the host's journal establishes it; an older trace does not say.
+    unit: str = ""
 
 
 @dataclass
@@ -309,6 +311,8 @@ class Sender:
     unreadable: int = 0
     late: int = 0
     latest: timedelta = timedelta(0)
+    # What its journal did not keep, by the unit that wrote too much at once.
+    dropped: Counter[str] = field(default_factory=Counter)
 
 
 FIELDS = ("received", "time", "host", "program", "pid", "message")
@@ -386,6 +390,7 @@ class Reading:
                 try:
                     raw = _parsed(text)
                     values = [_clean(raw[name]) for name in FIELDS]
+                    values.append(_clean(raw.get("unit") or ""))
                     received, written = _moment(values[0]), _moment(values[1])
                     if abs(received.date() - day) > timedelta(days=1):
                         raise ValueError("received on another day than the store says")
@@ -667,6 +672,18 @@ def _authority(line: Line) -> Event | None:
     return None
 
 
+# What a host's journal says when a unit writes faster than it is let, and the unit it says it in:
+# anyone may write under its name.
+JOURNAL = "systemd-journald.service"
+DROPPED = re.compile(r"\s*Suppressed (\d{1,9}) messages from (\S+)")
+
+
+def not_kept(line: Line) -> tuple[str, int] | None:
+    """The unit whose lines the host's journal did not keep, and how many."""
+    said = DROPPED.fullmatch(line.message) if line.unit == JOURNAL else None
+    return (said[2], int(said[1])) if said else None
+
+
 def recognise(line: Line) -> Event | None:
     """The event a line records, if it records one the review knows."""
     program = line.program
@@ -745,11 +762,15 @@ class Report:
     def unreadable(self) -> list[Sender]:
         return [s for s in self.senders if s.unreadable]
 
+    @property
+    def dropping(self) -> list[Sender]:
+        return [s for s in self.senders if s.dropped]
+
     def counts(self) -> dict[str, int]:
         """How many selections each part of the report makes."""
         collection = (
             len(self.silent) + len(self.never) + len(self.late) + len(self.unreadable)
-        ) + len(self.unknown)
+        ) + (len(self.dropping) + len(self.unknown))
         return {
             "failures": len(self.by_account) + len(self.by_source) + len(self.closings),
             "hours": len(self.outside_hours),
@@ -984,6 +1005,8 @@ def review(store: Path, settings: Settings, period: Period, made: datetime) -> R
             event = recognise(line)
             if event is not None:
                 selecting.add(event)
+            elif (missing := not_kept(line)) is not None:
+                reading.senders[line.sender].dropped[missing[0]] += missing[1]
         except (ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError):
             # Whatever a line holds, the review goes on; the line is reported unreadable.
             reading.senders[line.sender].unreadable += 1
@@ -1274,8 +1297,8 @@ def _part_collection(report: Report) -> list[str]:
         "",
         "Règle : un hôte de la plateforme qui n'a rien envoyé un jour de la période, depuis "
         f"qu'il envoie ; des traces reçues plus de {minutes} minutes avant ou après l'heure que "
-        "leur hôte y a écrite ; des lignes illisibles ; un expéditeur que les réglages ne nomment "
-        "pas.",
+        "leur hôte y a écrite ; des lignes illisibles ; des lignes que le journal d'un hôte dit "
+        "n'avoir pas gardées ; un expéditeur que les réglages ne nomment pas.",
         "",
     ]
     if not report.counts()["collection"]:
@@ -1296,6 +1319,14 @@ def _part_collection(report: Report) -> list[str]:
         lines.append(
             f"- {text(settings.name_of(sender.address))} : {sender.unreadable} lignes illisibles."
         )
+    for sender in report.dropping:
+        for unit, count in sender.dropped.most_common(QUOTED):
+            lines.append(
+                f"- {text(settings.name_of(sender.address))} : {count} lignes de {text(unit)} "
+                "perdues, écrites trop vite pour le journal de l'hôte."
+            )
+        if (others := len(sender.dropped) - QUOTED) > 0:
+            lines.append(f"- {text(settings.name_of(sender.address))} : et {others} autres unités.")
     for sender in report.unknown:
         lines.append(
             f"- {text(sender.address)} n'est pas un hôte des réglages : "
@@ -1532,6 +1563,7 @@ def render_json(report: Report) -> str:
             },
             "late": {sender.address: sender.late for sender in report.late},
             "unreadable": {sender.address: sender.unreadable for sender in report.unreadable},
+            "dropped": {sender.address: dict(sender.dropped) for sender in report.dropping},
             "unknown": [sender.address for sender in report.unknown],
         },
         "administration": {

@@ -13,7 +13,10 @@ state: partial
 response: >-
   Le serveur des espaces de travail charge pgAudit. Le compte de chaque membre porte le réglage
   qui demande l'écriture de chaque lecture et de chaque écriture, et ne peut pas le changer. Une session
-  ouverte sous ce compte, et la trace qu'elle laisse, restent à montrer.
+  ouverte sous ce compte, et la trace qu'elle laisse, restent à montrer. Ce
+  qu'un programme écrit porte le compte du serveur sous lequel il tournait, tel que le système
+  l'établit : qui prendrait le nom d'un autre programme n'en prendrait pas le compte. Les requêtes
+  des membres portent celui de la base de données, qui les écrit et nomme dans chacune le membre.
 planned: >-
   Une preuve de déploiement montrera une requête d'un membre dans le collecteur, et que ce membre
   ne peut ni modifier ni supprimer ces traces.
@@ -33,6 +36,12 @@ proofs:
     Le compte d'un membre porte le réglage qui demande l'écriture de chaque lecture et de chaque
     écriture, et n'a pas le droit de le changer.
   test: tests/projects/test_keeping.py::test_what_a_member_asks_is_written_down_and_they_cannot_say_otherwise
+- id: traces-say-who-wrote-them
+  scope: deployment
+  claim: >-
+    Dans le collecteur, la ligne qu'un programme écrit porte le compte sous lequel il tournait et
+    l'unité où il tournait, quel que soit le nom qu'il se donne.
+  test: tests/deployment/test_traces.py::test_a_trace_says_which_account_wrote_it_whatever_name_it_took
 - id: traces-out-of-reach
   scope: deployment
   claim: >-
