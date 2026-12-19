@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from ipaddress import ip_address, ip_network
+from itertools import combinations
 from typing import Any
 
 import pytest
 
-from eds.network.matrix import Zone, platform_matrix
+from eds.network.matrix import TOGETHER, Zone, platform_matrix
 from eds.network.topology import TopologyError, from_inventory, resolve
 from tests.support import EXTERNALS, SMALL_FORMAT, inventory
 
@@ -40,18 +41,23 @@ def test_hosts_outside_every_zone_are_not_part_of_the_platform() -> None:
 
 
 @pytest.mark.parametrize(
-    ("pair", "message"),
-    [
-        (["nominative", "warehouse"], "`nominative` and `warehouse`, which never share a host"),
-        (["warehouse", "workspaces"], "`warehouse` and `workspaces`, which never share a host"),
-        (["intake", "warehouse"], "`intake` and `warehouse`, which never share a host"),
-        (["services", "workspaces"], "`services` and `workspaces`, which never share a host"),
-        (["admin", "services"], "`admin` and `services`, which never share a host"),
-    ],
+    "pair", [pair for pair in combinations(Zone, 2) if frozenset(pair) not in TOGETHER]
 )
-def test_zones_that_never_share_a_host(pair: list[str], message: str) -> None:
-    hosts = SMALL_FORMAT | {"mix": ("192.0.2.20", pair)}
-    assert any(message in problem for problem in problems_of(inventory(hosts)))
+def test_two_zones_do_not_share_a_host(pair: tuple[Zone, Zone]) -> None:
+    hosts = SMALL_FORMAT | {"mix": ("192.0.2.20", [zone.value for zone in pair])}
+    first, second = sorted(pair)
+    said = f"`mix` carries `{first}` and `{second}`, which never share a host"
+    assert said in problems_of(inventory(hosts))
+
+
+def test_the_smallest_site_has_five_hosts() -> None:
+    """Identities with what makes pseudonyms of them, a project with its way out, the rest alone."""
+    assert len(from_inventory(inventory(), MATRIX).hosts) == 5
+    # No two of them could be one.
+    for one, other in combinations(SMALL_FORMAT, 2):
+        (address, held), (_, more) = SMALL_FORMAT[one], SMALL_FORMAT[other]
+        fewer = {name: host for name, host in SMALL_FORMAT.items() if name != other}
+        assert problems_of(inventory(fewer | {one: (address, [*held, *more])}))
 
 
 def test_every_zone_needs_a_host() -> None:
