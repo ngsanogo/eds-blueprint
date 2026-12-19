@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from functools import cache
 from importlib import resources
-from typing import Any
+from typing import Any, ClassVar
 
 import psycopg
 from jinja2 import Environment
@@ -139,7 +139,7 @@ class Door(Entrance):
     # How long the hospital has to hand over a copy, from the day it was asked.
     copy_within: timedelta
 
-    name = "Ré-identification"
+    name: ClassVar[str] = "Ré-identification"
 
     @property
     def templates(self) -> Environment:

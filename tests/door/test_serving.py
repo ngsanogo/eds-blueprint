@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 from jinja2 import Environment
@@ -47,7 +48,7 @@ class Absent:
 class Plain(Entrance):
     """A door with one page, which cannot work."""
 
-    name = "Porte"
+    name: ClassVar[str] = "Porte"
 
     @property
     def templates(self) -> Environment:
