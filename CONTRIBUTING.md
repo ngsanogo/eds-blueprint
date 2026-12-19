@@ -32,8 +32,8 @@ too, and about three minutes once the images exist.
 
 - Everything in the repository is in English, except the registry texts that are rendered into the dossier, which are in French (see [`compliance/README.md`](compliance/README.md)).
 - A behaviour comes with its test. A behaviour that answers a check-list point comes with its proof: name the test in the point's file under `compliance/`.
-- A change to a contract of the system (data model, security strategy, zone topology) comes with a decision record under [`docs/adr/`](docs/adr/).
-- Documentation uses the present tense for what the tree holds and tests prove, and the future tense for what is planned. A decision record is not rewritten: a dated note says what has changed since.
+- A change to a contract of the system (data model, security strategy, zone topology) comes with a decision record under [`docs/adr/`](docs/adr/), and with what it changes of [the page that says how the platform is built](docs/architecture.md). A decision that stops holding is superseded by a new one.
+- Documentation uses the present tense for what the tree holds and tests prove, and the future tense for what is planned. A decision record is not rewritten: what has changed since is on the page above, and a new one supersedes it.
 - A new runtime dependency needs a reason the standard library cannot meet ([decision 4](docs/adr/0004-python.md)).
 
 ## Commits

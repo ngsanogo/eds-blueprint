@@ -4,7 +4,7 @@ Status: accepted; supersedes the list of zones kept apart in [ADR 2](0002-seven-
 
 ## Context
 
-A small hospital places several zones on one host. ADR 2 says which zones never share one: a list of five rules, made before most zones held anything. Whatever it does not name is allowed, and what a zone's host holds has grown since: the intake's carries the keys that make pseudonyms and the certificate that loads the warehouse ([ADR 24](0024-intake-service.md)), the services' signs every certificate ([ADR 8](0008-internal-pki.md)) and keeps the traces ([ADR 9](0009-traces.md)), the workspaces' runs what members write ([ADR 38](0038-projects.md)). ADR 2 concludes that the smallest site has five hosts, which its list does not give.
+A small hospital places several zones on one host. ADR 2 says which zones never share one: a list of five rules, made before most zones held anything. Whatever it does not name is allowed, and what a zone's host holds has grown since: the intake's carries the keys that make pseudonyms and the certificate that loads the warehouse ([ADR 24](0024-intake-service.md)), the services' signs every certificate ([ADR 8](0008-internal-pki.md)) and keeps the traces ([ADR 9](0009-traces.md)), the workspaces' will run what members write ([ADR 38](0038-projects.md)). ADR 2 concludes that the smallest site has five hosts, which its list does not give.
 
 ## Decision
 
@@ -24,6 +24,7 @@ The smallest site is therefore five hosts: `admin`; `services`; `intake` with `n
 
 ## Consequences
 
-- An inventory that put other zones together is refused by the next deployment: the zone that was beside another is given a host of its own, restored there from its backup.
+- An inventory that put other zones together is refused by the next deployment: the zone that was beside another is given a host of its own. What it held is brought there by hand, from the backup of the host that carried both, with that host's key to its backups, which the administrators keep ([ADR 16](0016-backups.md)): no playbook does it.
+- On the smallest site, the keys that make pseudonyms and the table that says who is behind them are on one host ([ADR 21](0021-pseudonyms.md)): whoever is root there reads every identity. A site that has the hosts keeps the two apart.
 - A host carries one database at most, which the roles that install and save it rely on.
 - A new zone shares with nobody until this decision is changed.
