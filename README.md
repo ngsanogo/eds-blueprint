@@ -4,7 +4,7 @@ An open-source project that builds, piece by piece, a platform for a hospital he
 
 A blueprint is a plan precise enough to build from and to inspect against. This one is being built. What stands today is the base of the platform, and the way from a source's files to the warehouse.
 
-> **Status: early development.** Version 0.1.0 is a first development snapshot. There is no export airlock yet: see [what is delivered and what is planned](#what-is-delivered-and-what-is-planned). Nothing here has been reviewed by a data-protection officer, a lawyer or a security auditor. Do not load real patient data. The software can prove what is technical; only the hospital, as data controller, can declare its conformity to the CNIL.
+> **Status: early development.** Version 0.1.0 is a first development snapshot. No file can leave through the export airlock yet: see [what is delivered and what is planned](#what-is-delivered-and-what-is-planned). Nothing here has been reviewed by a data-protection officer, a lawyer or a security auditor. Do not load real patient data. The software can prove what is technical; only the hospital, as data controller, can declare its conformity to the CNIL.
 
 > **Independence.** EDS Blueprint is an independent project. It is neither issued, reviewed nor endorsed by the CNIL, by ANSSI or by any other public body. The référentiel and its check-list are the CNIL's: their official wording prevails over the registry's restatements of it ([`compliance/README.md`](compliance/README.md)). The names of third-party software belong to their owners.
 
@@ -39,21 +39,22 @@ Delivered, in this repository today:
 - **Retention**: every night, what was collected longer ago than the site keeps it, twenty years at most, is [destroyed in both zones](docs/adr/0027-retention.md), with the identity of whoever has nothing left.
 - **The warehouse's tables and their loading**: [OMOP CDM 5.4](docs/adr/0022-warehouse.md), where every field that could name someone is held empty by the database, worked out from the deposits it keeps beside. The product brings no OMOP vocabulary: a site obtains its own, and deploying applies it, with what the site maps itself.
 - **A project's workspace**: [its own schema, its own accounts and its own pseudonyms](docs/adr/0038-projects.md), with the columns that come with each table, those it named and no other, for as long as the opinion the site recorded allows. Whoever leaves the warehouse leaves it too. The correspondence stays in the warehouse.
+- **The rule of the airlock**: [a table leaves a workspace](docs/adr/0037-airlock.md) once the database has checked it and someone other than whoever asked has accepted it. What looks like an identifier, a table for which no column of counts was named, or a count from 1 to 10 in a named one put it in quarantine. The pages are planned: no file leaves yet.
 - **The lab**: the smallest installation on one machine, in containers, to deploy on and prove against.
 
-Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), the pages a project member opens, the export airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
+Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), the pages a project member opens, the pages of the airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
 
 What the registry says of the 116 points today:
 
 <!-- registry-coverage:start -->
 | Type of point | Points | Delivered | Partly delivered | Planned | Site alone |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Technical | 42 | 29 | 10 | 3 | 0 |
-| Mixed | 33 | 17 | 5 | 11 | 0 |
+| Technical | 42 | 29 | 12 | 1 | 0 |
+| Mixed | 33 | 17 | 7 | 9 | 0 |
 | Organisational | 41 | 0 | 0 | 0 | 41 |
-| **Total** | **116** | **46** | **15** | **14** | **41** |
+| **Total** | **116** | **46** | **19** | **10** | **41** |
 
-The registry names 266 proofs: 229 name a test, 37 wait for theirs.
+The registry names 274 proofs: 237 name a test, 37 wait for theirs.
 <!-- registry-coverage:end -->
 
 - **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.
@@ -208,7 +209,7 @@ uv run eds administration access --inventory deploy/inventories/lab   # who may 
 | 1     | Base: hardening, network, PKI, secrets, identity, bastion, logs, backups          | In progress |
 | 2     | Warehouse: OMOP CDM 5.4, nominative zone, pseudonymisation, intake, retention      | In progress |
 | 3     | Workspaces: one sealed space per project, minimised extraction, activity tracing  | In progress |
-| 4     | Export airlock: automatic checks on what leaves, human validation, quarantine     | Planned |
+| 4     | Export airlock: automatic checks on what leaves, human validation, quarantine     | In progress |
 | 5     | Portal: project requests, committee opinions, entitlements, transparency, rights  | Planned |
 | 6     | Documentary kit: templates for the documents the hospital must produce            | Planned |
 | 7     | Pilot in a hospital, external penetration test                                    | Planned |

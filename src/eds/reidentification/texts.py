@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-import re
 from functools import cache
 from importlib import resources
 
 import yaml
 
 from eds.compliance.model import Model
+from eds.french import set_in_french
 from eds.intake.criteria import Event
 from eds.nominative.requests import Claim, Purpose
-
-NARROW = re.compile(r" (?=[:;?!])")
 
 
 class PurposeText(Model):
@@ -68,22 +66,7 @@ class Texts(Model):
     officer: OfficerText
 
 
-def french(text: str) -> str:
-    """Set with typographic apostrophes, and spaces that do not break before double punctuation."""
-    return NARROW.sub("\N{NO-BREAK SPACE}", text.replace("'", "\N{RIGHT SINGLE QUOTATION MARK}"))
-
-
-def _set(read: object) -> object:
-    if isinstance(read, dict):
-        return {key: _set(value) for key, value in read.items()}
-    if isinstance(read, list):
-        return [_set(value) for value in read]
-    if isinstance(read, str):
-        return french(read)
-    return read
-
-
 @cache
 def texts() -> Texts:
     read = resources.files("eds.reidentification").joinpath("texts.yaml").read_text("utf-8")
-    return Texts.model_validate(_set(yaml.safe_load(read)))
+    return Texts.model_validate(set_in_french(yaml.safe_load(read)))

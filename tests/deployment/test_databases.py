@@ -16,7 +16,7 @@ from tests.deployment.observing import Site
 SCHEMAS = {
     "nominative": {"correspondence"},
     "warehouse": {"core", "omop", "project"},
-    "workspaces": {"study"},
+    "workspaces": {"airlock", "study"},
 }
 # What a project's own tables are under, on the workspaces' server: those its members read, those
 # being made and those being destroyed. `test_workspaces.py` says which there may be.

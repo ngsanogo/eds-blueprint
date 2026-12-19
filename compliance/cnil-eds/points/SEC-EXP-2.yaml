@@ -8,16 +8,33 @@ allows_na: true
 type: mixed
 component: airlock
 phase: 4
-state: planned
+state: partial
+response: >-
+  La base du sas ne remet un fichier qu'après l'acceptation enregistrée sous un autre nom que celui
+  du demandeur, lu dans sa session à la demande. Le service donnera le nom de qui décide et de qui
+  retire ; la base ne vérifie pas leur habilitation, et deux comptes d'une même personne y sont deux
+  personnes. Aucun service n'ouvre encore le sas : aucun fichier n'en sort.
 planned: >-
-  Aucun fichier ne quittera le sas sans la validation enregistrée d'un responsable distinct du
-  demandeur.
+  Les pages du sas, ouvertes au profil de vérificateur, recueilleront cette décision.
 establishment: L'établissement désigne les responsables de validation des exports.
 proofs:
 - id: approval-required
   scope: product
   claim: >-
-    Aucun fichier n'est libéré sans validation enregistrée d'un responsable distinct du demandeur.
+    Aucun fichier n'est remis sans l'acceptation enregistrée sous un autre nom que celui du
+    demandeur.
+  test: tests/airlock/test_exports.py::test_a_passed_file_leaves_once_someone_else_accepted_it
+- id: requester-cannot-approve
+  scope: product
+  claim: >-
+    Le demandeur ne peut ni accepter ni refuser son propre fichier, y compris quand son nom de
+    connexion contient un point ou un trait d'union, ou est écrit en capitales.
+  test: tests/airlock/test_exports.py::test_whoever_asked_does_not_decide
+- id: export-on-an-installation
+  scope: deployment
+  claim: >-
+    Sur l'installation, un fichier demandé par un membre ne sort qu'une fois contrôlé puis accepté
+    par une autre personne.
   test: null
 evidence:
 - kind: generated-report
