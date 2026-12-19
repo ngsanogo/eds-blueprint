@@ -57,6 +57,18 @@ def test_every_host_sends_its_traces_to_the_collector(site: Site) -> None:
     _none(problems)
 
 
+def test_a_trace_says_which_account_wrote_it_whatever_name_it_took(site: Site) -> None:
+    """The journal says it, and a name written to pass for what the journal says changes nothing."""
+    problems = [
+        f"{collector}: nothing says who wrote the line `{line}` of {host.name}"
+        for collector, store in _stores(site).items()
+        for line, senders in store["told_apart"].items()
+        for host in site.topology.hosts
+        if str(host.address) not in senders
+    ]
+    _none(problems)
+
+
 def _too_old(days: list[str], retention: int, today: date) -> list[str]:
     return [day for day in days if (today - date.fromisoformat(day)).days > retention]
 

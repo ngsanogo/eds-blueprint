@@ -54,7 +54,7 @@ What the registry says of the 116 points today:
 | Organisational | 41 | 0 | 0 | 0 | 41 |
 | **Total** | **116** | **46** | **19** | **10** | **41** |
 
-The registry names 274 proofs: 237 name a test, 37 wait for theirs.
+The registry names 275 proofs: 238 name a test, 37 wait for theirs.
 <!-- registry-coverage:end -->
 
 - **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.

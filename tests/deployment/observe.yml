@@ -105,9 +105,24 @@
       changed_when: false
       failed_when: false
 
-    - name: Write one line in the journal of each host, for the collector to show
+    # The two last names are what someone would take to pass for another account.
+    - name: Write in the journal of each host under chosen names, for the collector to show
       ansible.builtin.command:
-        argv: [logger, --tag, eds-blueprint-proof, --, "{{ marker }}"]
+        argv:
+          - systemd-run
+          - --quiet
+          - --wait
+          - --collect
+          - --uid={{ item.account }}
+          - --unit=eds-blueprint-proof-{{ item.line }}
+          - --property=SyslogIdentifier={{ item.name }}
+          - echo
+          - "{{ marker }}, {{ item.line }}"
+      loop:
+        - {line: root, account: root, name: eds-blueprint-proof}
+        - {line: nobody, account: nobody, name: eds-blueprint-proof}
+        - {line: forged, account: nobody, name: 'sshd[1 - [writer@32473 uid="0" unit="ssh.service"'}
+        - {line: spaced, account: nobody, name: sshd 1 - -}
       when: inventory_hostname in platform
       changed_when: false
 

@@ -15,6 +15,15 @@ module(
 )
 {% if not collects %}
 
+# Whoever writes a line chooses the program's name and number in it. The journal
+# adds which account wrote it, and in which unit unless the program ended before
+# it looked: nobody chooses these, and both go with the line. A name stops at its
+# first space, after which it could pass for what the journal adds.
+set $.program = re_extract($programname, '^[^ ]{1,48}', 0, 0, "-");
+set $.process = re_extract($procid, '^[0-9]{1,10}$', 0, 0, "-");
+template(name="Sent" type="string"
+  string="<%PRI%>1 %TIMESTAMP:::date-rfc3339% %HOSTNAME% %$.program% %$.process% - [writer@32473 uid=\"%$!_UID%\" unit=\"%$!_SYSTEMD_UNIT%\"] %msg%\n")
+
 # Sent to the collector, which acknowledges each line. What is not
 # acknowledged waits on disk; the collector is tried again within a minute,
 # for ever. The window is how many lines a host holds as not yet acknowledged,
@@ -27,7 +36,7 @@ action(
   tls.mycert="{{ traces_certificate }}/host.crt" tls.myprivkey="{{ traces_certificate }}/host.key"
   tls.authmode="name" tls.permittedpeer=["{{ traces_collector }}"]
   tls.tlscfgcmd="{{ tls | trim }}"
-  template="RSYSLOG_SyslogProtocol23Format" windowSize="32"
+  template="Sent" windowSize="32"
   queue.type="LinkedList" queue.filename="traces" queue.saveOnShutdown="on"
   queue.maxDiskSpace="1g"
   action.resumeRetryCount="-1" action.resumeInterval="5" action.resumeIntervalMax="60"
@@ -43,6 +52,8 @@ template(name="TraceLine" type="list" option.jsonf="on") {
   property(outname="host" name="hostname" format="jsonf")
   property(outname="program" name="programname" format="jsonf")
   property(outname="pid" name="procid" format="jsonf")
+  property(outname="uid" name="$.uid" format="jsonf")
+  property(outname="unit" name="$.unit" format="jsonf")
   property(outname="facility" name="syslogfacility-text" format="jsonf")
   property(outname="severity" name="syslogseverity-text" format="jsonf")
   property(outname="message" name="msg" format="jsonf")
@@ -59,6 +70,8 @@ ruleset(name="keep") {
     dirCreateMode="0700" fileCreateMode="0600")
 }
 set $.sender = "{{ traces_collector_address }}";
+set $.uid = $!_UID;
+set $.unit = $!_SYSTEMD_UNIT;
 call keep
 
 # It lets in the platform's other hosts only, by their certificates, and files
@@ -66,6 +79,8 @@ call keep
 module(load="imrelp" tls.tlslib="openssl")
 ruleset(name="receive") {
   set $.sender = $fromhost-ip;
+  set $.uid = re_extract($structured-data, "uid=\"([0-9]+)\"", 0, 1, "");
+  set $.unit = re_extract($structured-data, "unit=\"([^\"]+)\"", 0, 1, "");
   call keep
 }
 input(

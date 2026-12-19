@@ -29,6 +29,7 @@ from eds.traces.review import (
     CLOSING,
     DEPOSITS,
     PROVIDER,
+    QUOTED,
     ROOT,
     SSH,
     STORE,
@@ -117,6 +118,7 @@ class Store:
         received: datetime | None = None,
         host: str | None = None,
         pid: str = "100",
+        unit: str | None = None,
     ) -> None:
         arrived = received or written + timedelta(milliseconds=5)
         folder = self.root / sender
@@ -131,7 +133,7 @@ class Store:
             "facility": "auth",
             "severity": "info",
             "message": message,
-        }
+        } | ({} if unit is None else {"uid": "0", "unit": unit})
         with (folder / f"{arrived.astimezone(UTC).date()}.log").open("a", encoding="utf-8") as file:
             file.write(json.dumps(line) + "\n")
 
@@ -560,6 +562,36 @@ def test_gaps_in_the_collection_are_selected(tmp_path: Path) -> None:
     written = render_markdown(found)
     assert "- adm (192.0.2.10) n'a rien envoyé le : 2026-11-03, 2026-11-04." in written
     assert "1 traces hors délai, au plus 2 h 30 de retard" in written
+
+
+def test_what_a_host_did_not_keep_is_selected_by_its_unit(store: Store) -> None:
+    """The host's own journal says it: the same words, under its name, from another say nothing."""
+    unit = "postgresql@17-main.service"
+    for minute, count in ((0, 1200), (1, 34)):
+        said = f"Suppressed {count} messages from {unit}"
+        at = paris(10, 9, minute)
+        store.put(NOM, at, "systemd-journald", said, unit="systemd-journald.service")
+        for other in ("session-4.scope", "", None):
+            store.put(ADM, at, "systemd-journald", said, unit=other)
+    found = reviewed(store)
+    assert [(sender.address, dict(sender.dropped)) for sender in found.dropping] == [
+        (NOM, {unit: 1234})
+    ]
+    assert found.counts()["collection"] == 1
+    written = render_markdown(found)
+    assert r"- nom : 1234 lignes de postgresql\@17-main.service perdues" in written
+    assert json.loads(render_json(found))["collection"]["dropped"] == {NOM: {unit: 1234}}
+
+
+def test_a_host_that_loses_the_lines_of_many_units_is_told_in_a_few(store: Store) -> None:
+    for number in range(50):
+        said = f"Suppressed {number + 1} messages from made-up-{number}.service"
+        at = paris(10, 9, number)
+        store.put(NOM, at, "systemd-journald", said, unit="systemd-journald.service")
+    written = render_markdown(reviewed(store))
+    assert written.count(" perdues, ") == QUOTED
+    assert "50 lignes de made-up-49.service" in written
+    assert f"- nom : et {50 - QUOTED} autres unités." in written
 
 
 def test_a_host_is_not_silent_before_it_joins_nor_on_a_day_not_over(tmp_path: Path) -> None:
