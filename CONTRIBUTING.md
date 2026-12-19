@@ -71,8 +71,11 @@ ruleset asks a code owner's review on every change
 published `v*` tag from being moved or deleted.
 
 `.sonarcloud.properties` holds the layout for SonarCloud's automatic
-analysis; the checks `main` requires are the four above. Trivy will join when
-the product ships a published image.
+analysis; the checks `main` requires are the four above. Its quality gate
+lets some issues through: correct [those a pull request
+opens](https://sonarcloud.io/project/pull_requests_list?id=ngsanogo_eds-blueprint)
+before it is merged. What is noise carries `NOSONAR` and the reason, on its
+line. Trivy will join when the product ships a published image.
 
 ### Private vulnerability fixes
 
