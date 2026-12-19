@@ -1,15 +1,8 @@
-"""How the identity provider knows the restricted team's door.
-
-Apart from the rest: the deploying machine defines the provider's client with
-it, and the door signs people in with it.
-"""
+"""How the identity provider knows the restricted team's door, and whom it opens to."""
 
 from __future__ import annotations
 
-import re
+from eds.door.address import Opens
 
-CLIENT = "eds-blueprint-reidentification"
-# Where the provider sends a browser back to.
-BACK = "/retour"
-# The address the team types: a name over TLS, and nothing after it.
-URL = re.compile(r"https://[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::[0-9]{1,5})?")
+# The provider's client, and the entitlement profile the door opens to.
+OPENS = Opens(client="eds-blueprint-reidentification", profile="reidentification")

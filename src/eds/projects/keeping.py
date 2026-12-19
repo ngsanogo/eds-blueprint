@@ -19,6 +19,7 @@ from uuid import UUID
 
 from psycopg import Connection, Error
 
+from eds.database import what_failed
 from eds.intake.transit import Said
 from eds.projects import spaces
 from eds.projects.declared import Project, Projects
@@ -54,11 +55,6 @@ def opened(warehouse: Connection) -> dict[str, Opened]:
         "order by slug"
     ).fetchall()
     return {one.slug: one for one in map(Opened._make, rows)}
-
-
-def what_failed(error: Error) -> str:
-    """Why a database did not do it. Its message may quote a row: the state does not."""
-    return error.sqlstate or type(error).__name__
 
 
 # What a server says of the moment, and not of what it was asked: a connection that is lost, two

@@ -8,6 +8,7 @@ from importlib import resources
 import yaml
 
 from eds.compliance.model import Model
+from eds.door.texts import Told
 from eds.french import set_in_french
 from eds.intake.criteria import Event
 from eds.nominative.requests import Claim, Purpose
@@ -38,13 +39,6 @@ class EventText(Model):
     codes: str = ""
     help: str = ""
     example: str = ""
-
-
-class Told(Model):
-    title: str
-    text: str
-    # What its one link says.
-    action: str = "Revenir à l\N{RIGHT SINGLE QUOTATION MARK}accueil"
 
 
 class OfficerText(Model):

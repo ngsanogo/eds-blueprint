@@ -1,0 +1,26 @@
+# What every door says the same way.
+
+told:
+  lost:
+    title: Page introuvable
+    text: Cette adresse ne mène nulle part.
+  form-cut:
+    title: Formulaire refusé
+    text: Il est trop long, ou n'est pas arrivé en entier.
+  form-strange:
+    title: Formulaire refusé
+    text: Il ne vient pas de cette session. Reprenez depuis l'accueil.
+  ended:
+    title: Votre session est terminée
+    action: Se connecter
+    text: Rien n'a été enregistré. Connectez-vous de nouveau pour reprendre.
+  not-signed-in:
+    title: La connexion n'a pas abouti
+    action: Se connecter
+    text: Elle a été interrompue ou a trop attendu. Recommencez.
+  no-provider:
+    title: Le service de connexion ne répond pas
+    action: Réessayer
+    text: >-
+      Votre mot de passe et votre code ne sont pas en cause. Réessayez dans une minute ; si cela dure,
+      prévenez l'équipe technique.

@@ -16,7 +16,7 @@ from collections.abc import Callable
 from importlib import resources
 from typing import LiteralString, NamedTuple
 
-from psycopg import Connection, sql
+from psycopg import Connection, Error, sql
 
 # The server says in its journal that a conversion failed by quoting the value.
 # Who brings rows in gets such a message back, and the server writes none: who
@@ -25,6 +25,11 @@ QUIET = "log_min_messages=log"
 MIGRATION = re.compile(r"([0-9]{4})_[a-z0-9_]+\.sql")
 # Two deployments at once wait for each other. The number has no meaning.
 LOCK = 8_421_001
+
+
+def what_failed(error: Error) -> str:
+    """Why a database did not do it. Its message may quote a row: the state does not."""
+    return error.sqlstate or type(error).__name__
 
 
 class Database(NamedTuple):

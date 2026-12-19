@@ -42,7 +42,7 @@ from eds.network.matrix import FlowMatrix, Zone
 from eds.network.topology import Topology
 from eds.nominative.correspondence import PSEUDONYM_BYTES
 from eds.nominative.requests import Claim, Purpose
-from eds.reidentification.signin import PROFILE
+from eds.reidentification.address import OPENS
 from tests.deployment.depositing import WEIGHT, DepositTrial
 from tests.deployment.directory import CODE, SHAPE, https, port_of, rerouted, routes_of
 from tests.deployment.observe import ASKED, FIELD, FORM, Answer, Caller, code_at, trusting
@@ -325,7 +325,7 @@ def try_reidentification(
             {
                 "shape": SHAPE,
                 "code": CODE,
-                "people": {asks: [PROFILE], decides: [PROFILE], outside: [ANOTHER]},
+                "people": {asks: [OPENS.profile], decides: [OPENS.profile], outside: [ANOTHER]},
             },
         )
         if made["problem"]:

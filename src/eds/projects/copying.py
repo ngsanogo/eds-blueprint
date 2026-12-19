@@ -17,10 +17,11 @@ from psycopg import Connection, Error
 from psycopg.errors import QueryCanceled
 from psycopg.sql import SQL, Composable, Composed, Identifier, Literal
 
+from eds.database import what_failed
 from eds.intake.transit import Said
 from eds.projects import spaces
 from eds.projects.declared import Project, Projects
-from eds.projects.keeping import Opened, opened, what_failed
+from eds.projects.keeping import Opened, opened
 from eds.projects.tables import PERIOD, PERSON, VISIT, Given, given_tables
 from eds.warehouse.apart import hold
 

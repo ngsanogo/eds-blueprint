@@ -39,9 +39,9 @@ from eds.reidentification.officer import (
     tell_officer,
     trusting,
 )
+from tests.door.certificates import Root
 from tests.nominative.asking import ASKS, DECIDES
 from tests.nominative.test_requests import Table, table
-from tests.reidentification.certificates import Root
 
 __all__ = ["table"]
 

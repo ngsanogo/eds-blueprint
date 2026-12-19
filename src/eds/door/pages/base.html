@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}{% endblock %} – Ré-identification</title>
+<title>{% block title %}{% endblock %} – {{ door }}</title>
 <link rel="stylesheet" href="/style.css">
 {% block head %}{% endblock %}
 </head>
 <body>
 <header class="haut"><div>
-<a class="nom" href="/">Ré-identification</a>
+<a class="nom" href="/">{{ door }}</a>
 {% if session %}
 <span>{{ session.member }}</span>
 <form method="post" action="/sortie"><input type="hidden" name="jeton" value="{{ session.token }}"><button>Se déconnecter</button></form>

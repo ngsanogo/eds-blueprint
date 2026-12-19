@@ -1,7 +1,7 @@
 """How long the door listens to a caller, and to how many from one place.
 
 The server takes a bounded number of connections. One workstation that opens
-them all and says nothing would keep the team out, in an emergency too. A
+them all and says nothing would keep the others out, in an emergency too. A
 connection therefore says what it wants within seconds, takes its answer as it
 comes, and an address holds a share of them.
 
@@ -18,13 +18,16 @@ from typing import Any, ClassVar
 import h11
 from uvicorn.protocols.http.h11_impl import H11Protocol
 
-from eds.reidentification.app import REQUEST_SECONDS, say
+from eds.door.journal import say
 
-# What every caller is given together: far more browsers than the team has.
+# How long a caller may take to come in, to say each request whole, and to take its answer.
+REQUEST_SECONDS = 10
+
+# What every caller is given together: far more browsers than a team has.
 CONNECTIONS = 200
 # What one address is given of them: several people may share one.
 CONNECTIONS_EACH = 40
-# An address over its share is told of once in that time: the team may be the one kept out.
+# An address over its share is told of once in that time: people at work may be kept out by it.
 TOLD_SECONDS = 60
 
 
@@ -105,7 +108,7 @@ def _whose(connection: Any) -> str | None:
 
 
 class Loop(asyncio.SelectorEventLoop):
-    """The event loop of the door: a caller that does not finish coming in is given up too."""
+    """The event loop of a door: a caller that does not finish coming in is given up too."""
 
     async def create_server(self, *given: Any, **asked: Any) -> asyncio.Server:
         if asked.get("ssl") is not None:
