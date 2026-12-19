@@ -47,7 +47,7 @@ The restricted team could find that pseudonym, and nothing more. Someone then ha
 - Several numbers in one request are in one copy. They are those of one person, or of their children: the page says so, and nothing can check it.
 - **A source that leaves the catalogue leaves its patients their rights**: the team names someone by any numbering the table of correspondence still holds, and not only by those the catalogue declares today.
 - **Leaving is for ever here.** A source may say later that the person no longer opposes; their data then come with its next deposit, under a new pseudonym. The page says so before it is done, and advises to hand the copy over first when both are asked for.
-- What was extracted for a research before someone left stays in that research: there are no workspaces yet, and this decision will be read again with them.
+- Whoever leaves the warehouse, or is used no more, leaves the workspaces too, within the minute ([ADR 38](0038-projects.md)).
 - Backups keep who left as long as they are kept. Brought back by a restore, they are forgotten again ([ADR 27](0027-retention.md)).
 - The copy names a patient and leaves the platform on the workstation of someone who was allowed to open it. The page asks them to delete it once it is handed over; nothing can check that they do.
 - Whoever holds the account that loads deposits reads the copies, as it reads the warehouse; they tell it nothing more.
@@ -55,5 +55,5 @@ The restricted team could find that pseudonym, and nothing more. Someone then ha
 - **A nominative zone brought back from a backup has lost what was asked since.** The warehouse goes on withholding whoever was restricted; whoever was erased is forgotten again, but their opposition is not known any more, and their hospital's next deposit would bring them back. The warehouse remembers how many such requests there were: the night's run fails until the register holds as many again. It is a number and not a list, so that other requests recorded meanwhile count too: the team goes by the trace store, which has the references and the days ("rights exercised"), and by the hospital's letters.
 - **Restored alone, that zone no longer knows whoever was first deposited since the backup.** The warehouse keeps them under pseudonyms that lead to nobody: no request finds those rows, to copy or to erase them. Both zones are therefore brought back from the same night, and the sources deposit again what they sent since.
 - **Someone restricted is still counted, and never shown.** The weekly report of completeness and the list of codes without a meaning read `core`: they say what the sources send, hold no row and no number below eleven.
-- What was extracted for a research before a restriction is not taken back, like what was extracted before someone left.
+- What a research took out of the platform before a restriction is not taken back, like what it took out before someone left.
 - The proofs carry out requests where made-up patients are deposited, and nowhere else. Each run deposits one under a number nobody had, who then leaves.

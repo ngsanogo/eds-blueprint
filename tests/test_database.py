@@ -114,7 +114,7 @@ def test_few_accounts_of_a_zone_sign_in_and_none_administers(server: Server, zon
             accounts,
         )
         assert held == []
-        # The workspaces' owner creates one role per member. It administers nothing else.
+        # The workspaces' owner makes the accounts of each project. It administers nothing else.
         creators = ask(
             owner,
             "select rolname from pg_authid where rolname = any(%s) and rolcreaterole",
@@ -130,14 +130,7 @@ def test_few_accounts_of_a_zone_sign_in_and_none_administers(server: Server, zon
             "where relkind = 'r' and relnamespace::regnamespace::text not in "
             "('pg_catalog', 'information_schema', 'public')",
         ) == [(wanted.owner,)]
-        # trace_members runs as the administrator solely to set pgaudit.log,
-        # which a lesser role is not allowed to name until the library is loaded.
-        superuser_functions = ask(
-            owner,
-            "select proname::text from pg_proc where prosecdef and proowner = 10 order by 1",
-        )
-        expected = [("trace_members",)] if wanted.package == "eds.workspaces" else []
-        assert superuser_functions == expected
+        assert ask(owner, "select proname from pg_proc where prosecdef and proowner = 10") == []
 
 
 def test_only_a_zones_accounts_connect_to_its_database(server: Server) -> None:
@@ -158,6 +151,23 @@ def test_only_a_zones_accounts_connect_to_its_database(server: Server) -> None:
             assert ask(owner, asked, everyone, names[zone]) == [
                 (account,) for account in sorted(own.accounts)
             ]
+
+
+@pytest.mark.parametrize("zone", sorted(DATABASES))
+def test_what_runs_with_its_owners_rights_looks_first_where_nobody_else_writes(
+    server: Server, zone: str
+) -> None:
+    """An empty path, or none, would put the types of whoever calls before the server's."""
+    with server.connect(server.make(zone)) as owner:
+        assert not ask(
+            owner,
+            "select pg_proc.oid::regprocedure::text, proconfig from pg_proc "
+            "join pg_namespace on pg_namespace.oid = pronamespace "
+            "where nspname !~ '^(pg_|information_schema$)' "
+            "and (prosecdef or proconfig::text ~ 'search_path') "
+            "and 'search_path=pg_catalog, pg_temp' <> all (coalesce(proconfig, '{{}}')) "
+            "and not exists (select from pg_depend where objid = pg_proc.oid and deptype = 'e')",
+        )
 
 
 def test_the_errors_of_who_brings_rows_in_are_not_written_by_the_server(server: Server) -> None:

@@ -2,26 +2,42 @@ id: '5.6'
 row: 18
 section: '5'
 title: Usage justifié des identifiants
-criterion: Les données identifiantes ne sont utilisées que pour des finalités justifiées.
+criterion: Recourir à une donnée qui identifie quelqu'un suppose une finalité qui le justifie.
 checklist_page: 6
 allows_na: true
 type: mixed
 component: workspaces
 phase: 3
-state: planned
-planned: >-
-  Aucune donnée directement identifiante ou administrative fine (par exemple le jour de naissance)
-  ne sera livrée par défaut à un espace de travail ; elle ne le sera que si le projet approuvé la
-  justifie.
+state: delivered
+response: >-
+  Les données directement identifiantes restent dans la zone nominative, où une identité ne se consulte
+  que pour un motif de la liste fermée (point 5.5). Un espace de travail ne reçoit jamais le jour ni le
+  mois de naissance, un lieu, un établissement, un professionnel ou un texte libre : aucun projet ne
+  peut les demander. Les autres colonnes qui ne sont pas toujours remises ne sont copiées que si le
+  projet déclaré par l'établissement les nomme ; sinon elles restent vides, ce que l'espace de travail
+  vérifie lui-même. Le jour des séjours, des diagnostics, des actes, des médicaments, des mesures, des
+  observations et du décès est remis avec leur table ; l'heure ne l'est que si le projet la demande.
 establishment: >-
   Le comité scientifique et éthique de l'établissement justifie par son avis l'usage de ces données.
 proofs:
 - id: identifying-fields-excluded-by-default
   scope: product
   claim: >-
-    Une extraction ne contient aucun champ identifiant ou administratif fin qui n'a pas été approuvé
-    pour le projet.
-  test: null
+    Un espace de travail ne contient que les colonnes toujours remises avec une table et celles que le
+    projet a nommées ; les autres y sont vides.
+  test: tests/projects/test_copying.py::test_a_copy_holds_the_people_and_the_columns_asked_for_and_no_other
+- id: identifying-fields-never-given
+  scope: product
+  claim: >-
+    Aucun projet n'obtient le jour ou le mois de naissance, un lieu, un établissement, un professionnel
+    ou un texte libre.
+  test: tests/projects/test_declared.py::test_what_could_point_to_someone_is_given_to_no_project
+- id: every-column-decided
+  scope: product
+  claim: >-
+    Chaque colonne des tables qu'un projet peut recevoir est toujours remise, remise sur demande, ou
+    jamais remise : aucune n'est oubliée.
+  test: tests/projects/test_copying.py::test_every_column_of_a_table_is_given_asked_for_or_withheld
 evidence:
 - kind: site-attestation
   description: Avis du comité scientifique et éthique justifiant l'usage de ces données

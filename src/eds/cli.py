@@ -60,6 +60,7 @@ from eds.pki.emergency import (
     create_emergency_key,
     emergency_certificate,
 )
+from eds.projects.declared import ProjectsError, load_projects, render_projects
 from eds.reidentification.address import URL
 from eds.reidentification.officer import Mail
 
@@ -233,6 +234,11 @@ def _parser() -> argparse.ArgumentParser:
     officer.add_argument(
         "--root", type=Path, help="the root that signed the relay's certificate, in PEM"
     )
+
+    projects = commands.add_parser(
+        "projects", help="check the projects the site declares, and print them for its committee"
+    )
+    projects.add_argument("file", type=Path, help="the site's file of projects")
 
     intake = commands.add_parser("intake", help="check what a source deposits for the warehouse")
     intake_commands = intake.add_subparsers(dest="action", required=True, metavar="ACTION")
@@ -628,6 +634,17 @@ def _intake_example(arguments: argparse.Namespace) -> int:
     return OK
 
 
+def _projects(arguments: argparse.Namespace) -> int:
+    today = now().date()
+    try:
+        print(render_projects(load_projects(arguments.file, today), today), end="")
+    except ProjectsError as error:
+        for problem in error.problems:
+            print(problem, file=sys.stderr)
+        return CANNOT_RUN
+    return OK
+
+
 def _site(arguments: argparse.Namespace) -> tuple[dict[str, Any], Topology]:
     """The site's inventory as Ansible reads it, and its checked topology."""
     try:
@@ -721,6 +738,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         ("intake", "check"): _intake_check,
         ("intake", "doors"): _intake_doors,
         ("intake", "example"): _intake_example,
+        ("projects", None): _projects,
         ("administration", "access"): _administration_access,
         ("pki", "root"): _pki_root,
         ("pki", "issuer"): _pki_issuer,

@@ -8,23 +8,38 @@ allows_na: false
 type: technical
 component: workspaces
 phase: 3
-state: partial
+state: delivered
 response: >-
-  L'extraction d'un projet ne contient que les tables de la liste fermée qu'il nomme, et les
-  personnes dont l'année de naissance et le sexe sont dans le périmètre enregistré. Une table qui
-  n'est pas nommée n'est pas créée. Une référence vers une table absente de la liste est vide.
-planned: >-
-  Les colonnes d'une table nommée que le projet n'a pas à recevoir, au-delà de ce remplacement et
-  de ces références vidées, resteront à écarter.
+  Un espace de travail contient la table des personnes et celles que le projet a demandées dans une
+  liste fermée. Chacune vient avec ses colonnes toujours remises, que `eds projects` montre au
+  comité, et avec celles que le projet a nommées ; les autres sont vides, et l'espace refuse
+  qu'elles soient remplies. Les lignes sont limitées aux années de naissance, au sexe et à la
+  période déclarés et, quand le projet en donne, aux codes des diagnostics, des actes, des
+  médicaments ou des mesures dont il a besoin ; un code vaut pour tous ceux qui commencent par lui.
+  Une ligne est de la période par le jour où elle commence : la fin d'un séjour vient avec lui, même
+  si elle est postérieure. Une référence vers une table absente est vide. Un projet qui demande
+  moins garde ce qu'il avait jusqu'à la copie suivante.
 proofs:
 - id: extraction-limited-to-approved-scope
   scope: product
   claim: >-
-    Une extraction ne contient que les tables nommées et les personnes du périmètre d'années et de
-    sexe. Une référence vers une table non nommée est vide.
-  test: tests/projects/test_extract.py::test_an_extraction_keeps_the_project_and_drops_the_warehouse
+    Un espace de travail ne contient que les personnes et la période que le projet a déclarées, avec
+    les colonnes toujours remises et celles qu'il a nommées.
+  test: tests/projects/test_copying.py::test_a_copy_holds_the_people_and_the_columns_asked_for_and_no_other
 - id: columns-not-asked-for
   scope: product
   claim: >-
-    Une extraction n'emporte pas les colonnes d'une table nommée que le projet n'a pas à recevoir.
-  test: null
+    L'espace de travail refuse lui-même une valeur dans une colonne que le projet n'a pas demandée.
+  test: tests/projects/test_copying.py::test_the_workspace_itself_refuses_a_column_that_was_not_asked_for
+- id: rows-limited-to-codes-asked-for
+  scope: product
+  claim: >-
+    Quand un projet donne les codes dont il a besoin, seules sont copiées les lignes dont le code
+    commence par l'un d'eux.
+  test: tests/projects/test_copying.py::test_a_project_is_given_the_codes_it_asked_for_alone
+- id: stays-whole-references-empty
+  scope: product
+  claim: >-
+    La fin d'un séjour est copiée avec lui, même si elle est postérieure à la période, et une référence
+    vers une table que le projet n'a pas demandée est vide.
+  test: tests/projects/test_copying.py::test_a_stay_comes_whole_and_nothing_names_a_table_not_asked_for

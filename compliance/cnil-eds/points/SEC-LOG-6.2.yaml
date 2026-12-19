@@ -15,9 +15,9 @@ response: >-
   Le format de dépôt ne comporte aucun champ génétique ni de suivi de localisation, et la liste des
   analyses acceptées ne compte aucun test génétique ; le contrôle rejette le dépôt qui contient un
   champ ou un code d'analyse non déclaré. Le chargeur de l'entrepôt n'accepte que des dépôts
-  acceptés par ce contrôle, puis pseudonymisés. Sur le site, un seul service écrit dans l'entrepôt,
-  celui d'alimentation : il soumet chaque dépôt à ce contrôle, puis le pseudonymise avant de le
-  charger.
+  acceptés par ce contrôle, puis pseudonymisés. Sur le site, un seul service écrit les données des
+  patients dans l'entrepôt, celui d'alimentation : il soumet chaque dépôt à ce contrôle, puis le
+  pseudonymise avant de le charger.
 na_by_design: >-
   Cette version d'EDS Blueprint exclut de son périmètre les données génétiques et les données de
   suivi de localisation ; la preuve du point montre que le format de dépôt n'en accepte aucune.
@@ -39,6 +39,6 @@ proofs:
 - id: warehouse-loaded-by-intake-alone
   scope: deployment
   claim: >-
-    Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
-    l'entrepôt.
+    Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit les
+    données des patients dans l'entrepôt.
   test: tests/deployment/test_intake.py::test_the_intake_service_alone_writes_in_the_warehouse

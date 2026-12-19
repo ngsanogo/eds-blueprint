@@ -11,9 +11,12 @@ phase: 2
 state: delivered
 response: >-
   Passé la durée de conservation, les données sont détruites, et non anonymisées, dans l'entrepôt et
-  dans la zone nominative. La rétention des sauvegardes est bornée : le stockage ne garde de chaque
-  serveur que les dépôts du mois et du mois précédent, soit 63 jours au plus, et un dépôt plus ancien
-  y est supprimé à la sauvegarde suivante ; une donnée purgée n'y survit pas au-delà.
+  dans la zone nominative. Les espaces de travail des projets les perdent à la copie suivante,
+  chaque nuit ; si les copies échouent, l'espace est vidé quand ses données ont plus de sept jours,
+  tant que les deux serveurs répondent. La rétention des sauvegardes est bornée : le stockage ne
+  garde de chaque serveur que les dépôts du mois et du mois précédent, soit 63 jours au plus, et un
+  dépôt plus ancien y est supprimé à la sauvegarde suivante ; une donnée purgée n'y survit pas
+  au-delà.
 proofs:
 - id: nothing-past-retention
   scope: product
@@ -33,3 +36,19 @@ proofs:
     sauvegardes : le stockage ne garde de chaque serveur que les dépôts du mois et du mois précédent,
     et un dépôt plus ancien y est supprimé à la sauvegarde suivante.
   test: tests/deployment/test_backups.py::test_the_storage_keeps_no_backup_older_than_the_month_before
+- id: destroyed-rows-leave-with-the-next-copy
+  scope: product
+  claim: Une ligne détruite dans l'entrepôt n'est plus dans la copie suivante d'un espace de travail.
+  test: tests/projects/test_copying.py::test_what_the_warehouse_destroys_is_not_in_the_next_copy
+- id: workspace-data-not-kept-without-a-copy
+  scope: product
+  claim: >-
+    Un espace de travail dont les copies échouent est vidé quand ses données ont plus de sept jours.
+  test: tests/projects/test_keeping.py::test_data_that_is_not_copied_any_more_is_put_away_after_a_week
+- id: workspaces-kept-without-the-file
+  scope: product
+  claim: >-
+    Quand le fichier des projets ne peut pas être lu, un espace de travail dont les données sont
+    trop anciennes, ou qui revient d'une sauvegarde avec une autre copie que la dernière, est vidé
+    tout de même.
+  test: tests/projects/test_keeping.py::test_without_a_file_what_is_old_or_unknown_is_put_away_all_the_same

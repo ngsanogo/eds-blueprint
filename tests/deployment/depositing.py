@@ -161,6 +161,8 @@ def try_deposit(
     variables.write_text(
         json.dumps(
             {
+                "sender": senders[0],
+                "warehouse": topology.in_zone(Zone.WAREHOUSE)[0].name,
                 "folder": str(scratch / "deposits"),
                 "deposits": [right, opposing, wrong],
                 "door": {
@@ -181,7 +183,7 @@ def try_deposit(
                 "--inventory",
                 str(inventory.resolve()),
                 "--limit",
-                senders[0],
+                f"{senders[0]},{topology.in_zone(Zone.WAREHOUSE)[0].name}",
                 "--extra-vars",
                 f"@{variables}",
                 str(PLAYBOOK),

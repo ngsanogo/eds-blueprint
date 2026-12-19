@@ -13,8 +13,8 @@ response: >-
   Une source issue d'une recherche est déclarée avec son protocole et la date de fin de conservation
   de ses données ; passé cette date, le contrôle des dépôts rejette les siens. Le chargeur de
   l'entrepôt n'accepte que des dépôts acceptés par ce contrôle, puis pseudonymisés. Sur le site, un
-  seul service écrit dans l'entrepôt, celui d'alimentation : il soumet chaque dépôt à ce contrôle,
-  puis le pseudonymise avant de le charger.
+  seul service écrit les données des patients dans l'entrepôt, celui d'alimentation : il soumet
+  chaque dépôt à ce contrôle, puis le pseudonymise avant de le charger.
 establishment: >-
   Le délégué à la protection des données de l'établissement valide la durée de conservation de
   chaque recherche source.
@@ -31,8 +31,8 @@ proofs:
 - id: warehouse-loaded-by-intake-alone
   scope: deployment
   claim: >-
-    Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit dans
-    l'entrepôt.
+    Sur le site déployé, seul le service d'alimentation se connecte avec le compte qui écrit les
+    données des patients dans l'entrepôt.
   test: tests/deployment/test_intake.py::test_the_intake_service_alone_writes_in_the_warehouse
 evidence:
 - kind: site-attestation

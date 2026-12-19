@@ -27,7 +27,7 @@ Delivered, in this repository today:
   - `intake`: the door where each source deposits its files, and the service that checks, pseudonymises and loads them;
   - `reidentification`: the pages where the restricted team records a request, has a colleague accept it and looks identities up, behind the identity provider; and what does in the warehouse what its requests ask for;
   - `officer`: what writes to the hospital's data-protection officer when a medical emergency is accepted;
-  - `workspaces`: R and Python from Debian, and the copy of each open project, which the warehouse pushes and the workspace cannot fetch;
+  - `workspaces`: R and Python from Debian, and what keeps each workspace to the projects the site declares: the warehouse pushes a copy every night, and shuts out every minute whoever is no longer to be there;
   - `backup`: nightly backups encrypted on the host, and a restore rehearsed apart;
   - `administration`: a bastion, SSH certificates for named administrators, recorded root sessions.
 - **The deposit format** of the warehouse: a closed data dictionary drawn from the [common core of French hospital warehouses](docs/adr/0020-deposit-format.md), and `eds intake check`, which refuses whatever it does not declare. The same check runs on a site, on every deposit.
@@ -38,7 +38,7 @@ Delivered, in this repository today:
 - **Emergencies**: an accepted medical emergency opens an identity at once, and [the hospital's data-protection officer is written to](docs/adr/0033-emergency-alert.md), through its own mail relay, within the minute.
 - **Retention**: every night, what was collected longer ago than the site keeps it, twenty years at most, is [destroyed in both zones](docs/adr/0027-retention.md), with the identity of whoever has nothing left.
 - **The warehouse's tables and their loading**: [OMOP CDM 5.4](docs/adr/0022-warehouse.md), where every field that could name someone is held empty by the database, worked out from the deposits it keeps beside. The product brings no OMOP vocabulary: a site obtains its own, and deploying applies it, with what the site maps itself.
-- **A project's workspace**: [its own schema and its own pseudonyms](docs/adr/0034-workspaces.md), copied from the tables the recorded opinion allows, and only while that opinion is favourable. The correspondence stays in the warehouse.
+- **A project's workspace**: [its own schema, its own accounts and its own pseudonyms](docs/adr/0038-projects.md), with the columns that come with each table, those it named and no other, for as long as the opinion the site recorded allows. Whoever leaves the warehouse leaves it too. The correspondence stays in the warehouse.
 - **The lab**: the smallest installation on one machine, in containers, to deploy on and prove against.
 
 Planned, and not in the repository yet: the hardened base system (operating-system hardening, volume encryption, system audit), the pages a project member opens, the export airlock, the portal and the documentary kit. The [roadmap](#roadmap) gives the order. Also missing today: nothing automated watches the versions in the software lock for vulnerabilities (they are raised by hand), no software bill of materials is produced, and no workflow builds a release.
@@ -49,11 +49,11 @@ What the registry says of the 116 points today:
 | Type of point | Points | Delivered | Partly delivered | Planned | Site alone |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Technical | 42 | 29 | 10 | 3 | 0 |
-| Mixed | 33 | 16 | 4 | 13 | 0 |
+| Mixed | 33 | 17 | 5 | 11 | 0 |
 | Organisational | 41 | 0 | 0 | 0 | 41 |
-| **Total** | **116** | **45** | **14** | **16** | **41** |
+| **Total** | **116** | **46** | **15** | **14** | **41** |
 
-The registry names 248 proofs: 210 name a test, 38 wait for theirs.
+The registry names 266 proofs: 229 name a test, 37 wait for theirs.
 <!-- registry-coverage:end -->
 
 - **Delivered**: every proof the point names has a test. **Partly delivered**: some proofs have a test, the others wait for theirs. **Planned**: no proof has a test; what the registry says of the point is an intention. **Site alone**: nothing for the platform to prove; the hospital establishes the point with its own documents.
@@ -136,6 +136,8 @@ Each source of the warehouse deposits its files over SFTP, in a folder of its ow
 
 A code of the warehouse means something once the site gives it a vocabulary ([ADR 25](docs/adr/0025-vocabulary.md)). The site downloads one from OHDSI's [Athena](https://athena.ohdsi.org), with at least CIM10, ICD10, CCAM, LOINC, ATC, UCUM and the standard vocabularies they map to, and names the archive in its inventory (`vocabulary_archive`). The codes no concept answers are listed every week on the warehouse's host, in `/var/lib/eds-blueprint-vocabulary/unmapped.csv` (at once with `systemctl start eds-blueprint-unmapped`): filled in, that list is the site's own map (`vocabulary_map`). Both are applied at the next deployment, whole or not at all.
 
+A project works on a copy of what its committee allowed, in a workspace of its own ([ADR 38](docs/adr/0038-projects.md)). A site declares its projects in one file that its inventory names (`workspaces_projects`; the lab's [`projects.yaml`](deploy/inventories/lab/projects.yaml) is an example): the opinion and its reference, the last day, whether people are followed over time, whom and which days it is about, the tables, columns and codes it asks for, and its members. `eds projects FILE` checks it and prints it for the committee. Deploying again applies a change; what a date decides needs nobody. A project that ended, or that the file no longer names, has no workspace a minute later. `journalctl -u eds-blueprint-projects -u eds-blueprint-projects-copy` says what was opened, copied and closed. Copies are made every night from one o'clock, UTC (`workspaces_copied_again_at`): after the night's destructions.
+
 A source that stopped sending a table for three months leaves a gap no row shows. Every Monday the warehouse's host writes how complete what each source deposited is, in `/var/lib/eds-blueprint-completeness` (at once with `systemctl start eds-blueprint-completeness`): for each type of stay and each table, the share of the stays that have a row, since when it is at its usual level, and the months it falls below half of it. `completeness.md` is the report, `completeness.csv` the numbers of each month; neither holds a row, nor a number below eleven.
 
 On the first of every month (or every Monday, `traces_review_every: week`), the trace collector writes the report of the traces it received the month before: a program selects repeated failures, access outside the site's working hours (`traces_review_working_hours`), unusual volumes, gaps in the collection, and what administrators did; a holder of the `trace-reviewer` profile reads each report and signs it ([ADR 19](docs/adr/0019-trace-review.md)). Reports are kept, and purged, like the traces they quote. The report of other days, at the end of a project's entitlement for instance, is asked for on demand; every report the collector keeps is handed over to `review_handover_dir`:
@@ -179,6 +181,7 @@ uv run eds gate --evidence build/evidence/product.json
 uv run eds audit --evidence build/evidence/product.json --out build/dossier
 uv run eds audit --evidence … --inventory deploy/inventories/lab --out build/dossier   # with the site's flow matrix and rulesets attached
 uv run eds intake check DEPOSIT --sources FILE   # would this deposit be accepted, and if not, why
+uv run eds projects FILE                         # the projects a site declares, for its committee
 uv run eds network flows --inventory deploy/inventories/lab   # the flow matrix, as deployed
 uv run eds network rules --inventory deploy/inventories/lab --host svc
 uv run eds pki root --dir DIR --passphrase-file FILE --site NAME   # a site's root authority, kept by its administrators
@@ -204,7 +207,7 @@ uv run eds administration access --inventory deploy/inventories/lab   # who may 
 | 0     | Framing: the complete registry, architecture decisions                            | Delivered |
 | 1     | Base: hardening, network, PKI, secrets, identity, bastion, logs, backups          | In progress |
 | 2     | Warehouse: OMOP CDM 5.4, nominative zone, pseudonymisation, intake, retention      | In progress |
-| 3     | Workspaces: one sealed space per project, minimised extraction, activity tracing  | Planned |
+| 3     | Workspaces: one sealed space per project, minimised extraction, activity tracing  | In progress |
 | 4     | Export airlock: automatic checks on what leaves, human validation, quarantine     | Planned |
 | 5     | Portal: project requests, committee opinions, entitlements, transparency, rights  | Planned |
 | 6     | Documentary kit: templates for the documents the hospital must produce            | Planned |
@@ -213,6 +216,8 @@ uv run eds administration access --inventory deploy/inventories/lab   # who may 
 Phase 1 so far: network filtering, the internal authority, the secrets store, traces, identity with the establishment's directory, administrators' access through the bastion, and backups. Still to come in phase 1: operating-system hardening, volume encryption and system audit, which need a real virtual machine to prove, and sign-in through the provider for the services of the later phases.
 
 Phase 2 so far: the deposit format, its data dictionary, the check of a deposit, its pseudonymisation, its loading into OMOP, the databases of the two zones on their servers, the service that takes a source's files through all of it, oppositions, retention, and the door where a restricted team looks identities up, answers people who exercise their rights and finds the people a study looks for.
+
+Phase 3 so far: the projects a site declares, each with its workspace, its accounts, its nightly copy and its pseudonyms. Still to come in phase 3: the door its members come in by.
 
 Out of scope for the first version: free text, imaging, genetics and geolocation.
 

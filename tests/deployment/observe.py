@@ -220,18 +220,42 @@ HELD_SCHEMAS = (
 )
 # Who may write in the tables of a database, the server's administrator aside.
 WRITING = (
-    "select distinct rolname from pg_roles cross join pg_class "
+    "select distinct rolname, nspname from pg_roles cross join pg_class "
     "join pg_namespace on pg_namespace.oid = relnamespace "
     "where not rolsuper and rolname !~ '^pg_' and relkind in ('r', 'p') "
     "and nspname !~ '^pg_' and nspname <> 'information_schema' "
     "and has_table_privilege(pg_roles.oid, pg_class.oid, 'insert, update, delete, truncate') "
-    "order by 1;"
+    "order by 1, 2;"
 )
 LINKS = (
     "select 'server', srvname from pg_foreign_server "
     "union all select 'subscription', subname from pg_subscription "
     "union all select 'extension', extname from pg_extension where extname <> 'plpgsql' "
     "order by 1, 2;"
+)
+WORKSPACES = r"select nspname::text from pg_namespace where nspname ~ '^s_[a-z0-9_]+$' order by 1"
+TABLES_OF = (
+    "select relname::text from pg_class "
+    "where relnamespace = to_regnamespace(%s) and relkind = 'r' order by 1"
+)
+# Whoever may read that table, and neither administers the server, nor made it, nor only lends
+# its members the right to.
+READ_BY = (
+    "select rolname::text from pg_roles where not rolsuper and rolname !~ '^(pg_|eds_p_)' "
+    "and has_table_privilege(oid, to_regclass(%(table)s), 'select') and oid <> "
+    "(select relowner from pg_class where oid = to_regclass(%(table)s)) order by 1"
+)
+# Of the people found in a workspace, those its project may no longer have and those who bear the
+# warehouse's own pseudonym; and who left the warehouse since the project was last copied.
+KNOWN_OF_A_PROJECT = (
+    "with known as (select local_id, warehouse_id, left_at from project.person "
+    "join project.project using (project_id) where slug = '{slug}' and closed_at is null) "
+    "select (select count(*) from unnest(array[{numbers}]::integer[]) as here "
+    "where not exists (select from known join omop.person on person_id = warehouse_id "
+    "where local_id = here and left_at is null)), "
+    "(select count(*) from core.person where pseudonym = any(array[{pseudonyms}]::bytea[])), "
+    "(select count(*) from known "
+    "where not exists (select from omop.person where person_id = warehouse_id));"
 )
 # Which vocabulary the OMOP tables were worked out with, and what it gives them.
 APPLIED = "select encode(archive, 'hex'), coalesce(encode(map, 'hex'), '') from core.vocabulary;"
@@ -1704,7 +1728,7 @@ def kept_database() -> dict[str, Any]:
         ],
         "acting_as": database_answers(ACTING_AS),
         "writing": {
-            name: [account for (account,) in database_answers(WRITING, f"--dbname={name}") or []]
+            name: database_answers(WRITING, f"--dbname={name}") or []
             for (name,) in database_answers(HELD_DATABASES) or []
         },
         # What would let this database reach another, or be fed by it.
@@ -2452,6 +2476,69 @@ def runs(described: dict[str, Any] | None, service: str) -> bool:
     return described is not None and bool(described[service])
 
 
+def projects_state(workspaces: dict[str, Any]) -> dict[str, Any]:
+    """What each project's workspace holds and who reads it, beside what the warehouse knows.
+
+    Nobody is named, nor numbered: only how many are where they should not be.
+    """
+    # Only the host that copies projects has it.
+    import psycopg
+
+    told = json.loads(Path(workspaces["settings"]).read_text(encoding="utf-8"))
+    certificate = Path(workspaces["certificate"])
+    # As its timer does every minute.
+    keeping = output_of(["systemctl", "start", f"{workspaces['units'][0]}.service"])
+    found = {}
+    with psycopg.connect(
+        **told["workspaces"],
+        dbname="workspaces",
+        user="eds_extraction",
+        sslmode="verify-full",
+        sslrootcert=str(certificate / "root_ca.crt"),
+        sslcert=str(certificate / "host.crt"),
+        sslkey=str(certificate / "host.key"),
+        connect_timeout=10,
+        autocommit=True,
+    ) as connection:
+        for (schema,) in connection.execute(WORKSPACES).fetchall():
+            people = connection.execute(
+                f"select person_id, person_source_value from {schema}.person".encode()  # noqa: S608
+            ).fetchall()
+            numbers = ", ".join(str(int(number)) for number, _ in people)
+            pseudonyms = ", ".join(f"'\\x{bytes.fromhex(one).hex()}'" for _, one in people)
+            slug = schema.removeprefix("s_").replace("_", "-")
+            counted = database_answers(
+                KNOWN_OF_A_PROJECT.format(slug=slug, numbers=numbers, pseudonyms=pseudonyms),
+                "--dbname=warehouse",
+            )
+            if not counted:
+                raise RuntimeError(f"the warehouse does not say who is in `{slug}`")
+            strangers, shared, left = map(int, counted[0])
+            found[slug] = {
+                "people": len(people),
+                "strangers": strangers,
+                "shared": shared,
+                "left": left,
+                "tables": [name for (name,) in connection.execute(TABLES_OF, [schema]).fetchall()],
+                "read_by": [
+                    name
+                    for (name,) in connection.execute(
+                        READ_BY, {"table": f"{schema}.person"}
+                    ).fetchall()
+                ],
+            }
+    return {
+        "kept": keeping is not None,
+        "units": {
+            f"{name}.{kind}": unit_properties(f"{name}.{kind}")
+            for name in workspaces["units"]
+            for kind in ("service", "timer")
+        },
+        "declared": Path(told["projects"]).read_text(encoding="utf-8"),
+        "workspaces": found,
+    }
+
+
 def workspace_state() -> dict[str, str]:
     """What this host runs for a project, and whether its database audits queries."""
 
@@ -2530,7 +2617,10 @@ def main() -> None:
         "completeness": completeness_state(request["completeness"])
         if runs(request["completeness"], "host")
         else None,
-        "workspace": workspace_state() if request.get("workspace") else None,
+        "workspace": workspace_state() if runs(request["workspace"], "host") else None,
+        "projects": projects_state(request["workspace"])
+        if runs(request["workspace"], "source")
+        else None,
         # Last: the run it makes saves what the observation left in the trace store.
         "backups": backup_state(request["backups"], request["traces"])
         if runs(request["backups"], "saves")

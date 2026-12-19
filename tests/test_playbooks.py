@@ -168,9 +168,10 @@ def test_what_a_role_reads_of_a_command_is_asked_before_any_host_is_touched() ->
     }
     assert asked
     first, *_ = yaml.safe_load((DEPLOY / "site.yml").read_text(encoding="utf-8"))
-    checks, sources, officer = first["pre_tasks"]
+    checks, sources, projects, officer = first["pre_tasks"]
     assert asked <= {tuple(words) for words in checks["loop"]}
     assert sources["ansible.builtin.import_role"] == {"name": "intake", "tasks_from": "check"}
+    assert projects["ansible.builtin.import_role"] == {"name": "workspaces", "tasks_from": "check"}
     assert officer["ansible.builtin.import_role"] == {"name": "officer", "tasks_from": "check"}
 
 

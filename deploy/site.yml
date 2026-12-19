@@ -30,6 +30,12 @@
         tasks_from: check
       when: inventory_hostname == groups['intake'] | first
 
+    - name: Check which projects have a workspace
+      ansible.builtin.import_role:
+        name: workspaces
+        tasks_from: check
+      when: inventory_hostname == groups['warehouse'] | first
+
     - name: Check who is told of medical emergencies
       ansible.builtin.import_role:
         name: officer
@@ -114,22 +120,22 @@
     - reidentification
     - officer
 
-- name: Give the workspaces' host what a project runs, and copy each open project across
+- name: Give the workspaces' host what a project runs
   hosts: workspaces[0]
   any_errors_fatal: true
   become: true
   roles:
     - workspaces
 
-- name: Copy each open project into its workspace
+- name: Keep every workspace to what the site declares, and copy to each what its project is given
   hosts: warehouse[0]
   any_errors_fatal: true
   become: true
   tasks:
-    - name: Run the extraction from the warehouse, which the workspace never opens
+    - name: Do it from the warehouse, which no workspace opens
       ansible.builtin.import_role:
         name: workspaces
-        tasks_from: extract
+        tasks_from: projects
 
 # Before the administrators' play: on a first deployment, that one closes the
 # servers to the account deploying.

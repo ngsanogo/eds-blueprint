@@ -28,6 +28,9 @@ _MEMORY = "512MB"
 # how many times that is tried. Less than a second: PostgreSQL then looks for who waits for
 # each other, and would stop one of them.
 HOLDS, RESTS, TRIES = "500ms", 5.0, 100
+# Shared by who reads for long and can begin again: they are stopped, and not waited for. The
+# number has no meaning.
+GIVES_WAY = 8_421_039
 # How long whatever tidies the tables may go on before they are made anew.
 TIDIES = "10min"
 
@@ -105,13 +108,18 @@ class InTheWayError(Exception):
     """Something kept the new tables from taking the others' place: nothing was changed."""
 
 
-def hold(connection: Connection) -> None:
+def hold(connection: Connection, *, gives_way: bool = False) -> None:
     """Keeps the tables where they are until this transaction ends.
 
     For whoever reads them as they are at one moment: to be called before
-    anything is read, or the new tables would be found, and seen empty.
+    anything is read, or the new tables would be found, and seen empty. Who
+    reads for long and gives way has its query cancelled when new tables are
+    ready.
     """
+    # First: whatever selects sets the moment, and nothing would be held then.
     connection.execute(SQL("lock table {} in access share mode").format(Identifier(SCHEMA, _HELD)))
+    if gives_way:
+        connection.execute("select pg_advisory_xact_lock_shared(%s)", [GIVES_WAY])
 
 
 class Apart:
@@ -233,10 +241,24 @@ class Apart:
         self._connection.execute(SQL("drop table {}").format(SQL(", ").join(left)))
         self._connection.execute(SQL("drop schema {}").format(Identifier(_BEFORE)))
 
+    def _ask_for_room(self) -> None:
+        """Stops the queries of who said they give way."""
+        # The tables' owner may stop nobody: whoever opened the session may, for this alone.
+        (role,) = self._connection.execute("select current_setting('role')").fetchone() or ("none",)
+        self._connection.execute("set local role none")
+        self._connection.execute(
+            "select pg_cancel_backend(pid) from pg_locks join pg_database on oid = database "
+            "where datname = current_database() and locktype = 'advisory' "
+            "and (classid, objid, objsubid) = (0, %s, 1) and granted",
+            [GIVES_WAY],
+        )
+        self._connection.execute("select set_config('role', %s, true)", [role])
+
     def _wait_for_readers(self, tables: Composed) -> None:
         for tried in range(TRIES):
             if tried:
                 time.sleep(RESTS)
+            self._ask_for_room()
             try:
                 with self._connection.transaction():
                     self._connection.execute(SQL("set local lock_timeout = {}").format(HOLDS))

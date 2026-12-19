@@ -104,7 +104,10 @@ def test_whoever_reads_meanwhile_reads_the_former_tables_and_does_not_wait(loade
     assert ask(reader, question) == [(people, concepts, 0)]
 
 
-def test_who_reads_at_one_moment_finds_the_new_tables_full(loaded: Open) -> None:
+@pytest.mark.parametrize("gives_way", [False, True])
+def test_who_reads_at_one_moment_finds_the_new_tables_full(
+    loaded: Open, *, gives_way: bool
+) -> None:
     """Their rows came after what a reader began before can see: `hold` comes first."""
     owner, reader = loaded(OWNS), loaded(READS)
     people = ask(reader, "select count(*) from omop.person")
@@ -112,7 +115,7 @@ def test_who_reads_at_one_moment_finds_the_new_tables_full(loaded: Open) -> None
     def read() -> list[tuple[object, ...]]:
         with reader.transaction():
             reader.execute("set transaction isolation level repeatable read")
-            hold(reader)
+            hold(reader, gives_way=gives_way)
             return ask(reader, "select count(*) from omop.person")
 
     with ThreadPoolExecutor(1) as beside:

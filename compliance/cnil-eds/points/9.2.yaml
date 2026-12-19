@@ -12,17 +12,20 @@ component: rights
 phase: 5
 state: partial
 response: >-
-  Les données d'un patient qui s'oppose sont retirées de l'entrepôt et de la table de correspondance,
-  et n'y reviennent pas tant qu'il s'oppose (points 9.4 et 9.7). Les demandes d'accès, d'effacement et
-  de limitation des patients sont enregistrées avec leur date de réception, et les pages de l'équipe
-  restreinte montrent l'échéance de la réponse et les retards. La plateforme prépare la copie des
-  données de santé que l'entrepôt détient sur la personne, les supprime de l'entrepôt et de la zone
-  nominative, ou les retire des tables que lisent les recherches jusqu'à la levée de la limitation.
-  D'une personne effacée restent son numéro, chiffré, au registre des oppositions et, jusqu'à la
-  clôture de la demande, dans celle-ci, et ses données dans les sauvegardes jusqu'à leur expiration.
-  La limitation ne suspend ni la durée de conservation, ni le remplacement des données par les
-  dépôts suivants de leur source, ni un retrait décidé par l'établissement. Une rectification faite dans le logiciel source est reprise au dépôt suivant ; une source qui ne dépose
-  plus n'en transmet pas.
+  Les données d'un patient qui s'oppose sont retirées de l'entrepôt et de la table de
+  correspondance, et n'y reviennent pas tant qu'il s'oppose (points 9.4 et 9.7). Les demandes
+  d'accès, d'effacement et de limitation des patients sont enregistrées avec leur date de réception,
+  et les pages de l'équipe restreinte montrent l'échéance de la réponse et les retards. La
+  plateforme prépare la copie des données de santé que l'entrepôt détient sur la personne, les
+  supprime de l'entrepôt et de la zone nominative, ou les retire des tables que lisent les
+  recherches jusqu'à la levée de la limitation ; les espaces de travail des projets les perdent
+  aussi, et un projet qui n'est pas un suivi de cohorte ne les reprend pas ensuite, tant que les
+  personnes, la période et le suivi de cohorte déclarés ne changent pas. D'une personne effacée
+  restent son numéro, chiffré, au registre des oppositions et, jusqu'à la clôture de la demande,
+  dans celle-ci, et ses données dans les sauvegardes jusqu'à leur expiration. La limitation ne
+  suspend ni la durée de conservation, ni le remplacement des données par les dépôts suivants de
+  leur source, ni un retrait décidé par l'établissement. Une rectification faite dans le logiciel
+  source est reprise au dépôt suivant ; une source qui ne dépose plus n'en transmet pas.
 planned: >-
   Les professionnels dont l'entrepôt détient des données exerceront les mêmes droits, à partir de leur
   numéro.
@@ -64,6 +67,19 @@ proofs:
     Une limitation de traitement retire les données de la personne des tables que lisent les
     recherches sans les effacer, et les dépôts suivants ne les y font pas revenir.
   test: tests/intake/test_answering_rights.py::test_whoever_asks_to_be_used_no_more_is_kept_and_shown_to_nobody
+- id: departed-absent-from-workspaces
+  scope: product
+  claim: >-
+    Qui sort de l'entrepôt, ou n'est plus montré aux études, sort des espaces de travail de tous les
+    projets sans attendre une nouvelle copie.
+  test: tests/projects/test_keeping.py::test_whoever_leaves_the_warehouse_leaves_every_workspace
+- id: project-without-cohort-does-not-grow
+  scope: product
+  claim: >-
+    Un projet qui n'est pas un suivi de cohorte ne gagne personne après la première copie, ni aucun
+    événement qui commence après elle, et ne reprend pas une personne qui l'a quitté, tant que les
+    personnes, la période et le suivi de cohorte déclarés ne changent pas.
+  test: tests/projects/test_copying.py::test_a_project_that_is_no_cohort_gains_nobody_and_nothing_new
 - id: rights-answered-on-the-site
   scope: deployment
   claim: >-

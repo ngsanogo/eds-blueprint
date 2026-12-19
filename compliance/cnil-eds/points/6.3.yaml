@@ -9,14 +9,35 @@ allows_na: false
 type: mixed
 component: workspaces
 phase: 3
-state: planned
+state: partial
+response: >-
+  L'établissement déclare les membres de chaque projet, et le dernier jour de chacun. Chaque membre
+  a un compte propre au projet, qui n'a de droits que sur son espace de travail et n'ouvre encore
+  aucune session. À la fin de son droit, ce compte perd ses droits, ses sessions sont fermées et il
+  est supprimé, ou gardé sans aucun droit s'il possède encore un objet, au passage suivant, chaque
+  minute, tant que les deux serveurs répondent et que le fichier des projets se lit ; un retrait de
+  la liste prend effet au déploiement. L'espace ne contient que des données pseudonymisées, limitées
+  à ce que le projet a déclaré (SEC-ESP-2.1).
 planned: >-
-  Seuls les membres habilités d'un projet approuvé accéderont à son espace de travail, qui ne
-  contiendra que les données pseudonymisées nécessaires au projet.
+  Les membres ouvriront leur espace de travail par une porte qui les reconnaîtra auprès du fournisseur
+  d'identité ; jusque-là, personne ne s'y connecte.
 establishment: >-
   Le comité scientifique et éthique de l'établissement rend son avis sur chaque projet.
 proofs:
 - id: workspace-members-only
+  scope: deployment
+  claim: >-
+    Sur le site déployé, après un passage du service que la preuve lance, les membres déclarés d'un
+    projet, et aucun autre compte hors ceux qui administrent ou copient, ont le droit de lire la
+    table des personnes de son espace de travail.
+  test: tests/deployment/test_workspaces.py::test_each_workspace_is_a_declared_projects_and_its_members_alone_read_it
+- id: former-member-shut-out
+  scope: product
+  claim: >-
+    Qui n'est plus membre d'un projet ne lit plus son espace de travail : son compte est supprimé,
+    ou gardé sans aucun droit s'il possède encore un objet, et sa session ouverte est fermée.
+  test: tests/projects/test_keeping.py::test_a_session_that_was_open_ends_with_its_members_right
+- id: members-sign-in-through-the-provider
   scope: deployment
   claim: >-
     Un utilisateur qui n'est pas membre d'un projet ne peut pas ouvrir son espace de travail.

@@ -1,6 +1,11 @@
-# Changes nothing.
+# Changes nothing. Tells the deployment proofs where a project runs, and where
+# what it is given comes from.
 
-- name: Note that this host is where a project runs
+- name: Describe where projects work
   ansible.builtin.set_fact:
     workspaces_observed:
       host: "{{ inventory_hostname == groups['workspaces'] | first }}"
+      source: "{{ inventory_hostname == groups['warehouse'] | first }}"
+      settings: "{{ workspaces_settings }}"
+      certificate: "{{ workspaces_certificate }}"
+      units: "{{ workspaces_services | map(attribute='name') | list }}"

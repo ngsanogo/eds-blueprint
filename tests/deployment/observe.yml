@@ -148,7 +148,7 @@
           intake: "{{ intake_observed if on_the_platform else none }}"
           vocabulary: "{{ vocabulary_observed if on_the_platform else none }}"
           completeness: "{{ completeness_observed if on_the_platform else none }}"
-          workspace: "{{ (workspaces_observed | default({})).host | default(false) }}"
+          workspace: "{{ workspaces_observed if on_the_platform else none }}"
           backups: "{{ backup_observed if on_the_platform else none }}"
       register: observation
       changed_when: false

@@ -1,0 +1,8 @@
+{
+  "projects": {{ workspaces_declared | to_json }},
+  "workspaces": {
+    "host": {{ hostvars[groups['workspaces'] | first].eds_blueprint_address | to_json }},
+    "port": 5432
+  },
+  "nightly": {{ workspaces_copied_again_at | to_json }}
+}

@@ -11,8 +11,9 @@ component: projects
 phase: 5
 state: planned
 planned: >-
-  La demande de projet exigera une justification pour chaque catégorie de données demandée ;
-  l'extraction vers l'espace de travail sera limitée aux catégories approuvées.
+  La demande de projet exigera une justification pour chaque catégorie de données demandée. La copie
+  vers l'espace de travail est déjà limitée à ce que le projet déclare et aux colonnes toujours remises
+  avec chaque table (SEC-ESP-2.1).
 establishment: >-
   Le comité scientifique et éthique de l'établissement rend son avis sur chaque demande.
 proofs:

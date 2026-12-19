@@ -125,6 +125,8 @@ class Observation:
     completeness: dict[str, Any] | None
     # On the workspaces' host: R, Python, and the audit library the database loaded.
     workspace: dict[str, Any] | None
+    # On the warehouse's, which fills them: what each project's workspace holds, and who reads it.
+    projects: dict[str, Any] | None
     # On a host that saves: one more backup, what reached the storage, and a
     # restore of it rehearsed apart.
     backups: dict[str, Any] | None
@@ -350,6 +352,7 @@ def observe(
             vocabulary=seen["vocabulary"],
             completeness=seen["completeness"],
             workspace=seen["workspace"],
+            projects=seen["projects"],
             backups=seen["backups"],
             rehearsal=seen["rehearsal"],
         )
