@@ -129,15 +129,18 @@ with gone as (
 )
 insert into purged select source, 'patient', patient_id from gone;
 
--- Another source may still speak of them.
+-- Another source may still speak of them. Until now everyone had a row there, and so
+-- `not exists` would let PostgreSQL expect nobody: it would read the list again for each.
 create temp table forgotten on commit drop as
 select person.pseudonym, 'person' as was
 from core.person
-where person_id in (select patient_id from old_patient)
-    and not exists (select from core.patient where patient_id = person.person_id)
+join (
+    select patient_id from old_patient except select patient_id from core.patient
+) as gone on gone.patient_id = person.person_id
 union all
 select stay.pseudonym, 'stay'
 from core.stay
-where stay_id in (select sejour_id from old_stay)
-    and not exists (select from core.sejour where sejour_id = stay.stay_id);
+join (
+    select sejour_id from old_stay except select sejour_id from core.sejour
+) as gone on gone.sejour_id = stay.stay_id;
 analyze purged, forgotten;

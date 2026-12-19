@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -9,6 +10,9 @@ from psycopg import Connection
 
 from eds.intake.pseudonymise import PseudonymisedDeposit, pseudonymise
 from eds.nominative.keys import Keys
+from eds.warehouse.apart import made_apart
+from eds.warehouse.omop import fill
+from eds.warehouse.vocabulary import TABLES
 from tests.databases import Server
 from tests.intake.deposits import Deposit
 from tests.warehouse.vocabulary import write_vocabulary
@@ -20,6 +24,28 @@ LATE = datetime(2027, 3, 1, tzinfo=UTC)
 type Open = Callable[[str | None], Connection]
 # Takes people out of a deposit, as the intake zone does.
 type Pseudonymise = Callable[[Deposit], PseudonymisedDeposit]
+
+
+@contextmanager
+def _as_owner(connection: Connection) -> Iterator[None]:
+    """As a site's warehouse does it, where a test's connection may do anything."""
+    connection.execute("set local role eds_warehouse_owner")
+    yield
+    connection.execute("set local role none")
+
+
+@contextmanager
+def applying(owner: Connection) -> Iterator[int]:
+    """Works OMOP out again for everyone; the new tables take the others' place when it ends."""
+    with owner.transaction(), _as_owner(owner), made_apart(owner) as new:
+        new.lend(*TABLES, "source_to_concept_map")
+        yield fill(owner, new)
+
+
+def rebuild(owner: Connection) -> int:
+    """The same, with nothing meanwhile; returns how many people."""
+    with applying(owner) as people:
+        return people
 
 
 @pytest.fixture

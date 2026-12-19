@@ -155,7 +155,7 @@ uv run eds intake example --out build/example             # a made-up deposit, a
 uv run eds intake check build/example/<deposit> --sources build/example/sources.yaml
 ```
 
-A site declares its sources in that catalogue: what each is, why the warehouse needs it, whose numbers its patients and stays bear (`numbering`), the tables it sends. Two sources that name the same numbering speak of the same patient by the same number, and share their pseudonym ([ADR 21](docs/adr/0021-pseudonyms.md)). `eds intake sources` prints it for the steering committee, and `eds audit --sources` attaches it to the dossier.
+A site declares its sources in that catalogue: what each is, why the warehouse needs it, whose numbers its patients and stays bear (`numbering`), the tables it sends. Two sources that name the same numbering speak of the same patient by the same number, and share their pseudonym ([ADR 21](docs/adr/0021-pseudonyms.md)). A deposit replaces what its source had said of the patients it names, and of them alone: a first history of several million patients is better given in several deposits, a million at most in each ([ADR 36](docs/adr/0036-omop-made-apart.md)). `eds intake sources` prints it for the steering committee, and `eds audit --sources` attaches it to the dossier.
 
 ## Proving a site
 

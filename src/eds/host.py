@@ -148,6 +148,7 @@ def _warehouse(undone: str) -> Iterator[Connection]:
     import psycopg
 
     from eds.database import DATABASES, QUIET
+    from eds.warehouse.apart import InTheWayError
     from eds.warehouse.vocabulary import VocabularyError
 
     warehouse = DATABASES["warehouse"]
@@ -161,7 +162,7 @@ def _warehouse(undone: str) -> Iterator[Connection]:
             autocommit=True,
         ) as connection:
             yield connection
-    except VocabularyError as error:
+    except (VocabularyError, InTheWayError) as error:
         raise CannotError(str(error)) from error
     except psycopg.Error as error:
         what = error.sqlstate or str(error).partition("\n")[0]

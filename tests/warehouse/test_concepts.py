@@ -8,10 +8,9 @@ from typing import Any
 from psycopg import Connection
 
 from eds.warehouse.loading import load
-from eds.warehouse.omop import rebuild
 from tests.databases import ask
 from tests.intake.deposits import Deposit
-from tests.warehouse.conftest import Open, Pseudonymise
+from tests.warehouse.conftest import Open, Pseudonymise, rebuild
 from tests.warehouse.vocabulary import add_concept, concept_named, maps_to, site_says
 
 LOADS = "eds_loading"
@@ -166,7 +165,7 @@ def test_a_new_vocabulary_is_applied_without_the_sources(
     source = add_concept(owner, "Condition", "CIM10", "E11.2", standard=False)
     standard = add_concept(owner, "Condition", "SNOMED", "a")
     maps_to(owner, source, standard)
-    rebuild(loader)
+    rebuild(owner)
     assert diagnoses(owner, "E112") == [("condition", standard, source)]
 
 

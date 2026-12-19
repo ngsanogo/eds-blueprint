@@ -29,6 +29,7 @@ from eds.warehouse.selection import Found, select
 from tests.databases import Server
 from tests.intake.test_service import Host
 from tests.nominative.asking import ASKS, DECIDES
+from tests.warehouse.conftest import applying
 
 
 class Study:
@@ -156,19 +157,12 @@ def test_a_search_the_server_cannot_do_keeps_no_other_waiting(
     assert study.run() == [Said(f"request {heavy}: whom it describes was looked for")]
 
 
-def test_a_request_waits_while_the_vocabulary_is_replaced(
-    study: Study, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """That lasts longer than a search may: the request would be closed for nothing."""
+def test_a_request_is_answered_while_the_vocabulary_is_applied(study: Study) -> None:
+    """That may last an hour: what it replaces is read until it is done."""
     number = study.describe("29463-7")
-    monkeypatch.setattr("eds.warehouse.selection.VOCABULARY_WAIT", "100ms")
-    monkeypatch.setattr("eds.warehouse.selection.LONGEST", "2s")
-    applying = study.host.server.connect(study.host.names["warehouse"])
-    with applying.transaction(force_rollback=True):
-        applying.execute("truncate omop.concept cascade")
-        assert study.run() == [Said(f"request {number}: waits for the vocabulary being applied")]
-    assert ended(study, number) is None
-    assert study.run() == [Said(f"request {number}: whom it describes was looked for")]
+    owner = study.host.server.connect(study.host.names["warehouse"])
+    with applying(owner):
+        assert study.run() == [Said(f"request {number}: whom it describes was looked for")]
 
 
 def ended(study: Study, number: int) -> Search | None:
