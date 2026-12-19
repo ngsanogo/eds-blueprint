@@ -33,6 +33,9 @@ NOMINATIVE = DATABASES["nominative"]
 CONNECT_SECONDS = 10
 # Ten thousand people are looked up well within it.
 STATEMENT_SECONDS = 60
+# How long a server may say nothing, not even that it is there, before it is taken for lost. Its
+# own limit on a statement is of no use then.
+SILENT_SECONDS = 60
 # How often the certificate's files are looked at.
 CERTIFICATE_SECONDS = 60
 # What TLS 1.2 may use; `eds.pki.policy` is what the proofs hold it to.
@@ -54,6 +57,11 @@ def connector(settings: Settings) -> Callable[[], Connection]:
         sslkey=str(settings.key),
         connect_timeout=CONNECT_SECONDS,
         options=f"-c statement_timeout={STATEMENT_SECONDS}s",
+        # While an answer is waited for, then while a question has not been received.
+        keepalives_idle=SILENT_SECONDS // 2,
+        keepalives_interval=SILENT_SECONDS // 6,
+        keepalives_count=3,
+        tcp_user_timeout=SILENT_SECONDS * 1000,
         autocommit=True,
     )
 
