@@ -8,13 +8,23 @@ allows_na: true
 type: technical
 component: airlock
 phase: 4
-state: planned
+state: partial
+response: >-
+  La base du sas contrôle chaque tableau au moment de la demande : elle n'enregistre aucune demande sans
+  le résultat des contrôles, et le fichier remis est récrit à partir des cellules contrôlées. Aucun
+  service n'ouvre encore le sas : aucun fichier n'en sort.
 planned: >-
-  Chaque demande d'export déclenchera les contrôles automatiques du sas (SEC-EXP-1) avant toute
-  validation.
+  Les pages du sas ouvriront ce chemin aux membres des projets.
 proofs:
 - id: every-export-checked
   scope: product
   claim: >-
-    Chaque demande d'export déclenche les contrôles automatiques du sas avant toute validation.
+    Le résultat des contrôles est enregistré avec chaque demande, et le fichier remis, récrit à
+    partir des cellules contrôlées, est celui qu'a lu la personne qui décide.
+  test: tests/airlock/test_exports.py::test_what_is_taken_is_what_was_checked
+- id: export-on-an-installation
+  scope: deployment
+  claim: >-
+    Sur l'installation, un fichier demandé par un membre ne sort qu'une fois contrôlé puis accepté
+    par une autre personne.
   test: null

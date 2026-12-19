@@ -9,14 +9,36 @@ allows_na: true
 type: technical
 component: airlock
 phase: 4
-state: planned
+state: partial
+response: >-
+  Un tableau que les contrôles refusent est mis en quarantaine et la trace en est écrite. Il n'en
+  sort que si une autre personne que le demandeur l'accepte en écrivant pourquoi ; une acceptation
+  sans motif est refusée. Personne n'en est encore averti, et la base ne vérifie pas l'habilitation
+  de qui accepte. pgAudit écrit la commande d'un membre telle quelle : les pages devront passer le
+  tableau et la note en paramètres. Aucun service n'ouvre encore le sas : aucun fichier n'en sort.
 planned: >-
-  Un export que les contrôles automatiques refusent sera mis en quarantaine et signalé ; seul un
-  vérificateur habilité pourra le libérer après contrôle manuel.
+  Le vérificateur sera averti de chaque mise en quarantaine. Les pages du sas ne s'ouvriront qu'au
+  profil de vérificateur.
 proofs:
 - id: failed-export-quarantined
   scope: product
   claim: >-
-    Un export que les contrôles automatiques refusent est mis en quarantaine, déclenche une alerte
-    et ne peut être libéré que par un vérificateur habilité.
+    Un export que les contrôles automatiques refusent reste en quarantaine jusqu'à ce qu'une personne
+    autre que le demandeur l'accepte en écrivant pourquoi.
+  test: tests/airlock/test_exports.py::test_what_the_checks_refused_waits_in_quarantine
+- id: export-steps-written
+  scope: product
+  claim: >-
+    Le sas émet, au niveau du journal, une ligne pour la demande et ce que les contrôles en ont dit,
+    pour la lecture, pour la décision et pour la remise, sans nom de fichier, note ni cellule.
+  test: tests/airlock/test_exports.py::test_the_journal_says_each_step_and_not_what_the_file_holds
+- id: quarantine-told
+  scope: deployment
+  claim: Le vérificateur est averti de chaque export mis en quarantaine.
+  test: null
+- id: export-on-an-installation
+  scope: deployment
+  claim: >-
+    Sur l'installation, un fichier demandé par un membre ne sort qu'une fois contrôlé puis accepté
+    par une autre personne.
   test: null

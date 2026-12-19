@@ -12,12 +12,12 @@ from datetime import date, datetime
 from functools import cache
 from itertools import islice
 
+from eds.french import french
 from eds.intake.answers import Answer
 from eds.intake.dictionary import STAY, DataField, Reaches, Table, platform_dictionary
 from eds.intake.values import Kind
 from eds.nominative.correspondence import Pseudonym
 from eds.nominative.requests import Person
-from eds.reidentification.texts import french
 from eds.warehouse.person import Row, Value, shown
 
 

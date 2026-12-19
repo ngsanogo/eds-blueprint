@@ -45,6 +45,7 @@ from starlette.responses import (
 )
 from starlette.routing import Route
 
+from eds.french import french
 from eds.intake.answers import Answers
 from eds.intake.criteria import MOST_CRITERIA, Criteria, Event
 from eds.intake.dictionary import platform_dictionary
@@ -73,7 +74,7 @@ from eds.reidentification.signin import (
     SignInError,
     TurnedAwayError,
 )
-from eds.reidentification.texts import french, texts
+from eds.reidentification.texts import texts
 from eds.reidentification.workbook import MEDIA_TYPE, workbook
 
 # `__Host-`: the browser takes it from this host over TLS alone, and gives it to no other.

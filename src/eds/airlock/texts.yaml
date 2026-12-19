@@ -1,0 +1,41 @@
+# What the airlock says of an export, in French. Apostrophes and the spaces
+# before double punctuation are set when it is read.
+
+checks:
+  identifier:
+    looks_for: Un titre de colonne ou une valeur qui ressemble à un identifiant
+    found: >-
+      Une colonne ou une valeur ressemble à un identifiant : nom, numéro, adresse, téléphone ou
+      pseudonyme.
+  no-count:
+    looks_for: Des lignes dont rien ne dit combien de personnes elles décrivent
+    found: >-
+      Aucune colonne n'a été désignée comme donnant l'effectif de chaque ligne, ou celles qui l'ont été ne
+      valent que zéro : chaque ligne peut décrire une seule personne.
+  small-count:
+    looks_for: Un effectif de 1 à 10
+    found: Au moins un effectif est compris entre 1 et 10.
+  unreadable-count:
+    looks_for: Un effectif absent ou qui n'est pas un nombre entier
+    found: >-
+      Au moins un effectif est absent ou n'est pas un nombre entier. Un effectif masqué peut parfois
+      se recalculer à partir des autres.
+  extreme:
+    looks_for: Une colonne ou une ligne de minimum ou de maximum
+    found: Une colonne ou une ligne donne un minimum ou un maximum, souvent la valeur d'une seule personne.
+  long-text:
+    looks_for: Un texte de plus de 255 caractères
+    found: Une cellule contient plus de 255 caractères, ce qui peut être un texte libre.
+  formula:
+    looks_for: Une cellule qu'un tableur exécuterait
+    found: Une cellule commence comme une formule de tableur.
+
+# What no rule of the airlock sees. It is for whoever decides.
+unseen:
+  - Un identifiant se reconnaît à son titre ou à sa forme ; un nom écrit sous un titre anodin ne se voit pas.
+  - Un numéro de patient, de séjour ou de projet, ou une date de naissance, ne se reconnaît qu'à son titre.
+  - Une ligne dont l'effectif vaut zéro passe, même si ses autres cellules décrivent quelqu'un.
+  - Les colonnes d'effectif sont celles que le demandeur a désignées ; rien ne vérifie qu'elles comptent des personnes, ni que les autres n'en comptent pas.
+  - Un petit effectif peut se déduire d'une différence entre deux lignes, deux colonnes ou deux exports.
+  - Une modalité qui réunit presque toute une ligne ou toute une colonne renseigne sur chacun de ceux qu'elle compte.
+  - Une moyenne ou une somme peut tenir à une seule personne dont la valeur est très élevée.

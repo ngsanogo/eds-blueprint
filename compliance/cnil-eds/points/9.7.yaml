@@ -23,8 +23,9 @@ response: >-
   projets au passage suivant, chaque minute tant que les deux serveurs répondent, même si la copie
   d'un projet échoue ou si un espace de travail revient d'une sauvegarde, sauf si la restauration
   l'a rendu à un autre propriétaire : le service le signale alors chaque minute, sans pouvoir en
-  retirer personne. La table de correspondance retrouve les données d'un patient à partir de son
-  identifiant, pour l'exercice de ses autres droits.
+  retirer personne. Un tableau qui attend au sas garde ses lignes jusqu'à sa clôture. La table de
+  correspondance retrouve les données d'un patient à partir de son identifiant, pour l'exercice de
+  ses autres droits.
 proofs:
 - id: opposed-excluded-at-load
   scope: product

@@ -10,11 +10,19 @@ allows_na: true
 type: mixed
 component: airlock
 phase: 4
-state: planned
+state: partial
+response: >-
+  Le sas contrôle chaque tableau à la demande de sortie. Il met en quarantaine celui dont un titre
+  ou une valeur ressemble à un identifiant, pour lequel le demandeur n'a désigné aucune colonne
+  d'effectif, ou dont une colonne désignée contient un effectif de 1 à 10. Rien ne vérifie que ces
+  colonnes comptent des personnes. Le produit sait établir un rapport, qu'aucun service ne remet
+  encore : il dit ce qui a été trouvé, ce que les contrôles ne voient pas, et qu'ils ne suffisent
+  pas à établir que le fichier est anonyme. La matrice des flux ne déclare, au départ de cette zone,
+  que l'envoi des sauvegardes, outre les flux communs à tous les serveurs. Aucun service n'ouvre
+  encore le sas : aucun fichier n'en sort.
 planned: >-
-  Toute sortie passera par le sas, qui appliquera à chaque jeu des contrôles automatiques (présence
-  d'un identifiant, d'une ligne individuelle, d'un effectif sous le seuil) et produira un rapport de
-  risque de ré-identification. Ces contrôles ne suffiront pas à établir qu'un jeu est anonyme.
+  Le rapport sera remis avec chaque fichier par les pages du sas. Une preuve sur l'installation montrera
+  qu'un espace de travail n'a pas d'autre sortie.
 establishment: >-
   L'établissement documente la conformité de chaque export aux critères d'anonymisation, ou réalise
   une étude de risque.
@@ -27,13 +35,27 @@ proofs:
 - id: anonymity-checks
   scope: product
   claim: >-
-    Un fichier contenant un identifiant, une ligne individuelle ou un effectif inférieur au seuil
-    est refusé par les contrôles automatiques du sas.
-  test: null
-- id: risk-report-attached
+    Un tableau dont un titre ou une valeur ressemble à un identifiant, pour lequel le demandeur n'a
+    désigné aucune colonne d'effectif, ou dont une colonne désignée contient un effectif de 1 à 10,
+    est mis en quarantaine par les contrôles automatiques du sas.
+  test: tests/airlock/test_exports.py::test_an_identifier_an_individual_line_and_a_small_count_are_quarantined
+- id: risk-report-written
   scope: product
-  claim: Chaque export est accompagné d'un rapport de risque de ré-identification.
+  claim: >-
+    Le rapport d'un export dit le résultat de chaque contrôle, ce qu'ils ne voient pas, qui a
+    demandé et qui a décidé, et qu'ils ne suffisent pas à établir que le fichier est anonyme. Il ne
+    recopie aucune cellule ; le nom du fichier et le motif y figurent tels que saisis.
+  test: tests/airlock/test_report.py::test_the_report_of_an_export_says_what_was_checked_and_who_accepted
+- id: risk-report-attached
+  scope: deployment
+  claim: Chaque fichier qui sort est accompagné de son rapport de risque de ré-identification.
   test: null
+- id: workspace-flows-stay-inside
+  scope: product
+  claim: >-
+    Le seul flux que la matrice déclare au départ de la zone des espaces de travail, outre ceux
+    communs à tous les serveurs, aboutit au stockage des sauvegardes.
+  test: tests/airlock/test_flows.py::test_a_workspace_has_no_flow_out_but_its_backup
 evidence:
 - kind: generated-report
   description: Rapport de risque de ré-identification de chaque export
