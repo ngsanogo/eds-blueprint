@@ -12,7 +12,7 @@ from eds import host
 from eds.cli import FOUND_PROBLEMS, OK, main
 from eds.network.matrix import Channel, Zone, platform_matrix
 from eds.reidentification.officer import Encryption, Mail
-from tests.reidentification.certificates import Root
+from tests.door.certificates import Root
 from tests.reidentification.test_role import GIVEN, ROLES, parsed, read, render
 
 ROLE = ROLES / "officer"

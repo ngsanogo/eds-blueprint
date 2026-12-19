@@ -14,18 +14,15 @@ from httpx import Response
 from psycopg import Connection, OperationalError
 from starlette.testclient import TestClient
 
+from eds.door import entrance
+from eds.door.entrance import Walls
+from eds.door.signin import NoAnswerError, Question, Sessions, SignInError, TurnedAwayError
 from eds.intake.answers import Answers
 from eds.nominative.correspondence import Correspondence, Newcomer
 from eds.nominative.keys import Keys
 from eds.reidentification import app
-from eds.reidentification.app import Door, Walls
-from eds.reidentification.signin import (
-    NoAnswerError,
-    Question,
-    Sessions,
-    SignInError,
-    TurnedAwayError,
-)
+from eds.reidentification.address import OPENS
+from eds.reidentification.app import Door
 from tests.databases import Server
 
 HOST = "reidentification.example.org"
@@ -49,7 +46,7 @@ class Provides:
         if code == "silent":
             raise NoAnswerError("the provider does not answer: TimeoutError")
         if code not in self.team:
-            raise TurnedAwayError(code, f"proof-of-{code}")
+            raise TurnedAwayError(code, OPENS.profile, f"proof-of-{code}")
         return code, f"proof-of-{code}"
 
     def leave(self, proof: str) -> str:
@@ -124,7 +121,7 @@ class House:
             provider=PROVIDER,
             host=HOST,
         )
-        self.walls = Walls(self.door.app(), HOST, PROVIDER)
+        self.walls = self.door.app()
 
     def browser(self, name: str | None = None) -> Browser:
         browser = Browser(self.walls)
@@ -144,7 +141,8 @@ def house(server: Server, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> It
         return opened[-1]
 
     said: list[str] = []
-    monkeypatch.setattr(app, "say", said.append)
+    for tells in (app, entrance):
+        monkeypatch.setattr(tells, "say", said.append)
     answers = Answers(tmp_path / "answers")
     answers.folder.mkdir()
     house = House(connect, Keys.draw(), said, answers)

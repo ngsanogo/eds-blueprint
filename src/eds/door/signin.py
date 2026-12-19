@@ -3,8 +3,8 @@
 People sign in there, with a password and a second factor; this service sees
 neither. It sends the browser away with a question of its own, and takes back
 a code that it alone can exchange (PKCE) for a token that says who signed in
-and which profiles they hold. Whoever lacks the team's profile gets no
-session.
+and which profiles they hold. Whoever lacks the profile the door opens to gets
+no session.
 
 Sessions are kept in memory: none outlives the service, and none lasts longer
 than an hour, after which the provider is asked again. Someone whose profile
@@ -33,10 +33,8 @@ from typing import Any, Protocol
 
 import jwt
 
-from eds.reidentification.address import CLIENT
+from eds.door.address import Opens
 
-# The entitlement profile this door opens to.
-PROFILE = "reidentification"
 # How the provider signs its tokens: another way is refused, whatever a token says.
 SIGNED_WITH = ("RS256",)
 REQUIRED = ("exp", "iat", "aud", "iss", "nonce", "auth_time", "preferred_username")
@@ -48,7 +46,7 @@ SIGN_IN_WITHIN = timedelta(minutes=10)
 TYPED_WITHIN = timedelta(minutes=15)
 SESSION_LASTS = timedelta(hours=1)
 SESSION_SLEEPS = timedelta(minutes=15)
-# Sessions held at once: more than a team will ever need.
+# Sessions held at once: more than a hospital will ever need.
 HELD_AT_ONCE = 1_000
 PROVIDER_SECONDS = 10
 # A token answer is a few kilobytes.
@@ -72,8 +70,8 @@ class NoAnswerError(SignInError):
 class TurnedAwayError(SignInError):
     """Someone signed in who does not hold the profile."""
 
-    def __init__(self, member: str, proof: str) -> None:
-        super().__init__(f"`{member}` does not hold the profile `{PROFILE}`")
+    def __init__(self, member: str, profile: str, proof: str) -> None:
+        super().__init__(f"`{member}` does not hold the profile `{profile}`")
         self.member = member
         # The provider's session is still theirs: closing it lets another account in.
         self.proof = proof
@@ -128,7 +126,8 @@ def _drawn() -> str:
 class Keycloak:
     """The platform's identity provider, spoken to over TLS with the site's root alone."""
 
-    def __init__(self, issuer: str, root: Path, back: str, home: str) -> None:
+    def __init__(self, opens: Opens, issuer: str, root: Path, back: str, home: str) -> None:
+        self.opens = opens
         self.issuer = issuer
         self.back = back
         self.home = home
@@ -145,7 +144,7 @@ class Keycloak:
         return f"{self._at}/auth?" + urllib.parse.urlencode(
             {
                 "response_type": "code",
-                "client_id": CLIENT,
+                "client_id": self.opens.client,
                 "redirect_uri": self.back,
                 "scope": "openid",
                 "state": question.state,
@@ -163,7 +162,7 @@ class Keycloak:
             data=urllib.parse.urlencode(
                 {
                     "grant_type": "authorization_code",
-                    "client_id": CLIENT,
+                    "client_id": self.opens.client,
                     "code": code,
                     "redirect_uri": self.back,
                     "code_verifier": question.verifier,
@@ -180,7 +179,7 @@ class Keycloak:
                 proof,
                 key,
                 algorithms=list(SIGNED_WITH),
-                audience=CLIENT,
+                audience=self.opens.client,
                 issuer=self.issuer,
                 leeway=CLOCKS_APART,
                 options={"require": [*REQUIRED]},
@@ -205,8 +204,8 @@ class Keycloak:
         if not isinstance(member, str) or not MEMBER.fullmatch(member):
             raise SignInError("the provider's token names nobody")
         groups = said.get("groups")
-        if not isinstance(groups, list) or PROFILE not in groups:
-            raise TurnedAwayError(member, proof)
+        if not isinstance(groups, list) or self.opens.profile not in groups:
+            raise TurnedAwayError(member, self.opens.profile, proof)
         return member, proof
 
     def leave(self, proof: str) -> str:

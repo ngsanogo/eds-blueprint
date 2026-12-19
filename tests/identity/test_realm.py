@@ -25,7 +25,7 @@ from eds.identity.realm import (
     realm,
     reidentification_client,
 )
-from eds.reidentification.address import CLIENT as REIDENTIFICATION_CLIENT
+from eds.reidentification.address import OPENS
 
 DOOR = "https://reidentification.example.org"
 GIVEN = realm(platform_profiles(), DOOR)
@@ -118,7 +118,7 @@ def test_people_sign_in_through_these_clients_and_no_other() -> None:
 
 
 def test_the_restricted_team_signs_in_as_administrators_do_and_back_at_its_door_alone() -> None:
-    assert TEAM["clientId"] == REIDENTIFICATION_CLIENT
+    assert TEAM["clientId"] == OPENS.client
     assert TEAM["redirectUris"] == [f"{DOOR}/retour"]
     assert TEAM["attributes"]["post.logout.redirect.uris"] == f"{DOOR}/"
     own = {"clientId", "name", "redirectUris", "attributes"}

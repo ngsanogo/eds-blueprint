@@ -39,6 +39,7 @@ from eds.compliance.registry import (
 )
 from eds.compliance.site import SiteError, load_site
 from eds.compliance.stats import count, render_markdown, render_text
+from eds.door.address import URL
 from eds.entitlements.profiles import platform_profiles, render_profiles
 from eds.host import bundle
 from eds.identity.accounts import hand_over, temporary_password
@@ -61,7 +62,6 @@ from eds.pki.emergency import (
     emergency_certificate,
 )
 from eds.projects.declared import ProjectsError, load_projects, render_projects
-from eds.reidentification.address import URL
 from eds.reidentification.officer import Mail
 
 OK, FOUND_PROBLEMS, CANNOT_RUN = 0, 1, 2

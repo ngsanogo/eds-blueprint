@@ -20,11 +20,11 @@ import json
 from typing import Any
 
 from eds.administration.administrators import CLIENT as ADMINISTRATORS_CLIENT
+from eds.door.address import BACK
 from eds.entitlements.profiles import Profiles
 from eds.identity import policy
 from eds.identity.accounts import IDENTITY_MANAGER, MANAGER_ROLES, privileged_groups
-from eds.reidentification.address import BACK
-from eds.reidentification.address import CLIENT as REIDENTIFICATION_CLIENT
+from eds.reidentification.address import OPENS as REIDENTIFICATION
 
 REALM = "eds-blueprint"
 BROWSER_FLOW = "eds-blueprint browser"
@@ -229,7 +229,7 @@ def reidentification_client(url: str) -> dict[str, Any]:
     to a question that door alone can use.
     """
     return _client(
-        REIDENTIFICATION_CLIENT,
+        REIDENTIFICATION.client,
         "Identities looked up by the restricted team",
         f"{url}{BACK}",
         **{"post.logout.redirect.uris": f"{url}/"},

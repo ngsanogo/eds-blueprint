@@ -126,7 +126,7 @@ def _encrypted(mail: Mail, context: ssl.SSLContext) -> smtplib.SMTP:
     host, port = mail.relay.host, mail.relay.port
     if mail.encryption is Encryption.TLS:
         return smtplib.SMTP_SSL(host, port, timeout=RELAY_SECONDS, context=context)
-    relay = smtplib.SMTP(host, port, timeout=RELAY_SECONDS)
+    relay = smtplib.SMTP(host, port, timeout=RELAY_SECONDS)  # NOSONAR - encrypted just below
     try:
         relay.starttls(context=context)
     except BaseException:

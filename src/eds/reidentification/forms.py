@@ -31,14 +31,6 @@ WITHOUT = "sans"
 LONGEST_SHOWN = 20
 
 
-class FormError(Exception):
-    """What was typed cannot be taken; `problems` says why, by field."""
-
-    def __init__(self, problems: Mapping[str, str]) -> None:
-        super().__init__(", ".join(problems))
-        self.problems = problems
-
-
 @dataclass(frozen=True)
 class Line:
     """One criterion as it was typed, right or wrong."""

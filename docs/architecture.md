@@ -146,7 +146,7 @@ Each point of the CNIL's check-list is a file under [`compliance/`](../complianc
 | Folder | What |
 | --- | --- |
 | `compliance/` | The registry |
-| `src/eds/` | The product's code and the command `eds`, by area: `network`, `pki`, `identity`, `entitlements`, `administration`, `intake`, `nominative`, `reidentification`, `warehouse`, `projects`, `workspaces`, `airlock`, `traces`, `backup`, `compliance` |
+| `src/eds/` | The product's code and the command `eds`, by area: `network`, `pki`, `identity`, `entitlements`, `administration`, `intake`, `nominative`, `door` (what every web door of the platform does), `reidentification`, `warehouse`, `projects`, `workspaces`, `airlock`, `traces`, `backup`, `compliance` |
 | `deploy/` | The playbooks, the roles, and the lab's inventory |
 | `tests/` | The same areas; `tests/deployment/` observes an installation |
 | `lab/` | The smallest site, in containers |

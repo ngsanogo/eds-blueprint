@@ -7,11 +7,12 @@ from typing import Any
 
 import pytest
 
+from eds.door import entrance
+from eds.door.entrance import Walls
+from eds.door.signin import SESSION_LASTS, SESSION_SLEEPS, SIGN_IN_WITHIN
 from eds.nominative import requests
 from eds.nominative.requests import Purpose
 from eds.reidentification import app
-from eds.reidentification.app import Walls
-from eds.reidentification.signin import SESSION_LASTS, SESSION_SLEEPS, SIGN_IN_WITHIN
 from tests.databases import ask
 from tests.reidentification.conftest import HOSPITAL, HOST, PROVIDER, TEAM, Browser, House, plain
 
@@ -150,7 +151,7 @@ def test_nobody_gets_anything_before_signing_in(house: House) -> None:
         answer = stranger.post(path, data={"jeton": "", "decision": "accepter"})
         assert answer.status_code == 401, path
         assert "Votre session est terminée" in plain(answer)
-    stranger.cookies.set(app.SESSION_COOKIE, "made-up")
+    stranger.cookies.set(entrance.SESSION_COOKIE, "made-up")
     assert stranger.get("/").headers["location"] == "/entree"
     assert consulted(house) == []
 
@@ -174,7 +175,7 @@ def test_who_lacks_the_profile_is_turned_away_and_it_is_written_down(house: Hous
     assert "Votre compte n'est pas habilité" in plain(answer)
     # Trying again with that account would end here again: the way out closes it first.
     assert f'href="{PROVIDER}/logout?id_token_hint=proof-of-alex.exemple"' in answer.text
-    assert app.SESSION_COOKIE not in browser.cookies
+    assert entrance.SESSION_COOKIE not in browser.cookies
     assert browser.get("/").headers["location"] == "/entree"
     assert house.said == [
         "turned away: `alex.exemple` does not hold the profile `reidentification`"
@@ -219,12 +220,12 @@ def test_a_session_sleeps_and_ends(house: House) -> None:
 
 def test_signing_out_ends_the_session_here_and_at_the_provider(house: House) -> None:
     browser = house.browser(FIRST)
-    cookie = browser.cookies[app.SESSION_COOKIE]
+    cookie = browser.cookies[entrance.SESSION_COOKIE]
     # A link of another site does not sign anyone out.
     assert browser.post("/sortie", data={"jeton": "x"}).headers["location"] == "/"
     assert browser.get("/").status_code == 200
     assert browser.submit("/sortie") == (303, f"{PROVIDER}/logout?id_token_hint=proof-of-{FIRST}")
-    browser.cookies.set(app.SESSION_COOKIE, cookie)
+    browser.cookies.set(entrance.SESSION_COOKIE, cookie)
     assert browser.get("/").status_code == 303
 
 
@@ -301,7 +302,7 @@ def test_a_list_has_a_length(house: House, monkeypatch: pytest.MonkeyPatch) -> N
     people = "\n".join(str(n) * 32 for n in range(3))
     form = {"motif": "health-risk", "reference": "PROT-1", "personnes": people}
     assert "2 personnes au plus" in browser.submit("/demandes", **form)[1]
-    monkeypatch.setattr(app, "LONGEST_FORM", 50)
+    monkeypatch.setattr(entrance, "LONGEST_FORM", 50)
     assert browser.submit("/demandes", **form)[0] == 400
 
 
@@ -343,7 +344,7 @@ def test_a_cookie_is_for_this_host_over_tls_alone(house: House) -> None:
         held = set_cookie.lower()
         assert all(word in held for word in ("; secure", "; httponly", "; path=/", "samesite=lax"))
         assert "domain" not in held
-    assert len({house.browser(FIRST).cookies[app.SESSION_COOKIE] for _ in range(3)}) == 3
+    assert len({house.browser(FIRST).cookies[entrance.SESSION_COOKIE] for _ in range(3)}) == 3
 
 
 def test_the_site_answers_to_its_own_name(house: House) -> None:
@@ -429,7 +430,7 @@ def test_an_operator_learns_whether_the_team_can_work(
     house.down = True
     # What was just found holds a moment: asking again costs the database nothing.
     assert browser.read("/etat/pret") == "pret\n"
-    monkeypatch.setattr(app, "HEALTH_SECONDS", 0)
+    monkeypatch.setattr(entrance, "HEALTH_SECONDS", 0)
     house.door._asked_until = 0
     answer = browser.get("/etat/pret")
     assert (answer.status_code, answer.text) == (503, "indisponible\n")

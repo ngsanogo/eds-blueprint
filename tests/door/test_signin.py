@@ -1,4 +1,4 @@
-"""What the door takes from the identity provider, over TLS and signed, and what it refuses."""
+"""What a door takes from the identity provider, over TLS and signed, and what it refuses."""
 
 from __future__ import annotations
 
@@ -19,10 +19,9 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from eds.reidentification import signin
-from eds.reidentification.address import CLIENT
-from eds.reidentification.signin import (
-    PROFILE,
+from eds.door import signin
+from eds.door.address import Opens
+from eds.door.signin import (
     Keycloak,
     NoAnswerError,
     Question,
@@ -30,10 +29,11 @@ from eds.reidentification.signin import (
     SignInError,
     TurnedAwayError,
 )
-from tests.reidentification.certificates import Root
+from tests.door.certificates import Root
 
-BACK = "https://reidentification.example.org/retour"
-HOME = "https://reidentification.example.org/"
+OPENS = Opens(client="a-door", profile="reidentification")
+BACK = "https://door.example.org/retour"
+HOME = "https://door.example.org/"
 ASKED = Question("s" * 43, "n" * 43, "v" * 43, int(time.time()) + 600)
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
@@ -78,13 +78,13 @@ class Realm:
         now = int(time.time())
         self.claims = {
             "iss": self.issuer,
-            "aud": CLIENT,
+            "aud": OPENS.client,
             "iat": now,
             "exp": now + 60,
             "auth_time": now,
             "nonce": ASKED.nonce,
             "preferred_username": "camille.exemple",
-            "groups": [PROFILE, "other"],
+            "groups": [OPENS.profile, "other"],
         }
 
 
@@ -105,12 +105,12 @@ def realm(root: Root) -> Iterator[Realm]:
 
 
 def test_a_code_is_exchanged_for_who_signed_in(realm: Realm, root: Root) -> None:
-    provider = Keycloak(realm.issuer, root.path, BACK, HOME)
+    provider = Keycloak(OPENS, realm.issuer, root.path, BACK, HOME)
     member, proof = provider.answer("the-code", ASKED)
     assert member == "camille.exemple"
     assert realm.asked == {
         "grant_type": ["authorization_code"],
-        "client_id": [CLIENT],
+        "client_id": [OPENS.client],
         "code": ["the-code"],
         "redirect_uri": [BACK],
         "code_verifier": [ASKED.verifier],
@@ -120,7 +120,9 @@ def test_a_code_is_exchanged_for_who_signed_in(realm: Realm, root: Root) -> None
 
 
 def test_what_the_browser_carries_away_keeps_the_verifier_secret(root: Root) -> None:
-    asked = Keycloak("https://identity.example.org/realms/x", root.path, BACK, HOME).ask(ASKED)
+    asked = Keycloak(OPENS, "https://identity.example.org/realms/x", root.path, BACK, HOME).ask(
+        ASKED
+    )
     query = parse_qs(urlsplit(asked).query)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(ASKED.verifier.encode()).digest())
     assert query["code_challenge"] == [challenge.decode().rstrip("=")]
@@ -138,7 +140,7 @@ NOW = int(time.time())
     [
         {"iss": "https://elsewhere.example.org/realms/platform"},
         {"aud": "another-client"},
-        {"aud": [CLIENT, "x"], "iss": "x"},
+        {"aud": [OPENS.client, "x"], "iss": "x"},
         {"exp": NOW - 120},
         {"iat": NOW + 3600},
         {"nonce": "another"},
@@ -158,7 +160,7 @@ def test_a_token_that_says_anything_else_signs_nobody_in(
         name: value for name, value in (realm.claims | changed).items() if value is not None
     }
     with pytest.raises(SignInError) as refused:
-        Keycloak(realm.issuer, root.path, BACK, HOME).answer("the-code", ASKED)
+        Keycloak(OPENS, realm.issuer, root.path, BACK, HOME).answer("the-code", ASKED)
     assert not isinstance(refused.value, TurnedAwayError)
     assert "elsewhere" not in str(refused.value)
 
@@ -175,7 +177,7 @@ def test_a_token_signed_another_way_signs_nobody_in(realm: Realm, root: Root) ->
     ):
         realm.signed = signed  # type: ignore[assignment]
         with pytest.raises(SignInError, match="refused"):
-            Keycloak(realm.issuer, root.path, BACK, HOME).answer("the-code", ASKED)
+            Keycloak(OPENS, realm.issuer, root.path, BACK, HOME).answer("the-code", ASKED)
 
 
 @pytest.mark.parametrize("groups", [[], None, ["administration"], "reidentification-not"])
@@ -184,12 +186,12 @@ def test_someone_without_the_profile_is_named_and_turned_away(
 ) -> None:
     realm.claims["groups"] = groups
     with pytest.raises(TurnedAwayError) as turned:
-        Keycloak(realm.issuer, root.path, BACK, HOME).answer("the-code", ASKED)
+        Keycloak(OPENS, realm.issuer, root.path, BACK, HOME).answer("the-code", ASKED)
     assert turned.value.member == "camille.exemple"
 
 
 def test_a_provider_that_refuses_or_is_not_there_is_said_so(realm: Realm, root: Root) -> None:
-    provider = Keycloak(realm.issuer, root.path, BACK, HOME)
+    provider = Keycloak(OPENS, realm.issuer, root.path, BACK, HOME)
     realm.status = 400
     with pytest.raises(SignInError, match=r"refused the code \(400\)") as refused:
         provider.answer("the-code", ASKED)
@@ -197,14 +199,14 @@ def test_a_provider_that_refuses_or_is_not_there_is_said_so(realm: Realm, root: 
     realm.status = 502
     with pytest.raises(NoAnswerError, match=r"the provider fails \(502\)"):
         provider.answer("the-code", ASKED)
-    absent = Keycloak("https://127.0.0.1:9/realms/platform", root.path, BACK, HOME)
+    absent = Keycloak(OPENS, "https://127.0.0.1:9/realms/platform", root.path, BACK, HOME)
     with pytest.raises(NoAnswerError, match="does not answer"):
         absent.answer("the-code", ASKED)
 
 
 def test_a_provider_under_another_root_is_not_believed(realm: Realm, tmp_path: Path) -> None:
     (tmp_path / "other").mkdir()
-    provider = Keycloak(realm.issuer, Root(tmp_path / "other").path, BACK, HOME)
+    provider = Keycloak(OPENS, realm.issuer, Root(tmp_path / "other").path, BACK, HOME)
     with pytest.raises(SignInError, match="does not answer"):
         provider.answer("the-code", ASKED)
     assert realm.asked == {}

@@ -63,10 +63,9 @@ def test_the_file_holds_what_the_code_reads_and_nothing_compiled(tmp_path: Path)
         for migration in migrations(database.package):
             assert f"{folder}/migrations/{migration.name}" in held
     assert {"eds/intake/dictionary.yaml", "eds/projects/tables.yaml"} <= set(held)
-    assert {
-        f"eds/reidentification/{name}"
-        for name in ("texts.yaml", "pages/base.html", "pages/style.css", "pages/copy.css")
-    } <= set(held)
+    shared = ("door/texts.yaml", "door/pages/base.html", "door/pages/style.css")
+    team = ("reidentification/texts.yaml", "reidentification/pages/copy.css")
+    assert {f"eds/{name}" for name in (*shared, *team)} <= set(held)
     assert not [name for name in held if "__pycache__" in name or name.endswith(".pyc")]
 
 

@@ -160,24 +160,11 @@ told:
     title: Ce n'est pas possible
     action: Continuer
     text: "{why}"
-  lost:
-    title: Page introuvable
-    text: Cette adresse ne mène nulle part.
   fault:
     title: Une erreur est survenue
     text: >-
       L'opération n'a pas abouti. Vérifiez à l'accueil où en est la demande avant de recommencer ;
       si l'erreur se répète, prévenez l'équipe technique.
-  ended:
-    title: Votre session est terminée
-    action: Se connecter
-    text: Rien n'a été enregistré. Connectez-vous de nouveau pour reprendre.
-  form-cut:
-    title: Formulaire refusé
-    text: Il est trop long, ou n'est pas arrivé en entier.
-  form-strange:
-    title: Formulaire refusé
-    text: Il ne vient pas de cette session. Reprenez depuis l'accueil.
   no-copy:
     title: La copie n'est pas prête
     action: Revenir à la demande
@@ -194,16 +181,6 @@ told:
     text: >-
       Votre compte n'est pas habilité à la ré-identification. Cette habilitation est donnée par la
       gouvernance de l'entrepôt.
-  not-signed-in:
-    title: La connexion n'a pas abouti
-    action: Se connecter
-    text: Elle a été interrompue ou a trop attendu. Recommencez.
-  no-provider:
-    title: Le service de connexion ne répond pas
-    action: Réessayer
-    text: >-
-      Votre mot de passe et votre code ne sont pas en cause. Réessayez dans une minute ; si cela dure,
-      prévenez l'équipe technique.
 
 # What the copy of someone's data tells them, before the data.
 copy_notice:
