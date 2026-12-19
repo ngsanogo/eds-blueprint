@@ -17,7 +17,7 @@ from eds.projects import spaces
 from eds.projects.copying import _Copier, copy_due, last_night
 from eds.projects.keeping import keep
 from eds.projects.tables import given_tables
-from eds.warehouse.apart import made_apart
+from eds.warehouse.apart import Apart
 from tests.databases import ask, waits
 from tests.projects.conftest import NIGHT, TODAY, Site, at, declare, project
 
@@ -444,7 +444,7 @@ def test_a_copy_gives_way_to_new_tables_then_is_made_again(
             sleep(0.05)
         with site.owner.transaction():
             site.owner.execute("set local role eds_warehouse_owner")
-            with made_apart(site.owner) as new:
+            with Apart(site.owner) as new:
                 new.keep(*new.tables)
             # It may stop the copy, and nothing else more than it did.
             assert ask(site.owner, "select current_user::text") == [("eds_warehouse_owner",)]

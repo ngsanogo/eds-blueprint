@@ -17,7 +17,7 @@ from eds.intake.criteria import Criteria, Criterion, Event
 from eds.intake.dictionary import platform_dictionary
 from eds.nominative.correspondence import Pseudonym
 from eds.warehouse import apart
-from eds.warehouse.apart import InTheWayError, hold, made_apart
+from eds.warehouse.apart import Apart, InTheWayError, hold
 from eds.warehouse.loading import load
 from eds.warehouse.omop import FILLED
 from eds.warehouse.person import about
@@ -84,7 +84,7 @@ def test_the_new_tables_are_all_that_the_former_were(loaded: Open) -> None:
     assert ask(owner, files, *was) == []
     assert said(owner) == before
     # And so do tables that all are new.
-    with owner.transaction(), made_apart(owner) as new:
+    with owner.transaction(), Apart(owner) as new:
         new.keep(*new.tables)
     assert said(owner) == before
 
@@ -273,11 +273,27 @@ def test_each_of_the_products_readers_finds_the_new_tables_full(
     with ThreadPoolExecutor(1) as beside:
         with owner.transaction():
             # All of them new, the vocabulary too.
-            with made_apart(owner) as new:
+            with Apart(owner) as new:
                 new.keep(*new.tables)
             answer = beside.submit(reads, reader, tmp_path)
             waits(loaded(None))
         assert answer.result(timeout=20) == before
+
+
+def test_tables_that_are_not_filled_to_the_end_take_no_place(loaded: Open) -> None:
+    """Whoever stops on the way leaves the former ones, full and where they were."""
+    owner = loaded(OWNS)
+    count = "select count(*), (select oid::int from pg_namespace where nspname = 'omop') from {}"
+    before = ask(owner, count.format("omop.person"))
+    assert before[0][0] > 0
+    asked: list[str] = []
+    with pytest.raises(ValueError, match="made up"), owner.transaction(), Apart(owner) as new:
+        new._replace = lambda: asked.append("replaced")  # type: ignore[method-assign]
+        new.keep("concept")
+        raise ValueError("made up")
+    assert ask(owner, count.format("omop.person")) == before
+    assert asked == []
+    assert ask(owner, "select count(*) from pg_namespace where nspname = 'omop_before'") == [(0,)]
 
 
 def test_a_first_purge_ends_however_many_leave(warehouse: Open) -> None:
