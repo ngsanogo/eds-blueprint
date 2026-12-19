@@ -5,6 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 from functools import cache
 from importlib import resources
+from itertools import combinations
 from typing import Literal, Self
 
 import yaml
@@ -26,16 +27,16 @@ class Zone(StrEnum):
     AIRLOCK = "airlock"
 
 
-# Zones that never share a host, whatever the size of the installation.
-SEPARATED: frozenset[frozenset[Zone]] = frozenset(
+# The only zones that may share a host, as a small site has them: identities with what makes
+# pseudonyms of them, and a project's data with its one way out.
+TOGETHER: frozenset[frozenset[Zone]] = frozenset(
     {
-        frozenset({Zone.NOMINATIVE, Zone.WAREHOUSE}),
-        frozenset({Zone.WAREHOUSE, Zone.WORKSPACES}),
-        frozenset({Zone.INTAKE, Zone.WAREHOUSE}),
-        frozenset({Zone.SERVICES, Zone.WORKSPACES}),
-        *(frozenset({Zone.ADMIN, zone}) for zone in Zone if zone is not Zone.ADMIN),
+        frozenset({Zone.INTAKE, Zone.NOMINATIVE}),
+        frozenset({Zone.WORKSPACES, Zone.AIRLOCK}),
     }
 )
+# Every other two never do, whatever the size of the installation.
+SEPARATED = frozenset(map(frozenset, combinations(Zone, 2))) - TOGETHER
 
 
 class Channel(StrEnum):

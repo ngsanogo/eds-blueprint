@@ -1,6 +1,6 @@
 # 2. Seven sealed zones
 
-Status: accepted; partly implemented (see the notes of 2026-12-11)
+Status: accepted; partly implemented (see the notes of 2026-12-11); which zones may share a host is said by [ADR 41](0041-zones-on-a-host.md)
 
 ## Context
 

@@ -43,8 +43,12 @@ def test_the_bastion_is_alone_on_its_host() -> None:
     for zone in Zone:
         if zone is not Zone.ADMIN:
             assert frozenset({Zone.ADMIN, zone}) in SEPARATED
-    assert frozenset({Zone.NOMINATIVE, Zone.WAREHOUSE}) in SEPARATED
+
+
+def test_two_pairs_of_zones_alone_may_share_a_host() -> None:
+    assert len(SEPARATED) == 19
     assert frozenset({Zone.INTAKE, Zone.NOMINATIVE}) not in SEPARATED
+    assert frozenset({Zone.WORKSPACES, Zone.AIRLOCK}) not in SEPARATED
 
 
 @pytest.mark.parametrize(
