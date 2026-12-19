@@ -71,6 +71,8 @@ The heart of the product is a registry, not the infrastructure: one file per poi
 - Evidence says what it observed: the product's code, the container lab, or a site's own installation. A dossier built from the lab's evidence is a demonstration: every file says that it describes the lab and no establishment, and an answer that rests on a proof run on the lab reads "Vrai (lab)", never "Vrai".
 - An auditor or a data-protection officer reads that dossier without reading the code.
 
+[How the platform is built today](docs/architecture.md) says, on one page, what runs where, what goes between the zones, who comes in and which keys there are. The reasons are in the [decisions](docs/adr/).
+
 ## Getting started
 
 Requirements: [mise](https://mise.jdx.dev) (it installs the pinned `uv`, which installs the pinned Python and dependencies), and Docker with Compose or a compatible engine, for the PostgreSQL server the tests start.

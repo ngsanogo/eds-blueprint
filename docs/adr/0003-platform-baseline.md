@@ -1,6 +1,6 @@
 # 3. Platform baseline: Debian 13, Ansible, no Kubernetes
 
-Status: accepted; partly implemented, superseded in part by [ADR 7](0007-software-supply.md) (how software outside Debian is installed)
+Status: superseded by [ADR 35](0035-platform-base.md)
 
 ## Context
 
