@@ -47,6 +47,11 @@ class Category(StrEnum):
     PROFESSIONAL = "professional"
 
 
+# Where the référentiel authorises what is about a patient: who they are, and their health.
+_IDENTITY = "5.2.1.1"  # NOSONAR - a section's number, and no address
+_HEALTH = "5.2.1.2"  # NOSONAR - a section's number, and no address
+
+
 class Authorised(NamedTuple):
     # Where the référentiel authorises it.
     point: str
@@ -55,15 +60,13 @@ class Authorised(NamedTuple):
 
 CATEGORIES = {
     Category.IDENTITY: Authorised(
-        "5.2.1.1", "Données directement identifiantes et administratives du patient"
+        _IDENTITY, "Données directement identifiantes et administratives du patient"
     ),
-    Category.MEASUREMENTS: Authorised("5.2.1.2", "Poids, taille et observations paramédicales"),
-    Category.LABORATORY: Authorised("5.2.1.2", "Résultats d'analyses de biologie"),
-    Category.PRESCRIPTIONS: Authorised(
-        "5.2.1.2", "Prescriptions et administrations de médicaments"
-    ),
-    Category.ACTIVITY: Authorised("5.2.1.2", "Données médico-administratives du PMSI local"),
-    Category.VITAL_STATUS: Authorised("5.2.1.2", "Statut vital"),
+    Category.MEASUREMENTS: Authorised(_HEALTH, "Poids, taille et observations paramédicales"),
+    Category.LABORATORY: Authorised(_HEALTH, "Résultats d'analyses de biologie"),
+    Category.PRESCRIPTIONS: Authorised(_HEALTH, "Prescriptions et administrations de médicaments"),
+    Category.ACTIVITY: Authorised(_HEALTH, "Données médico-administratives du PMSI local"),
+    Category.VITAL_STATUS: Authorised(_HEALTH, "Statut vital"),
     Category.PROFESSIONAL: Authorised("5.2.2", "Identification d'un professionnel de santé"),
 }
 

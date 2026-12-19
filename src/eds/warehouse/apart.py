@@ -11,9 +11,8 @@ nothing is done rather than lose it.
 from __future__ import annotations
 
 import time
-from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
-from typing import LiteralString
+from collections.abc import Iterable
+from typing import LiteralString, Self
 
 from psycopg import Connection
 from psycopg.errors import DeadlockDetected, LockNotAvailable
@@ -123,7 +122,11 @@ def hold(connection: Connection, *, gives_way: bool = False) -> None:
 
 
 class Apart:
-    """The new tables, while they are filled; `finish` each once its rows are in."""
+    """New OMOP tables to fill, empty, in a transaction their owner began.
+
+    `finish` each once its rows are in. They take the others' place at the end
+    of the `with` they are filled in, if it ends well.
+    """
 
     def __init__(self, connection: Connection) -> None:
         self._connection = connection
@@ -155,6 +158,14 @@ class Apart:
             self._count_on(str(table), str(column))
         self._left = set(self.tables)
         self._lent: list[str] = []
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, failed: type[BaseException] | None, *_: object) -> None:
+        # Cut short, they are undone with the transaction, and the others are where they were.
+        if failed is None:
+            self._replace()
 
     def _keep_tidiers_out(self) -> None:
         """No reader waits for this lock. Autovacuum gives way to it, and starts on none of them.
@@ -271,11 +282,3 @@ class Apart:
             self._connection.execute(SQL("set local lock_timeout = {}").format(TIDIES))
             return
         raise InTheWayError("the warehouse is being read, and was all along: nothing is changed")
-
-
-@contextmanager
-def made_apart(connection: Connection) -> Iterator[Apart]:
-    """New OMOP tables to fill, empty, in a transaction their owner began."""
-    apart = Apart(connection)
-    yield apart
-    apart._replace()

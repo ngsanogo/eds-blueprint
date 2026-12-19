@@ -23,7 +23,7 @@ from typing import IO, NamedTuple
 
 from psycopg import Connection, Error, sql
 
-from eds.warehouse.apart import hold, made_apart
+from eds.warehouse.apart import Apart, hold
 from eds.warehouse.omop import LOCK, fill, kinds_of_codes, meanings_for_everyone
 
 # The tables Athena gives, each in a file of its name.
@@ -292,7 +292,7 @@ def apply(
         held = _one(connection, "select archive, map from core.vocabulary")
         if held == given:
             return None
-        with made_apart(connection) as new:
+        with Apart(connection) as new:
             if held is None or held[0] != given[0]:
                 _read(connection, archive)
             else:

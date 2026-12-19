@@ -121,16 +121,24 @@ def trusting(mail: Mail, shown: Certificate) -> ssl.SSLContext:
     return context
 
 
-@contextmanager
-def _connected(mail: Mail, context: ssl.SSLContext) -> Iterator[smtplib.SMTP]:
+def _encrypted(mail: Mail, context: ssl.SSLContext) -> smtplib.SMTP:
+    """The relay, once nobody else can read what it is told."""
     host, port = mail.relay.host, mail.relay.port
     if mail.encryption is Encryption.TLS:
-        relay: smtplib.SMTP = smtplib.SMTP_SSL(host, port, timeout=RELAY_SECONDS, context=context)
-    else:
-        relay = smtplib.SMTP(host, port, timeout=RELAY_SECONDS)
+        return smtplib.SMTP_SSL(host, port, timeout=RELAY_SECONDS, context=context)
+    relay = smtplib.SMTP(host, port, timeout=RELAY_SECONDS)
     try:
-        if mail.encryption is Encryption.STARTTLS:
-            relay.starttls(context=context)
+        relay.starttls(context=context)
+    except BaseException:
+        relay.close()
+        raise
+    return relay
+
+
+@contextmanager
+def _connected(mail: Mail, context: ssl.SSLContext) -> Iterator[smtplib.SMTP]:
+    relay = _encrypted(mail, context)
+    try:
         yield relay
         # What was said is said: how the relay takes leave changes nothing.
         with suppress(OSError, smtplib.SMTPException):

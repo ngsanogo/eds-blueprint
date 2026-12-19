@@ -10,7 +10,7 @@ from psycopg import Connection
 
 from eds.intake.pseudonymise import PseudonymisedDeposit, pseudonymise
 from eds.nominative.keys import Keys
-from eds.warehouse.apart import made_apart
+from eds.warehouse.apart import Apart
 from eds.warehouse.omop import fill
 from eds.warehouse.vocabulary import TABLES
 from tests.databases import Server
@@ -37,7 +37,7 @@ def _as_owner(connection: Connection) -> Iterator[None]:
 @contextmanager
 def applying(owner: Connection) -> Iterator[int]:
     """Works OMOP out again for everyone; the new tables take the others' place when it ends."""
-    with owner.transaction(), _as_owner(owner), made_apart(owner) as new:
+    with owner.transaction(), _as_owner(owner), Apart(owner) as new:
         new.lend(*TABLES, "source_to_concept_map")
         yield fill(owner, new)
 
