@@ -1,10 +1,11 @@
 """Makes the OMOP tables anew beside those being read, then puts them in their place.
 
-Rows go in several times as fast where no index is kept meanwhile, and nobody
-waits: until the transaction ends, whoever reads the warehouse finds the
-tables as they were. The new ones take everything from those they replace,
-read from the database itself: columns, constraints, indexes, rights and the
-numbers already given.
+Rows go in several times as fast where no index is kept meanwhile, and no
+reader waits: until the transaction ends, whoever reads the warehouse finds
+the tables as they were. The new ones take everything from those they replace,
+read from the database itself: columns, constraints, indexes, rights, settings
+and the numbers already given. Where a site added something else to them,
+nothing is done rather than lose it.
 """
 
 from __future__ import annotations
@@ -50,7 +51,8 @@ where held.relnamespace = 'omop'::regnamespace
     and not exists (select from pg_constraint where conindid = indexrelid and contype in ('p', 'u'))
 order by 3, 1, 2
 """
-# The rights on the schema, its tables and its sequences, and what is said of the schema.
+# The rights on the schema, its tables, their columns and its sequences, how each table is to be
+# tidied, and what is said of the schema.
 _GIVEN: LiteralString = """
 select format('grant %s on %s omop%s to %s%s', privilege_type, of, named,
     case grantee when 0 then 'public' else quote_ident(pg_get_userbyid(grantee)) end,
@@ -63,6 +65,16 @@ from (
     from pg_class where relnamespace = 'omop'::regnamespace and relkind in ('r', 'S')
 ) as held, aclexplode(acl)
 union all
+select format('grant %s (%I) on omop.%I to %s%s', privilege_type, attname, relname,
+    case grantee when 0 then 'public' else quote_ident(pg_get_userbyid(grantee)) end,
+    case when is_grantable then ' with grant option' else '' end)
+from pg_attribute join pg_class on pg_class.oid = attrelid, aclexplode(attacl)
+where relnamespace = 'omop'::regnamespace and relkind = 'r'
+union all
+select format('alter table omop.%I set (%s)', relname, array_to_string(reloptions, ', '))
+from pg_class
+where relnamespace = 'omop'::regnamespace and relkind = 'r' and reloptions is not null
+union all
 select format('comment on schema omop is %L', obj_description('omop'::regnamespace))
 where obj_description('omop'::regnamespace) is not null
 """
@@ -70,10 +82,27 @@ _NUMBERED: LiteralString = """
 select relname, attname from pg_attribute join pg_class on pg_class.oid = attrelid
 where relnamespace = 'omop'::regnamespace and relkind = 'r' and attidentity <> ''
 """
+# What the product never gives these tables, and would be lost with them. What else depends on
+# one, a view or another table's key, keeps it from being dropped.
+_ADDED: LiteralString = """
+select 'a trigger on ' || relname from pg_trigger join pg_class on pg_class.oid = tgrelid
+where relnamespace = 'omop'::regnamespace and not tgisinternal
+union select 'a rule on ' || relname from pg_rewrite join pg_class on pg_class.oid = ev_class
+where relnamespace = 'omop'::regnamespace and relkind = 'r'
+union select 'a policy on ' || relname from pg_policy join pg_class on pg_class.oid = polrelid
+where relnamespace = 'omop'::regnamespace
+union select 'row security on ' || relname from pg_class
+where relnamespace = 'omop'::regnamespace and (relrowsecurity or relforcerowsecurity)
+union select 'a publication of ' || relname from pg_publication_rel
+join pg_class on pg_class.oid = prrelid where relnamespace = 'omop'::regnamespace
+union select 'default privileges' from pg_default_acl
+where defaclnamespace = 'omop'::regnamespace
+order by 1
+"""
 
 
 class InTheWayError(Exception):
-    """Somebody has been reading the warehouse all along: nothing was changed."""
+    """Something kept the new tables from taking the others' place: nothing was changed."""
 
 
 def hold(connection: Connection) -> None:
@@ -90,6 +119,9 @@ class Apart:
 
     def __init__(self, connection: Connection) -> None:
         self._connection = connection
+        added = ", ".join(str(what) for (what,) in connection.execute(_ADDED))
+        if added:
+            raise InTheWayError(f"`omop` was given {added}: it would be lost, nothing is changed")
         rows = connection.execute(_MADE).fetchall()
         self._made = [(str(table), int(rank), str(how)) for table, _, rank, how in rows]
         self._given = [str(how) for (how,) in connection.execute(_GIVEN)]
@@ -145,6 +177,11 @@ class Apart:
             [f"{SCHEMA}.{table}", column],
         )
 
+    @property
+    def left(self) -> frozenset[str]:
+        """Those that were neither finished nor lent yet."""
+        return frozenset(self._left)
+
     def keep(self, *tables: str) -> None:
         """Takes the rows of these as they are."""
         for table in tables:
@@ -191,7 +228,7 @@ class Apart:
             )
         for how in self._given:
             self._connection.execute(how.encode())
-        # Neither takes anything else with it: what is not known here stops all of this.
+        # Neither takes anything else with it: what depends on them stops all of this.
         left = [Identifier(_BEFORE, table) for table in tables if table not in self._lent]
         self._connection.execute(SQL("drop table {}").format(SQL(", ").join(left)))
         self._connection.execute(SQL("drop schema {}").format(Identifier(_BEFORE)))
@@ -208,6 +245,8 @@ class Apart:
                     )
             except (LockNotAvailable, DeadlockDetected):
                 continue
+            # What is left to do waits for nobody who reads: only for who tidies their large values.
+            self._connection.execute(SQL("set local lock_timeout = {}").format(TIDIES))
             return
         raise InTheWayError("the warehouse is being read, and was all along: nothing is changed")
 

@@ -2,19 +2,32 @@
 
 from __future__ import annotations
 
+import re
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from importlib import resources
+from pathlib import Path
+from typing import LiteralString
 
 import pytest
 from psycopg import Connection, errors
 
+from eds.intake.criteria import Criteria, Criterion, Event
+from eds.intake.dictionary import platform_dictionary
+from eds.nominative.correspondence import Pseudonym
 from eds.warehouse import apart
 from eds.warehouse.apart import InTheWayError, hold, made_apart
 from eds.warehouse.loading import load
+from eds.warehouse.omop import FILLED
+from eds.warehouse.person import about
 from eds.warehouse.retention import purge
+from eds.warehouse.selection import select
+from eds.warehouse.vocabulary import list_unmapped
 from tests.databases import ask, waits
 from tests.intake.deposits import Deposit
 from tests.warehouse.conftest import Open, Pseudonymise, applying, rebuild
+from tests.warehouse.vocabulary import add_concept
 
 LOADS = "eds_loading"
 READS = "eds_reading"
@@ -39,11 +52,8 @@ SAID = {
     "convalidated, obj_description(oid) "
     "from pg_constraint where connamespace = 'omop'::regnamespace order by 1, 2",
     "indexes": "select indexdef from pg_indexes where schemaname = 'omop' order by 1",
-    "what runs or guards beside them": "select (select count(*) from pg_trigger "
-    "join pg_class on pg_class.oid = tgrelid where relnamespace = 'omop'::regnamespace "
-    "and not tgisinternal), (select count(*) from pg_policy), (select count(*) from pg_proc "
-    "where pronamespace = 'omop'::regnamespace), (select count(*) from pg_statistic_ext), "
-    "(select count(*) from pg_default_acl)",
+    "what runs or guards beside them": "select (select count(*) from pg_proc "
+    "where pronamespace = 'omop'::regnamespace), (select count(*) from pg_statistic_ext)",
     "schemas": "select nspname from pg_namespace where nspname !~ '^pg_' order by 1",
 }
 
@@ -61,6 +71,9 @@ def loaded(deposit: Deposit, pseudonymised: Pseudonymise, warehouse: Open) -> Op
 def test_the_new_tables_are_all_that_the_former_were(loaded: Open) -> None:
     """Whatever a migration gives one, a right or an index, the next vocabulary keeps."""
     owner = loaded(OWNS)
+    # And what a site's administrator gives them.
+    owner.execute("grant select (person_id) on omop.death to eds_projects")
+    owner.execute("alter table omop.measurement set (autovacuum_vacuum_scale_factor = 0.01)")
     before = said(owner)
     assert ("omop.person", "person_pkey", "PRIMARY KEY (person_id)", True, None) in (
         before["constraints"]
@@ -166,6 +179,102 @@ def test_what_is_not_known_there_stops_it_and_is_not_lost(loaded: Open) -> None:
     with pytest.raises(errors.DependentObjectsStillExist):
         rebuild(owner)
     assert ask(owner, "select people from public.counted") == before
+
+
+@pytest.mark.parametrize(
+    ("added", "what"),
+    [
+        (
+            "create trigger said before update on omop.person "
+            "for each row execute function suppress_redundant_updates_trigger()",
+            "a trigger on person",
+        ),
+        ("create rule kept as on delete to omop.death do instead nothing", "a rule on death"),
+        ("create policy few on omop.person using (true)", "a policy on person"),
+        ("alter table omop.person enable row level security", "row security on person"),
+        (
+            "alter default privileges in schema omop grant select on tables to eds_reading",
+            "default privileges",
+        ),
+    ],
+)
+def test_what_a_site_added_and_would_be_lost_stops_it(
+    loaded: Open, added: LiteralString, what: str
+) -> None:
+    owner = loaded(None)
+    owner.execute(added)
+    before = ask(owner, "select xmin::text from omop.person")
+    with pytest.raises(InTheWayError, match=f"was given {what}: it would be lost"):
+        rebuild(owner)
+    assert ask(owner, "select xmin::text from omop.person") == before
+
+
+def test_a_table_the_product_does_not_fill_keeps_its_rows(loaded: Open) -> None:
+    owner = loaded(None)
+    owner.execute("insert into omop.cohort values (1, 1, '2024-01-01', '2024-02-01')")
+    owner.execute(
+        "insert into omop.metadata (metadata_id, metadata_concept_id, "
+        "metadata_type_concept_id, name) values (1, 0, 0, 'made up')"
+    )
+    rebuild(owner)
+    assert ask(owner, "select count(*), (select count(*) from omop.metadata) from omop.cohort") == [
+        (1, 1)
+    ]
+    # What is worked out again is what the SQL of a deposit writes, and places it only adds to.
+    written = resources.files("eds.warehouse").joinpath("transforms", "3_omop.sql").read_text()
+    assert set(re.findall(r"insert into omop\.(\w+)", written)) == FILLED | {
+        "location",
+        "care_site",
+    }
+
+
+def test_the_new_tables_are_known_to_whoever_plans_a_query(loaded: Open) -> None:
+    owner = loaded(OWNS)
+    rebuild(owner)
+    (found,) = ask(
+        owner,
+        "select array_agg(distinct tablename::text) from pg_stats where schemaname = 'omop'",
+    )
+    assert {"person", "provider", "care_site", "measurement"} <= set(found[0])
+
+
+def _searched(connection: Connection, _: Path) -> object:
+    criteria = Criteria(having=(Criterion(event=Event.RESULT, codes=("29463-7",)),))
+    return select(connection, platform_dictionary(), criteria, 100).people
+
+
+def _copied(connection: Connection, _: Path) -> object:
+    everyone = connection.execute(
+        "select encode(pseudonym, 'hex') from core.person order by 1"
+    ).fetchall()
+    with about(connection, platform_dictionary(), [Pseudonym(one) for (one,) in everyone]) as copy:
+        return copy.meanings
+
+
+def _listed(connection: Connection, folder: Path) -> object:
+    return list_unmapped(connection, folder / "unmapped.csv")
+
+
+@pytest.mark.parametrize(
+    ("account", "reads"), [(LOADS, _searched), (LOADS, _copied), (OWNS, _listed)]
+)
+def test_each_of_the_products_readers_finds_the_new_tables_full(
+    loaded: Open, tmp_path: Path, account: str, reads: Callable[[Connection, Path], object]
+) -> None:
+    """Whichever it is, it says first that it reads: the tables would be seen empty."""
+    owner, reader = loaded(OWNS), loaded(account)
+    ((code,),) = ask(owner, "select min(code_cim10) from core.diagnostic")
+    add_concept(owner, "Condition", "CIM10", f"{code[:3]}.{code[3:]}".rstrip("."))
+    before = reads(reader, tmp_path)
+    assert before
+    with ThreadPoolExecutor(1) as beside:
+        with owner.transaction():
+            # All of them new, the vocabulary too.
+            with made_apart(owner) as new:
+                new.keep(*new.tables)
+            answer = beside.submit(reads, reader, tmp_path)
+            waits(loaded(None))
+        assert answer.result(timeout=20) == before
 
 
 def test_a_first_purge_ends_however_many_leave(warehouse: Open) -> None:

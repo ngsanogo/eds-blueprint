@@ -9,12 +9,29 @@ from __future__ import annotations
 from importlib import resources
 
 from psycopg import Connection
+from psycopg.sql import SQL, Identifier
 
 from eds.warehouse.apart import Apart
 
 PACKAGE = "eds.warehouse"
 # The warehouse changes for one reason at a time. The number has no meaning.
 LOCK = 8_421_003
+# The tables `3_omop.sql` works out whole. It only adds to those of places.
+FILLED = frozenset(
+    {
+        "condition_occurrence",
+        "death",
+        "drug_exposure",
+        "measurement",
+        "observation",
+        "observation_period",
+        "person",
+        "procedure_occurrence",
+        "provider",
+        "visit_detail",
+        "visit_occurrence",
+    }
+)
 
 
 def transform(connection: Connection, *names: str) -> None:
@@ -53,12 +70,17 @@ def meanings_for_everyone(connection: Connection) -> None:
 def fill(connection: Connection, new: Apart) -> int:
     """Works new OMOP tables out for everyone, the vocabulary being there; returns how many people.
 
-    Places keep the numbers they were given. Everything else has that of its
-    row in `core`.
+    Places keep the numbers they were given, and a table the product does not
+    fill keeps the rows a site put there. Everything else has the number of
+    its row in `core`.
     """
-    new.keep("location", "care_site")
+    new.keep(*(new.left - FILLED))
     # What is looked up, or written twice, while the others are filled.
-    new.finish(("person", "location", "care_site", "provider"))
+    early = ("person", "location", "care_site", "provider")
+    new.finish(early)
     meanings_for_everyone(connection)
     transform(connection, "3_omop.sql")
+    # They were empty when they were finished.
+    tables = SQL(", ").join(Identifier("omop", table) for table in early)
+    connection.execute(SQL("analyze {}").format(tables))
     return count_touched(connection)

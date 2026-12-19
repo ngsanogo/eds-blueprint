@@ -255,8 +255,12 @@ def _kinds(connection: Connection) -> tuple[Kind, ...]:
     return tuple(Kind(*row) for row in rows)
 
 
-def _list_unmapped(connection: Connection, into: Path) -> None:
-    """Writes the codes without a concept, the commonest first, as the site's file wants them."""
+def _list_unmapped(connection: Connection, into: Path) -> Path:
+    """Writes the codes without a concept, the commonest first, as the site's file wants them.
+
+    Beside the list there was, which the one returned replaces once the
+    warehouse is as it says.
+    """
     rows = connection.execute(
         "select kind, value, rows from borne where without and people >= %s "
         "order by rows desc, kind, value",
@@ -270,7 +274,7 @@ def _list_unmapped(connection: Connection, into: Path) -> None:
         lines = csv.writer(file, lineterminator="\n")
         lines.writerow((*SAYS, *BESIDE))
         lines.writerows((kind, code, "", "", count) for kind, code, count in rows)
-    written.replace(into)
+    return written
 
 
 def apply(
@@ -299,7 +303,7 @@ def apply(
             new.finish(("source_to_concept_map",))
             people = fill(connection, new)
             kinds = _kinds(connection)
-            _list_unmapped(connection, unmapped)
+            listed = _list_unmapped(connection, unmapped)
             connection.execute("delete from core.vocabulary")
             connection.execute(
                 "insert into core.vocabulary (version, archive, map) values (%s, %s, %s)",
@@ -312,6 +316,7 @@ def apply(
                 "where concept.vocabulary_id = vocabulary.vocabulary_id)",
                 [list(LOOKED_UP)],
             ).fetchall()
+    listed.replace(unmapped)
     absent = tuple(name for name in LOOKED_UP if (name,) not in has)
     return Applied(version, int(str(concepts[0])) if concepts else 0, absent, people, kinds)
 
@@ -328,5 +333,6 @@ def list_unmapped(connection: Connection, unmapped: Path) -> tuple[Kind, ...]:
         hold(connection)
         meanings_for_everyone(connection)
         kinds = _kinds(connection)
-        _list_unmapped(connection, unmapped)
+        listed = _list_unmapped(connection, unmapped)
+    listed.replace(unmapped)
     return kinds

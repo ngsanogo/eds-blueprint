@@ -14,13 +14,13 @@ The same measure found that a first purge never ended. PostgreSQL expected nobod
 
 **New tables are filled beside the others, and take their place at the end.** The transaction renames the schema `omop`, creates it again with empty tables, loads the vocabulary in them, fills them with the same SQL that a deposit runs, and drops the former ones. Until it ends, everybody else finds the former tables, by the same name. It is still all done, or nothing changed.
 
-**Nothing is kept equal by hand.** Columns, constraints, indexes, rights and the numbers already given are read from the tables that are replaced, in the database itself. A test compares all that the database says of the two, so that whatever a migration adds is either carried over or noticed. Something outside the schema that depends on one of its tables, a view for example, stops the work and is not lost.
+**Nothing is kept equal by hand.** Columns, constraints, indexes, rights, settings and the numbers already given are read from the tables that are replaced, in the database itself. A test compares all that the database says of the two, so that whatever a migration adds is either carried over or noticed. A table the product does not fill keeps its rows. What a site added and would be lost, a trigger or a policy on one of these tables, stops the work before it begins; so does, at its end, something outside the schema that depends on one of them, a view for example.
 
 **Keys and indexes are made once the rows are in.** That is most of the time gained. A vocabulary that did not change is not copied: it is read where it is, and moves with the rest.
 
-**Whoever reads goes first.** The exchange needs an instant when nobody reads. It is asked for during half a second, again every five seconds, for about nine minutes; then the work is given up and said to be. Whoever reads several tables as they are at one moment says so first (`hold`): without it they could find new tables, and see them empty.
+**Whoever reads goes first.** The exchange needs an instant when nobody reads. It is asked for during half a second, again every five seconds, for about nine minutes; then the work is given up and said to be. Whoever reads several tables as they are at one moment says so first (`hold`): without it they could find new tables, and see them empty. Whoever writes, a deposit, an opposition or the night's purge, waits for the whole of it, as before.
 
-**The warehouse is measured at a hospital's size by the product itself.** `make scale` deposits made-up patients, as many as asked, and runs all that a site runs on them. Each step has a limit that grows with the number of rows, and a step that goes past it fails the run.
+**The warehouse is measured at a hospital's size by the product itself.** `make scale` deposits made-up patients, as many as asked, and times on them what loads the warehouse, searches it, works it out again and empties it. The vocabulary there is a made-up one of a few dozen concepts: how long the millions of a real one take to read is for a site to see. Each step has a limit that grows with the number of rows, and a step that goes past it fails the run.
 
 ## What was not chosen
 
@@ -30,8 +30,9 @@ The same measure found that a first purge never ended. PostgreSQL expected nobod
 
 ## Consequences
 
-- The work takes 3 minutes instead of 9 at that size, the database ends as large as it began, and nobody waits. The disk still needs room for both meanwhile.
-- The first purge of three quarters of those rows takes 8 minutes. Nights where little goes take 10 seconds.
+- Working OMOP out again takes 3 minutes instead of 9 at that size, the database ends as large as it began, and no reader waits. The disk still needs room for both meanwhile.
+- The first purge of two thirds of those rows takes 8 minutes. Nights where little goes take 10 seconds.
 - A first deposit of a million patients takes 40 minutes to load, once. PostgreSQL keeps in memory what it has to check until a table is in: 1.6 GB per million patients, beside the rest. A hospital with several millions gives its history in several deposits, each of some of its patients.
 - Only the tables' owner can do this: the account that loads deposits still cannot change a table.
-- A backup that starts in the very second of the exchange could hold the new tables empty. Nothing is lost with them: they are worked out again from `core` when the vocabulary is applied, which follows a restore.
+- A backup that asks for the tables in the very second of the exchange finds that one of them is gone, and fails, which its unit says. The night before's is kept, and the next one holds the new tables.
+- A reader that goes on for longer than nine minutes keeps a new vocabulary from being applied. The copy of a project to its workspace is one: it is to end sooner, or to give way.
