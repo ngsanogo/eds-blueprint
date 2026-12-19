@@ -311,6 +311,10 @@ def test_it_signs_in_to_the_database_as_the_team_with_its_own_certificate(
     assert asked["sslcert"] == str(settings.certificate)
     assert asked["connect_timeout"] > 0
     assert "statement_timeout" in asked["options"]
+    # A server that is gone holds nobody at the door: nothing on its side can say so.
+    probed = asked["keepalives_idle"] + asked["keepalives_interval"] * asked["keepalives_count"]
+    assert probed == serve.SILENT_SECONDS
+    assert asked["tcp_user_timeout"] == serve.SILENT_SECONDS * 1000
 
 
 def test_it_does_not_open_without_its_keys_or_its_settings(
