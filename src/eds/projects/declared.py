@@ -266,7 +266,7 @@ def render_projects(declared: Projects, today: date) -> str:
             always = ", ".join(f"`{column}`" for column in dict.fromkeys((held.key, *held.given)))
             asked = ", ".join(f"`{column}`" for column in wanted.columns) or "aucune"
             codes = ", ".join(f"`{code}`" for code in wanted.codes)
-            rows = f"celles des codes {codes}" if codes else "toutes"
+            rows = f"celles dont le code commence par {codes}" if codes else "toutes"
             lines.append(f"| `{table}` | {always} | {asked} | {rows} |")
     if not declared.projects:
         lines += ["", "Aucun projet n'est déclaré."]

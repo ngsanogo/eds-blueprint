@@ -12,8 +12,9 @@ state: delivered
 response: >-
   Le numéro RPPS du prescripteur, seule donnée de professionnel qu'un dépôt accepte, est remplacé
   par un pseudonyme tiré au hasard, le même dans tous les dépôts. Le chargeur de l'entrepôt
-  n'accepte que des enregistrements ainsi pseudonymisés. Sur le site, un seul service écrit dans
-  l'entrepôt, celui d'alimentation, qui pseudonymise chaque dépôt avant de le charger.
+  n'accepte que des enregistrements ainsi pseudonymisés. Sur le site, un seul service écrit les
+  données des patients dans l'entrepôt, celui d'alimentation, qui pseudonymise chaque dépôt avant de
+  le charger.
 proofs:
 - id: provider-pseudonymised
   scope: product

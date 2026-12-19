@@ -136,7 +136,7 @@ def test_the_committee_reads_what_each_project_is_given() -> None:
     )
     assert "- Membres : `ada`, `bea` (jusqu'au 31/12/2026)" in shown
     assert "| `measurement` | `measurement_id`, `person_id`," in shown
-    assert "| `value_as_number` | celles des codes `29463-7`, `8302-2` |" in shown
+    assert "| `value_as_number` | celles dont le code commence par `29463-7`, `8302-2` |" in shown
     assert "| aucune | toutes |" in shown
     assert "- État : terminé le 01/05/2026" in shown
     assert "- État : non ouvert : avis défavorable" in shown

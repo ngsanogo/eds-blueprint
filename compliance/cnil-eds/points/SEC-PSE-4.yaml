@@ -15,8 +15,8 @@ response: >-
   Le format de dépôt ne comporte ni document non structuré ni champ de saisie libre ; le contrôle
   rejette le dépôt qui contient un fichier ou un champ non déclaré, ou un texte dans un champ codé.
   Le chargeur de l'entrepôt n'accepte que des dépôts acceptés par ce contrôle, puis pseudonymisés.
-  Sur le site, un seul service écrit dans l'entrepôt, celui d'alimentation : il soumet chaque dépôt
-  à ce contrôle, puis le pseudonymise avant de le charger.
+  Sur le site, un seul service écrit les données des patients dans l'entrepôt, celui d'alimentation
+  : il soumet chaque dépôt à ce contrôle, puis le pseudonymise avant de le charger.
 na_by_design: >-
   Cette version d'EDS Blueprint exclut de son périmètre les documents non structurés et le texte
   libre ; la preuve du point montre que le format de dépôt n'en accepte aucun.

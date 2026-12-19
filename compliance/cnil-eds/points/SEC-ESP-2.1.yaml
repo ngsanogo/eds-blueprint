@@ -11,12 +11,14 @@ phase: 3
 state: delivered
 response: >-
   Un espace de travail contient la table des personnes et celles que le projet a demandées dans une
-  liste fermée. Chacune vient avec ses colonnes toujours remises, que `eds projects` montre au comité,
-  et avec celles que le projet a nommées ; les autres sont vides, et l'espace refuse qu'elles soient
-  remplies. Les lignes sont limitées aux années de naissance, au sexe et à la période déclarés et,
-  quand le projet en donne, aux codes des diagnostics, des actes, des médicaments ou des mesures dont
-  il a besoin. Une ligne est de la période par le jour où elle commence : la fin d'un séjour vient avec
-  lui, même si elle est postérieure. Une référence vers une table absente est vide.
+  liste fermée. Chacune vient avec ses colonnes toujours remises, que `eds projects` montre au
+  comité, et avec celles que le projet a nommées ; les autres sont vides, et l'espace refuse
+  qu'elles soient remplies. Les lignes sont limitées aux années de naissance, au sexe et à la
+  période déclarés et, quand le projet en donne, aux codes des diagnostics, des actes, des
+  médicaments ou des mesures dont il a besoin ; un code vaut pour tous ceux qui commencent par lui.
+  Une ligne est de la période par le jour où elle commence : la fin d'un séjour vient avec lui, même
+  si elle est postérieure. Une référence vers une table absente est vide. Un projet qui demande
+  moins garde ce qu'il avait jusqu'à la copie suivante.
 proofs:
 - id: extraction-limited-to-approved-scope
   scope: product
@@ -32,5 +34,12 @@ proofs:
 - id: rows-limited-to-codes-asked-for
   scope: product
   claim: >-
-    Quand un projet donne les codes dont il a besoin, les lignes des autres codes ne sont pas copiées.
+    Quand un projet donne les codes dont il a besoin, seules sont copiées les lignes dont le code
+    commence par l'un d'eux.
   test: tests/projects/test_copying.py::test_a_project_is_given_the_codes_it_asked_for_alone
+- id: stays-whole-references-empty
+  scope: product
+  claim: >-
+    La fin d'un séjour est copiée avec lui, même si elle est postérieure à la période, et une référence
+    vers une table que le projet n'a pas demandée est vide.
+  test: tests/projects/test_copying.py::test_a_stay_comes_whole_and_nothing_names_a_table_not_asked_for

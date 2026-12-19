@@ -13,8 +13,8 @@ state: delivered
 response: >-
   Tout identifiant d'un dépôt est remplacé par un nouveau pseudonyme tiré au hasard, y compris
   lorsqu'il est déjà un pseudonyme attribué par la source. Le chargeur de l'entrepôt n'accepte que
-  des enregistrements ainsi pseudonymisés. Sur le site, un seul service écrit dans l'entrepôt, celui
-  d'alimentation, qui pseudonymise chaque dépôt avant de le charger.
+  des enregistrements ainsi pseudonymisés. Sur le site, un seul service écrit les données des
+  patients dans l'entrepôt, celui d'alimentation, qui pseudonymise chaque dépôt avant de le charger.
 proofs:
 - id: existing-pseudonym-replaced
   scope: product

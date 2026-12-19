@@ -14,8 +14,8 @@ response: >-
   Le pseudonyme est tiré au hasard : l'identifiant de la source n'entre pas dans son calcul, et nul
   ne passe de l'un à l'autre sans la table de correspondance. Aucun identifiant de la source n'est
   écrit dans les tables de l'entrepôt, ni comme clé, ni dans les champs qui conservent la valeur
-  d'origine. Sur le site, un seul service écrit dans l'entrepôt, celui d'alimentation, qui
-  pseudonymise chaque dépôt avant de le charger.
+  d'origine. Sur le site, un seul service écrit les données des patients dans l'entrepôt, celui
+  d'alimentation, qui pseudonymise chaque dépôt avant de le charger.
 proofs:
 - id: source-identifier-not-stored
   scope: product

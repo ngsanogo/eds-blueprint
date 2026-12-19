@@ -14,18 +14,20 @@ response: >-
   Chaque personne reçoit, dans chaque projet, un pseudonyme de 128 bits tiré par le générateur
   cryptographique du serveur, distinct de celui de l'entrepôt et de celui des autres projets. Les
   numéros des personnes et des séjours sont tirés pour le projet, et ne disent ni leur ordre dans
-  l'entrepôt ni celui de leur arrivée. Les données de santé elles-mêmes, copiées dans deux projets, y
-  restent les mêmes. Un suivi de cohorte garde les pseudonymes déjà tirés : qui n'est plus dans
-  l'entrepôt quitte l'espace, et y revient sous le même pseudonyme si l'entrepôt le montre de nouveau.
-  Un autre projet ne gagne personne après la première copie, et ne reprend pas qui l'a quitté, tant que
-  les personnes et la période déclarées ne changent pas. La correspondance reste dans l'entrepôt, et
-  elle est supprimée à la fin du projet.
+  l'entrepôt ni celui de leur arrivée. Les données de santé elles-mêmes, copiées dans deux projets,
+  y restent les mêmes. Un suivi de cohorte garde les pseudonymes déjà tirés. Qui est retiré des
+  tables que lisent les études par une limitation quitte l'espace, et y revient sous ce pseudonyme à
+  sa levée ; qui est effacé de l'entrepôt perd le sien. Un autre projet ne gagne personne après la
+  première copie, et ne reprend pas qui l'a quitté, tant que les personnes, la période et le suivi
+  de cohorte déclarés ne changent pas. La correspondance reste dans l'entrepôt, et elle est
+  supprimée à la fin du projet.
 proofs:
 - id: workspace-pseudonym-distinct
   scope: product
   claim: >-
-    Le pseudonyme d'un patient dans un espace de travail diffère de son pseudonyme d'entrepôt et de celui
-    des autres espaces. Aucun numéro de l'entrepôt n'y figure, et l'ordre des personnes n'est pas le sien.
+    Le pseudonyme d'un patient dans un espace de travail diffère de son pseudonyme d'entrepôt et de
+    celui des autres espaces. Aucun pseudonyme ni numéro de séjour de l'entrepôt n'y figure, et
+    l'ordre des personnes n'est pas le sien.
   test: tests/projects/test_copying.py::test_nothing_of_the_warehouses_numbers_crosses
 - id: numbers-say-nothing-of-arrival
   scope: product
@@ -42,18 +44,19 @@ proofs:
 - id: cohort-pseudonym-stable
   scope: product
   claim: >-
-    Pour un suivi de cohorte déclaré, le même pseudonyme est réutilisé d'une copie à l'autre. Qui a
-    quitté l'entrepôt quitte l'espace, et y revient sous ce pseudonyme si l'entrepôt le montre de
-    nouveau.
+    Pour un suivi de cohorte déclaré, le même pseudonyme est réutilisé d'une copie à l'autre. Qui en
+    est retiré par une limitation y revient sous ce pseudonyme à sa levée.
   test: tests/projects/test_copying.py::test_a_cohort_keeps_its_numbers_and_gains_people
 - id: project-without-cohort-does-not-grow
   scope: product
   claim: >-
     Un projet qui n'est pas un suivi de cohorte ne gagne personne après la première copie, ni aucun
-    événement qui commence après elle, et ne reprend pas une personne qui a quitté l'entrepôt.
+    événement qui commence après elle, et ne reprend pas une personne qui l'a quitté, tant que les
+    personnes, la période et le suivi de cohorte déclarés ne changent pas.
   test: tests/projects/test_copying.py::test_a_project_that_is_no_cohort_gains_nobody_and_nothing_new
 - id: correspondence-ends-with-the-project
   scope: product
   claim: >-
-    À la fin d'un projet, ses données, ses comptes et la correspondance de ses pseudonymes sont supprimés.
+    À la fin d'un projet, ses données, ses comptes et la correspondance de ses pseudonymes sont
+    supprimés ; un compte qui possède encore un objet est gardé, sans aucun droit.
   test: tests/projects/test_keeping.py::test_a_project_that_is_over_leaves_nothing_behind

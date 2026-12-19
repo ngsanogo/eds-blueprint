@@ -15,7 +15,8 @@ response: >-
   chaque dépôt suivant, de la même source ou d'une autre qui use de la même numérotation. La table
   de correspondance mène du pseudonyme à l'identité et de l'identité au pseudonyme. Le chargeur de
   l'entrepôt n'accepte que des enregistrements ainsi pseudonymisés. Sur le site, un seul service
-  écrit dans l'entrepôt, celui d'alimentation, qui pseudonymise chaque dépôt avant de le charger.
+  écrit les données des patients dans l'entrepôt, celui d'alimentation, qui pseudonymise chaque
+  dépôt avant de le charger.
 proofs:
 - id: pseudonym-unique-and-stable
   scope: product

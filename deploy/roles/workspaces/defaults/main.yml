@@ -11,8 +11,7 @@
 # read that much longer at most. Nothing is copied then.
 workspaces_kept_calendar: "*:0/1"
 # How often a copy that is due is looked for, and the hour (UTC) from which
-# those of the day before are: after the night's destructions, before the
-# backups.
+# those of the day before are: after the night's destructions.
 workspaces_copied_calendar: "*:0/5"
 workspaces_copied_again_at: "01:00"
 

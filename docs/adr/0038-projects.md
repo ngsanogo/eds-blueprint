@@ -41,23 +41,23 @@ What ADR 34 said of the rest stands. The warehouse pushes, and the workspaces' h
 
 ## What was not chosen
 
-- **Copying only what changed.** The warehouse would have to say what did, for each project and each column. A whole copy takes two seconds for a million rows, and what it holds does not depend on the one before.
+- **Copying only what changed.** The warehouse would have to say what did, for each project and each column. A whole copy of a million rows takes seconds, which `make scale` holds it to, and what it holds does not depend on the one before.
 - **One account for each person, and a right for each project.** PostgreSQL gives a session all the rights of its account. A role that one takes and leaves (`set role`) would not do either: pgAudit's settings follow the account that signed in.
 - **Recording projects in the database.** The file is read and kept like the rest of what the site decides, and an error shows before a host is touched.
 - **Keeping an ended project for its archives.** What a study must keep goes out through the airlock, with its control, and not by a workspace that stays.
 
 ## Consequences
 
-- Whoever leaves the warehouse is in the workspaces for a minute more at most, as long as both servers answer. Backups of the workspaces keep them until they expire, as those of the warehouse do.
+- Whoever leaves the warehouse leaves the workspaces with the next pass, which starts every minute, as long as both servers answer. A pass that finds a copy being given waits for it a minute at most, then leaves it to the next one. Backups of the workspaces keep them until they expire, as those of the warehouse do.
 - **Two projects about the same people can still be compared by what they hold**: a year of birth, the days and the codes are the same in both. Nothing the platform draws links them. Keeping them apart is why an account sees one project, and what its members undertake.
 - Data put away while it is read is destroyed when that query ends, or that transaction, and reachable by no new one. Until then, whoever began to read goes on with the rows they began with, those of someone who left included, as with what they had already written down.
-- A project whose file now asks for less keeps what it had until the next copy, which begins within five minutes; if copies fail, for seven days at most.
+- A project whose file now asks for less keeps what it had until the next copy, which is looked for every five minutes and made in its turn; if copies fail, for seven days at most.
 - **The server's catalogue is everybody's to read**, as PostgreSQL has it: a member who looks sees the names of the other projects and of their members, and about how many rows each holds. A site that cannot accept it names its projects and members without meaning. The members' door will say whether each project should have a database of its own.
 - A stay or a result that the warehouse destroys, of someone who stays in it, leaves a workspace with the next copy.
 - What an administrator adds by hand is theirs to undo. An account let in, even a member's of another project, is said each minute until it no longer is; the data is put away all the same when the project ends. A table added to a workspace goes with the next copy, and nobody is taken out of it before.
 - A warehouse brought back from a backup may give a newcomer the number that someone else had for a day: what a cohort's members wrote down meanwhile is to be read again.
-- The workspaces' server needs room for a project's data twice while it is copied, and the warehouse's server for sorting its largest table. A copy that lasts twelve hours is stopped.
-- A copy reads the warehouse for as long as it takes. When new OMOP tables are ready ([ADR 36](0036-omop-made-apart.md)) it is stopped, and made again within five minutes.
+- The workspaces' server needs room for a project's data twice while it is copied, and the warehouse's server for sorting its largest table. A run of copies that lasts twelve hours is stopped, and what is left is made by the next.
+- A copy reads the warehouse for as long as it takes. When new OMOP tables are ready ([ADR 36](0036-omop-made-apart.md)) it is stopped, and made again by a run that begins within five minutes.
 - A project's name has 16 characters at most, and a member's 40: PostgreSQL names an account with 63.
 - Nobody signs in to a workspace yet. The accounts are made without a way in, which the members' door will give them. It will have to bound what one session may take of the server, its memory, its disk and its locks, for this service shares them.
 - A database made from the product's main branch before this decision is refused by the deployment: its tables have other names. No release made one.

@@ -14,8 +14,8 @@ response: >-
   La seule donnée de professionnel que le format de dépôt accepte est le numéro RPPS du prescripteur
   d'un médicament ; ni nom, ni prénom, ni exécutant d'un acte n'ont de champ. Ce numéro est remplacé
   par un pseudonyme avant le chargement, qui n'accepte que des dépôts que ce contrôle a acceptés.
-  Sur le site, un seul service écrit dans l'entrepôt, celui d'alimentation : il soumet chaque dépôt
-  à ce contrôle, puis le pseudonymise avant de le charger.
+  Sur le site, un seul service écrit les données des patients dans l'entrepôt, celui d'alimentation
+  : il soumet chaque dépôt à ce contrôle, puis le pseudonymise avant de le charger.
 establishment: Le comité de pilotage de l'établissement valide le dictionnaire de données.
 proofs:
 - id: provider-fields-closed

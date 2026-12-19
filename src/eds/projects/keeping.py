@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from functools import partial
-from typing import NamedTuple
+from typing import NamedTuple, NoReturn
 from uuid import UUID
 
 from psycopg import Connection, Error
@@ -213,10 +213,9 @@ class _Keeper:
         if here.others:
             yield slug, partial(self._question, here.others)
 
-    def _question(self, others: frozenset[str]) -> Iterator[str]:
+    def _question(self, others: frozenset[str]) -> NoReturn:
         named = ", ".join(f"`{one}`" for one in sorted(others))
         raise _UndoneError(f"read by {named}, which an administrator let in")
-        yield
 
     def _record(self, project: Project, known: Opened | None) -> Iterator[str]:
         opinion = project.opinion

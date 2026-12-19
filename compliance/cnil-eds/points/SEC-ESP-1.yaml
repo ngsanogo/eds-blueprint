@@ -12,11 +12,13 @@ component: workspaces
 phase: 3
 state: partial
 response: >-
-  Chaque projet a son schéma dans la base des espaces de travail, et chaque membre un compte propre à ce
-  projet, qui n'a de droits que sur ce schéma : une personne qui travaille sur deux projets a deux
-  comptes, et aucun ne voit les deux. Ces comptes n'ouvrent encore aucune session. L'hôte de cette zone n'ouvre pas la base de
-  l'entrepôt : c'est l'entrepôt qui pousse la copie. Aucun hôte de la plateforme n'atteint les adresses
-  d'Internet que la preuve essaie, dans les mêmes conditions que le point 12.2.
+  Chaque projet a son schéma dans la base des espaces de travail, et chaque membre un compte propre
+  à ce projet, qui n'a de droits que sur ce schéma : une personne qui travaille sur deux projets a
+  deux comptes, et aucun ne lit les données des deux. Le catalogue du serveur montre toutefois à
+  chacun le nom des autres projets, celui de leurs membres et leur nombre approximatif de lignes.
+  Ces comptes n'ouvrent encore aucune session. L'hôte de cette zone n'ouvre pas la base de
+  l'entrepôt : c'est l'entrepôt qui pousse la copie. Aucun hôte de la plateforme n'atteint les
+  adresses d'Internet que la preuve essaie, dans les mêmes conditions que le point 12.2.
 planned: >-
   Les membres ouvriront leurs sessions R et Python par une porte de la plateforme, et ces sessions
   seront isolées les unes des autres sur l'hôte.

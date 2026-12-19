@@ -15,8 +15,8 @@ response: >-
   prise en charge ou recherche antérieure), sa justification et les tables qu'elle dépose ; le
   contrôle des dépôts rejette celui d'une source non déclarée. Le chargeur de l'entrepôt n'accepte
   que des dépôts acceptés par ce contrôle, puis pseudonymisés. Sur le site, un seul service écrit
-  dans l'entrepôt, celui d'alimentation : il soumet chaque dépôt à ce contrôle, puis le pseudonymise
-  avant de le charger.
+  les données des patients dans l'entrepôt, celui d'alimentation : il soumet chaque dépôt à ce
+  contrôle, puis le pseudonymise avant de le charger.
 establishment: Le comité de pilotage de l'établissement valide le catalogue des sources.
 proofs:
 - id: undeclared-source-rejected

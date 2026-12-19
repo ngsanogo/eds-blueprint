@@ -11,10 +11,11 @@ component: projects
 phase: 5
 state: partial
 response: >-
-  L'établissement déclare chaque projet avec la référence, la date et le sens de l'avis du comité. Sans
-  avis favorable, un projet n'a pas d'espace de travail. Il perd le sien, ses données et ses comptes
-  compris, dès que l'établissement a déclaré et déployé un avis qui n'est plus favorable, ou que la date
-  de fin est passée.
+  L'établissement déclare chaque projet avec la référence, la date et le sens de l'avis du comité.
+  Sans avis favorable, un projet n'a pas d'espace de travail. Il perd le sien et ses données, et ses
+  membres tout droit, au passage qui suit la date de fin ou le déploiement d'un avis qui n'est plus
+  favorable, chaque minute tant que les deux serveurs répondent. Le compte d'un membre est alors
+  supprimé, ou gardé sans aucun droit s'il possède encore un objet.
 planned: >-
   La liste annuelle des avis sera produite pour le délégué à la protection des données.
 establishment: >-
@@ -29,8 +30,8 @@ proofs:
 - id: ended-project-not-extracted
   scope: product
   claim: >-
-    Un projet dont la date de fin est passée, ou dont l'avis n'est plus favorable, perd son espace de
-    travail, ses données et ses comptes.
+    Un projet dont la date de fin est passée, ou dont l'avis n'est plus favorable, perd son espace
+    de travail et ses données, et ses membres tout droit.
   test: tests/projects/test_keeping.py::test_a_project_that_is_over_leaves_nothing_behind
 - id: annual-opinion-list
   scope: product

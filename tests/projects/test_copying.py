@@ -84,6 +84,33 @@ def test_a_copy_holds_the_people_and_the_columns_asked_for_and_no_other(site: Si
     assert {name for (name,) in tables} == {"person", *FULL}
 
 
+def test_a_stay_comes_whole_and_nothing_names_a_table_not_asked_for(site: Site) -> None:
+    site.person(1)
+    site.stay(11, 1, date(2024, 12, 30))
+    site.weigh(12, 1, 11, 70, date(2024, 12, 31))
+    site.owner.execute("update omop.visit_occurrence set visit_end_date = '2025-01-09'")
+    period = {"since": date(2024, 1, 1), "until": date(2024, 12, 31)}
+    weights = {"measurement": ["value_as_number"]}
+    site.run(declare(project(period=period, tables={"visit_occurrence": [], **weights})))
+    assert site.read("select visit_end_date from visit_occurrence") == [(date(2025, 1, 9),)]
+    ((stay,),) = site.read("select visit_occurrence_id from measurement")
+    assert stay is not None
+    site.run(declare(project(period=period, tables=weights)))
+    assert site.read("select value_as_number, visit_occurrence_id from measurement") == [(70, None)]
+
+
+def test_what_the_warehouse_destroys_is_not_in_the_next_copy(site: Site) -> None:
+    site.person(1)
+    site.stay(11, 1)
+    site.weigh(12, 1, 11, 70)
+    site.weigh(13, 1, 11, 71)
+    declared = declare(project(tables={"measurement": ["value_as_number"]}))
+    site.run(declared)
+    site.owner.execute("delete from omop.measurement where measurement_id = 12")
+    site.run(declared, TOMORROW)
+    assert site.read("select value_as_number from measurement") == [(71,)]
+
+
 def test_the_workspace_itself_refuses_a_column_that_was_not_asked_for(site: Site) -> None:
     site.person(1)
     site.run(declare(project()))
