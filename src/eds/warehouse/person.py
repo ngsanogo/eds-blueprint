@@ -21,6 +21,7 @@ from psycopg.sql import SQL, Identifier
 from eds.intake.dictionary import PATIENT, STAY, DataField, Dictionary, Table
 from eds.intake.values import Kind
 from eds.nominative.correspondence import Pseudonym
+from eds.warehouse.apart import hold
 from eds.warehouse.omop import transform
 
 # How many rows are in memory at once.
@@ -156,6 +157,7 @@ def about(
     with connection.transaction():
         # Counts, meanings and rows are those of one moment, whatever is loaded meanwhile.
         connection.execute("set transaction isolation level repeatable read")
+        hold(connection)
         numbers = _numbers(connection, pseudonyms)
         people = [
             (

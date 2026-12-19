@@ -1,6 +1,6 @@
 # 25. What a code means is the site's to give
 
-Status: accepted; carries out on a site what [ADR 22](0022-warehouse.md) leaves to it
+Status: accepted; carries out on a site what [ADR 22](0022-warehouse.md) leaves to it; the new tables are put in place as [ADR 36](0036-omop-made-apart.md) says
 
 ## Context
 

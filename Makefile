@@ -1,8 +1,9 @@
 .DEFAULT_GOAL := help
-.PHONY: help check format lint types test test-hosts registry gate secrets audit clean \
+.PHONY: help check format lint types test test-hosts scale registry gate secrets audit clean \
 	lab lab-up lab-bootstrap lab-sign-in lab-deploy lab-prove lab-soak lab-renew lab-emergency lab-status lab-down
 
 EVIDENCE := build/evidence
+PATIENTS := 50000
 DOSSIER := build/dossier
 LAB := docker compose --file lab/compose.yaml
 LAB_INVENTORY := inventories/lab
@@ -53,6 +54,9 @@ test: ## Tests with coverage; records the product proofs
 	uv run coverage run -m pytest --ignore=tests/deployment --evidence-out=$(EVIDENCE)/product.json
 	uv run coverage combine --quiet
 	uv run coverage report
+
+scale: ## Time the warehouse on made-up patients, a gigabyte of memory for 50,000 (PATIENTS=50000)
+	uv run python -m tests.scale --patients $(PATIENTS)
 
 registry: ## Validate the compliance registry and the tests it names
 	uv run eds registry check

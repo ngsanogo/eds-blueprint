@@ -14,6 +14,8 @@ import psycopg
 import pytest
 from psycopg import Connection
 
+from eds.warehouse import apart
+from eds.warehouse.apart import InTheWayError, hold
 from eds.warehouse.loading import load
 from eds.warehouse.omop import LOCK
 from eds.warehouse.vocabulary import (
@@ -368,6 +370,22 @@ def test_the_list_is_made_again_from_what_was_deposited_since(
     assert routes.without == routes.codes > 0
     # Nothing of the work is left, in the warehouse or in the session.
     assert list_unmapped(site.owner, site.unmapped) == kinds
+
+
+def test_a_vocabulary_that_is_not_applied_leaves_the_list_there_was(
+    loaded: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(apart, "RESTS", 0)
+    monkeypatch.setattr(apart, "TRIES", 1)
+    loaded.unmapped.write_text("as it was\n", encoding="utf-8")
+    loaded.give()
+    with loaded.server.connect(loaded.name) as reader, reader.transaction():
+        hold(reader)
+        with pytest.raises(InTheWayError):
+            loaded.apply()
+    assert loaded.unmapped.read_text(encoding="utf-8") == "as it was\n"
+    assert loaded.apply() is not None
+    assert loaded.unmapped.read_text(encoding="utf-8") != "as it was\n"
 
 
 def test_a_code_few_people_bear_is_counted_and_not_listed(

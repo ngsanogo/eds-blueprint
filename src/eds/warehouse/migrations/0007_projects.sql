@@ -169,7 +169,7 @@ begin
     -- People first. A cohort may gain some later; another project does not.
     insert into project.alias (project_id, relation, warehouse_id, local_id, source_value)
     select opened.project_id, 'person', person.person_id,
-           project.numbered(opened.project_id, 'person')
+           (select project.numbered(opened.project_id, 'person'))
                + row_number() over (order by person.person_id),
            replace(gen_random_uuid()::text, '-', '')
     from omop.person as person
@@ -189,7 +189,7 @@ begin
     ) then
         insert into project.alias (project_id, relation, warehouse_id, local_id, source_value)
         select opened.project_id, 'observation_period', row.observation_period_id,
-               project.numbered(opened.project_id, 'observation_period')
+               (select project.numbered(opened.project_id, 'observation_period'))
                    + row_number() over (order by row.observation_period_id),
                null
         from omop.observation_period as row
@@ -209,7 +209,7 @@ begin
     ) then
         insert into project.alias (project_id, relation, warehouse_id, local_id, source_value)
         select opened.project_id, 'visit_occurrence', row.visit_occurrence_id,
-               project.numbered(opened.project_id, 'visit_occurrence')
+               (select project.numbered(opened.project_id, 'visit_occurrence'))
                    + row_number() over (order by row.visit_occurrence_id),
                replace(gen_random_uuid()::text, '-', '')
         from omop.visit_occurrence as row
@@ -229,7 +229,7 @@ begin
     ) then
         insert into project.alias (project_id, relation, warehouse_id, local_id, source_value)
         select opened.project_id, 'condition_occurrence', row.condition_occurrence_id,
-               project.numbered(opened.project_id, 'condition_occurrence')
+               (select project.numbered(opened.project_id, 'condition_occurrence'))
                    + row_number() over (order by row.condition_occurrence_id),
                null
         from omop.condition_occurrence as row
@@ -249,7 +249,7 @@ begin
     ) then
         insert into project.alias (project_id, relation, warehouse_id, local_id, source_value)
         select opened.project_id, 'drug_exposure', row.drug_exposure_id,
-               project.numbered(opened.project_id, 'drug_exposure')
+               (select project.numbered(opened.project_id, 'drug_exposure'))
                    + row_number() over (order by row.drug_exposure_id),
                null
         from omop.drug_exposure as row
@@ -269,7 +269,7 @@ begin
     ) then
         insert into project.alias (project_id, relation, warehouse_id, local_id, source_value)
         select opened.project_id, 'procedure_occurrence', row.procedure_occurrence_id,
-               project.numbered(opened.project_id, 'procedure_occurrence')
+               (select project.numbered(opened.project_id, 'procedure_occurrence'))
                    + row_number() over (order by row.procedure_occurrence_id),
                null
         from omop.procedure_occurrence as row
@@ -289,7 +289,7 @@ begin
     ) then
         insert into project.alias (project_id, relation, warehouse_id, local_id, source_value)
         select opened.project_id, 'measurement', row.measurement_id,
-               project.numbered(opened.project_id, 'measurement')
+               (select project.numbered(opened.project_id, 'measurement'))
                    + row_number() over (order by row.measurement_id),
                null
         from omop.measurement as row
@@ -309,7 +309,7 @@ begin
     ) then
         insert into project.alias (project_id, relation, warehouse_id, local_id, source_value)
         select opened.project_id, 'observation', row.observation_id,
-               project.numbered(opened.project_id, 'observation')
+               (select project.numbered(opened.project_id, 'observation'))
                    + row_number() over (order by row.observation_id),
                null
         from omop.observation as row

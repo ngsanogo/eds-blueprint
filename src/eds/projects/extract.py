@@ -12,6 +12,8 @@ from datetime import date
 
 from psycopg import Connection, Error, sql
 
+from eds.warehouse.apart import hold
+
 # A foreign key, the table it points at, and the alias of that join. Outside
 # the project, the column is left empty: the warehouse's number would join the
 # two back together.
@@ -220,7 +222,7 @@ def copy_project(warehouse: Connection, workspace: Connection, slug: str) -> boo
             _withdraw(warehouse, workspace, slug, _schema(slug))
         return False
     with warehouse.transaction():
-        warehouse.execute("lock table omop.person in access share mode")
+        hold(warehouse)
         _copy_project(warehouse, workspace, slug)
     return True
 

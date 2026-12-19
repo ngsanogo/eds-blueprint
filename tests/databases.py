@@ -91,7 +91,8 @@ def waits(owner: Connection) -> None:
 
 
 @contextmanager
-def _running() -> Iterator[Server]:
+def running() -> Iterator[Server]:
+    """A server of one's own, destroyed at the end; or the one the environment names."""
     given = os.environ.get("EDS_TEST_SERVER")
     if given is not None:
         yield Server(given, 5432, os.environ["EDS_TEST_PASSWORD"])
@@ -131,5 +132,5 @@ def _running() -> Iterator[Server]:
 
 @pytest.fixture(scope="session")
 def server() -> Iterator[Server]:
-    with _running() as running:
-        yield running
+    with running() as started:
+        yield started

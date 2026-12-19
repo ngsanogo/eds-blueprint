@@ -22,6 +22,7 @@ from psycopg.sql import SQL, Composable, Identifier
 from eds.intake.criteria import KINDS, Comparison, Criteria, Criterion, Event
 from eds.intake.dictionary import DataField, Dictionary, Table
 from eds.nominative.correspondence import Pseudonym
+from eds.warehouse.apart import hold
 
 # The vocabularies of OMOP that name the codes of each classification, the closest first.
 # The analyses are named by the dictionary.
@@ -38,9 +39,6 @@ BEYOND = {Comparison.AT_LEAST: [">", ">="], Comparison.AT_MOST: ["<", "<="]}
 # session then. Ten criteria took half a minute among 65 million rows about half a million
 # people, on two processors and 3 GB of memory.
 LONGEST = "10min"
-# How long it waits for the vocabulary while another is being put in its place, which lasts
-# longer than a search may.
-VOCABULARY_WAIT = "5s"
 
 
 class Found(NamedTuple):
@@ -184,17 +182,14 @@ def _names(
 def select(connection: Connection, dictionary: Dictionary, criteria: Criteria, most: int) -> Found:
     """Who meets these criteria now: `most` people at most, or only how many they are.
 
-    The connection does not outlive a search that lasts too long. One that comes while the
-    vocabulary is being replaced is refused at once, with `LockNotAvailable`.
+    The connection does not outlive a search that lasts too long.
     """
     with connection.transaction():
         # The codes, the people and their pseudonyms are those of one moment, whatever is
         # loaded meanwhile.
         connection.execute("set transaction isolation level repeatable read")
         connection.execute(SQL("set local transaction_timeout = {}").format(LONGEST))
-        connection.execute(SQL("set local lock_timeout = {}").format(VOCABULARY_WAIT))
-        connection.execute("lock table omop.concept in access share mode")
-        connection.execute("set local lock_timeout to default")
+        hold(connection)
         borne = _borne(connection, dictionary, criteria)
         query, asked = _query(dictionary, borne, criteria)
         connection.execute(
