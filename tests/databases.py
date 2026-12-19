@@ -66,6 +66,14 @@ class Server:
             owner.execute(sql.SQL("create database {}").format(sql.Identifier(name)))
         return name
 
+    def clear(self) -> None:
+        """Drops every database made here, whoever still reads it."""
+        with self.connect("postgres") as owner:
+            for (name,) in owner.execute(
+                "select datname from pg_database where datname like 'test\\_%'"
+            ).fetchall():
+                owner.execute(sql.SQL("drop database {} with (force)").format(sql.Identifier(name)))
+
 
 def ask(
     connection: Connection, question: LiteralString, *values: Any, **names: str
@@ -131,6 +139,13 @@ def running() -> Iterator[Server]:
 
 
 @pytest.fixture(scope="session")
-def server() -> Iterator[Server]:
+def _started() -> Iterator[Server]:
     with running() as started:
         yield started
+
+
+@pytest.fixture
+def server(_started: Server) -> Iterator[Server]:
+    """The server, without the databases of the tests before: it holds them all in memory."""
+    yield _started
+    _started.clear()
